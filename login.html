@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Entrar · Central de Atendimento</title>
+    <!-- Usa o mesmo CSS do painel: as cores e os botões já estão lá -->
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <!-- A classe "pagina-login" serve para estilizar só o body desta página -->
+  <body class="pagina-login">
+    <main class="login">
+      <h1 class="login__titulo">Central de Atendimento</h1>
+      <p class="login__subtitulo">Entre com seu usuário e senha</p>
+
+      <form class="login__form">
+        <label for="usuario" class="login__rotulo">Usuário</label>
+        <input type="text" class="login__campo" id="usuario" />
+
+        <label for="senha" class="login__rotulo">Senha</label>
+        <input type="password" class="login__campo" id="senha" />
+
+        <p class="login__erro">Usuário ou senha incorretos.</p>
+
+        <button class="botao botao--principal" type="button">Entrar</button>
+      </form>
+    </main>
+  </body>
+</html>

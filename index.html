@@ -1,187 +1,207 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Painel de Atendimento</title>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
     <!-- ============================================================
          1. COLUNA DA ESQUERDA: topo, abas e lista de conversas
          ============================================================ -->
     <aside class="lateral">
+      <div class="lateral__topo">
+        <h1 class="lateral__titulo">Central de Atendimento</h1>
+        <p class="lateral__usuario">Juliana · atendente</p>
+      </div>
 
-        <div class="lateral__topo">
-            <h1 class="lateral__titulo">Central de Atendimento</h1>
-            <p class="lateral__usuario">Juliana · atendente</p>
-        </div>
+      <!-- As 3 abas. A que está selecionada ganha a classe "aba--ativa" -->
+      <nav class="abas">
+        <button class="aba">IA atendendo (3)</button>
+        <button class="aba">Aguardando (2)</button>
+        <button class="aba aba--ativa">Em atendimento (4)</button>
+      </nav>
 
-        <!-- As 3 abas. A que está selecionada ganha a classe "aba--ativa" -->
-        <nav class="abas">
-            <button class="aba">IA atendendo (3)</button>
-            <button class="aba">Aguardando (2)</button>
-            <button class="aba aba--ativa">Em atendimento (4)</button>
-        </nav>
-
-        <!-- Lista de conversas da aba escolhida.
+      <!-- Lista de conversas da aba escolhida.
              Cada <li> é uma conversa e todas usam a mesma classe "conversa-item" -->
-        <ul class="lista">
+      <ul class="lista">
+        <!-- Esta é a conversa aberta na direita, e é urgente -->
+        <li class="conversa-item conversa-item--aberta conversa-item--urgente">
+          <div class="conversa-item__linha">
+            <span class="conversa-item__nome">Maria Souza</span>
+            <span class="conversa-item__tempo">12 min</span>
+          </div>
+          <div class="conversa-item__linha conversa-item__detalhe">
+            <span>Familiar · com Juliana</span>
+            <span class="etiqueta-urgente">URGENTE</span>
+          </div>
+        </li>
 
-            <!-- Esta é a conversa aberta na direita, e é urgente -->
-            <li class="conversa-item conversa-item--aberta conversa-item--urgente">
-                <div class="conversa-item__linha">
-                    <span class="conversa-item__nome">Maria Souza</span>
-                    <span class="conversa-item__tempo">12 min</span>
-                </div>
-                <div class="conversa-item__linha conversa-item__detalhe">
-                    <span>Familiar · com Juliana</span>
-                    <span class="etiqueta-urgente">URGENTE</span>
-                </div>
-            </li>
+        <li class="conversa-item">
+          <div class="conversa-item__linha">
+            <span class="conversa-item__nome">Dr. Carlos Lima</span>
+            <span class="conversa-item__tempo">8 min</span>
+          </div>
+          <div class="conversa-item__linha conversa-item__detalhe">
+            <span>Médico · com Fernanda</span>
+          </div>
+        </li>
 
-            <li class="conversa-item">
-                <div class="conversa-item__linha">
-                    <span class="conversa-item__nome">Dr. Carlos Lima</span>
-                    <span class="conversa-item__tempo">8 min</span>
-                </div>
-                <div class="conversa-item__linha conversa-item__detalhe">
-                    <span>Médico · com Fernanda</span>
-                </div>
-            </li>
+        <li class="conversa-item">
+          <div class="conversa-item__linha">
+            <span class="conversa-item__nome">Ana Ribeiro</span>
+            <span class="conversa-item__tempo">5 min</span>
+          </div>
+          <div class="conversa-item__linha conversa-item__detalhe">
+            <span>Familiar · com Juliana</span>
+          </div>
+        </li>
 
-            <li class="conversa-item">
-                <div class="conversa-item__linha">
-                    <span class="conversa-item__nome">Ana Ribeiro</span>
-                    <span class="conversa-item__tempo">5 min</span>
-                </div>
-                <div class="conversa-item__linha conversa-item__detalhe">
-                    <span>Familiar · com Juliana</span>
-                </div>
-            </li>
+        <li class="conversa-item">
+          <div class="conversa-item__linha">
+            <span class="conversa-item__nome">José Pereira</span>
+            <span class="conversa-item__tempo">2 min</span>
+          </div>
+          <div class="conversa-item__linha conversa-item__detalhe">
+            <span>Paciente · com Fernanda</span>
+          </div>
+        </li>
 
-            <li class="conversa-item">
-                <div class="conversa-item__linha">
-                    <span class="conversa-item__nome">José Pereira</span>
-                    <span class="conversa-item__tempo">2 min</span>
-                </div>
-                <div class="conversa-item__linha conversa-item__detalhe">
-                    <span>Paciente · com Fernanda</span>
-                </div>
-            </li>
-
-            <li class="conversa-item">
-                <div class="conversa-item__linha">
-                    <span class="conversa-item__nome">André Mendonça</span>
-                    <span class="conversa-item__tempo">1 min</span>
-                </div>
-                <div class="conversa-item__linha conversa-item__detalhe">
-                    <span>Paciente · com Danilo</span>
-                </div>
-            </li>
-
-        </ul>
+        <li class="conversa-item">
+          <div class="conversa-item__linha">
+            <span class="conversa-item__nome">André Mendonça</span>
+            <span class="conversa-item__tempo">1 min</span>
+          </div>
+          <div class="conversa-item__linha conversa-item__detalhe">
+            <span>Paciente · com Danilo</span>
+          </div>
+        </li>
+      </ul>
     </aside>
-
 
     <!-- ============================================================
          2. ÁREA DA DIREITA: a conversa aberta
          ============================================================ -->
     <main class="conversa">
+      <header class="conversa__cabecalho">
+        <div>
+          <h2 class="conversa__nome">Maria Souza</h2>
+          <p class="conversa__info">Familiar de João Souza · (11) 98765-4321</p>
+        </div>
+        <div class="conversa__acoes">
+          <button class="botao">Devolver</button>
+          <button class="botao">Encerrar</button>
+          <button class="botao botao--principal">Dados do paciente</button>
+        </div>
+      </header>
 
-        <header class="conversa__cabecalho">
-            <div>
-                <h2 class="conversa__nome">Maria Souza</h2>
-                <p class="conversa__info">Familiar de João Souza · (11) 98765-4321</p>
-            </div>
-            <div class="conversa__acoes">
-                <button class="botao">Devolver</button>
-                <button class="botao">Encerrar</button>
-                <button class="botao botao--principal">Dados do paciente</button>
-            </div>
-        </header>
+      <!-- As mensagens. Contato fica à esquerda; IA e atendente, à direita -->
+      <section class="mensagens">
+        <div class="balao">
+          <span class="balao__autor">Maria</span>
+          <p class="balao__texto">
+            Oi, boa tarde. Meu pai está com febre desde ontem e hoje começou com
+            falta de ar.
+          </p>
+          <span class="balao__hora">14:02</span>
+        </div>
 
-        <!-- As mensagens. Contato fica à esquerda; IA e atendente, à direita -->
-        <section class="mensagens">
+        <div class="balao balao--ia">
+          <span class="balao__autor">Assistente virtual</span>
+          <p class="balao__texto">
+            Olá, Maria. Falta de ar pode ser grave: se ele estiver com muita
+            dificuldade para respirar, ligue agora para o SAMU (192). Já estou
+            chamando uma atendente para você.
+          </p>
+          <span class="balao__hora">14:02</span>
+        </div>
 
-            <div class="balao">
-                <span class="balao__autor">Maria</span>
-                <p class="balao__texto">Oi, boa tarde. Meu pai está com febre desde ontem e hoje começou com falta de ar.</p>
-                <span class="balao__hora">14:02</span>
-            </div>
+        <div class="balao">
+          <span class="balao__autor">Maria</span>
+          <p class="balao__texto">
+            Ele está respirando, mas bem cansado. O nome dele é João Souza,
+            carteirinha 4471 2290.
+          </p>
+          <span class="balao__hora">14:03</span>
+        </div>
 
-            <div class="balao balao--ia">
-                <span class="balao__autor">Assistente virtual</span>
-                <p class="balao__texto">Olá, Maria. Falta de ar pode ser grave: se ele estiver com muita dificuldade para respirar, ligue agora para o SAMU (192). Já estou chamando uma atendente para você.</p>
-                <span class="balao__hora">14:02</span>
-            </div>
+        <div class="balao balao--ia">
+          <span class="balao__autor">Assistente virtual</span>
+          <p class="balao__texto">
+            Obrigada. Passei os dados para a equipe e uma atendente vai falar
+            com você em instantes.
+          </p>
+          <span class="balao__hora">14:03</span>
+        </div>
 
-            <div class="balao">
-                <span class="balao__autor">Maria</span>
-                <p class="balao__texto">Ele está respirando, mas bem cansado. O nome dele é João Souza, carteirinha 4471 2290.</p>
-                <span class="balao__hora">14:03</span>
-            </div>
+        <!-- Este balão usa a classe "balao--atendente", que ainda não tem CSS (TODO 1) -->
+        <div class="balao balao--atendente">
+          <span class="balao__autor">Juliana</span>
+          <p class="balao__texto">
+            Oi, Maria, aqui é a Juliana. Já estou vendo o caso do seu pai e vou
+            acionar a enfermagem agora.
+          </p>
+          <span class="balao__hora">14:05</span>
+        </div>
+      </section>
 
-            <div class="balao balao--ia">
-                <span class="balao__autor">Assistente virtual</span>
-                <p class="balao__texto">Obrigada. Passei os dados para a equipe e uma atendente vai falar com você em instantes.</p>
-                <span class="balao__hora">14:03</span>
-            </div>
+      <!-- Campo de envio: fica parado embaixo, mesmo com a conversa rolando -->
+      <form class="envio">
+        <input
+          class="envio__campo"
+          type="text"
+          placeholder="Escreva uma mensagem"
+        />
+        <button class="botao botao--principal" type="button">Enviar</button>
+      </form>
 
-            <!-- Este balão usa a classe "balao--atendente", que ainda não tem CSS (TODO 1) -->
-            <div class="balao balao--atendente">
-                <span class="balao__autor">Juliana</span>
-                <p class="balao__texto">Oi, Maria, aqui é a Juliana. Já estou vendo o caso do seu pai e vou acionar a enfermagem agora.</p>
-                <span class="balao__hora">14:05</span>
-            </div>
-
-        </section>
-
-        <!-- Campo de envio: fica parado embaixo, mesmo com a conversa rolando -->
-        <form class="envio">
-            <input class="envio__campo" type="text" placeholder="Escreva uma mensagem">
-            <button class="botao botao--principal" type="button">Enviar</button>
-        </form>
-
-
-        <!-- ========================================================
+      <!-- ========================================================
              3. DRAWER: painel que fica por cima da conversa
              ======================================================== -->
-        <aside class="drawer">
-            <div class="drawer__topo">
-                <h2 class="drawer__titulo">Dados do atendimento</h2>
-                <button class="drawer__fechar" type="button">Fechar</button>
-            </div>
+      <aside class="drawer">
+        <div class="drawer__topo">
+          <h2 class="drawer__titulo">Dados do atendimento</h2>
+          <button class="drawer__fechar" type="button">Fechar</button>
+        </div>
 
-            <div class="drawer__secao">
-                <h3>Resumo da IA</h3>
-                <p class="resumo">Filha relata febre desde ontem e falta de ar hoje. Paciente consciente e respirando, mas cansado. Orientada a ligar 192 se piorar. Marcado como urgente.</p>
-            </div>
+        <div class="drawer__secao">
+          <h3>Resumo da IA</h3>
+          <p class="resumo">
+            Filha relata febre desde ontem e falta de ar hoje. Paciente
+            consciente e respirando, mas cansado. Orientada a ligar 192 se
+            piorar. Marcado como urgente.
+          </p>
+        </div>
 
-            <div class="drawer__secao">
-                <h3>Contato</h3>
-                <dl class="dados">
-                    <dt>Nome</dt>       <dd>Maria Souza</dd>
-                    <dt>Telefone</dt>   <dd>(11) 98765-4321</dd>
-                    <dt>Parentesco</dt> <dd>Filha</dd>
-                </dl>
-            </div>
+        <div class="drawer__secao">
+          <h3>Contato</h3>
+          <dl class="dados">
+            <dt>Nome</dt>
+            <dd>Maria Souza</dd>
+            <dt>Telefone</dt>
+            <dd>(11) 98765-4321</dd>
+            <dt>Parentesco</dt>
+            <dd>Filha</dd>
+          </dl>
+        </div>
 
-            <div class="drawer__secao">
-                <h3>Paciente</h3>
-                <dl class="dados">
-                    <dt>Nome</dt>        <dd>João Souza</dd>
-                    <dt>Carteirinha</dt> <dd>4471 2290</dd>
-                    <dt>CPF</dt> <dd>123.456.789-00</dd>
-                    <dt>Endereço</dt> <dd>Rua Princesa Isabel 777</dd>
-                    <dt>Data de nascimento</dt> <dd>14/02/1950</dd>
-
-                </dl>
-            </div>
-        </aside>
-
+        <div class="drawer__secao">
+          <h3>Paciente</h3>
+          <dl class="dados">
+            <dt>Nome</dt>
+            <dd>João Souza</dd>
+            <dt>Carteirinha</dt>
+            <dd>4471 2290</dd>
+            <dt>CPF</dt>
+            <dd>123.456.789-00</dd>
+            <dt>Endereço</dt>
+            <dd>Rua Princesa Isabel 777</dd>
+            <dt>Data de nascimento</dt>
+            <dd>14/02/1950</dd>
+          </dl>
+        </div>
+      </aside>
     </main>
-
-</body>
+  </body>
 </html>
