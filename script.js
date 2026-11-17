@@ -5,32 +5,33 @@
 // e clique na aba "Console".
 // ============================================================
 
-// TODO 1 (você): mostre no console a mensagem "Painel carregado".
-// Dica: em Python seria print(...). Em JS é outra palavra.
-console.log("Painel carregado")
+console.log("Painel carregado");
 
-// TODO 2 (você): crie duas variáveis:
-//   - o nome da atendente logada: "Juliana"
-//   - a quantidade de conversas na lista: 5
-// Pense: qual delas muda enquanto o painel está aberto? Use const ou let.
-// Depois mostre no console: "Juliana tem 5 conversas" usando as variáveis
-// (não escreva o texto inteiro à mão).
-const atendente_loagado = "Danilo"
-let quantidade_conversas = 5
-console.log(`${atendente_loagado} tem ${quantidade_conversas} conversas`)
+const atendenteLogado = "Danilo";
+let quantidadeConversas = 5;
+console.log(`${atendenteLogado} tem ${quantidadeConversas} conversas`);
 
-// TODO 3 (você): crie uma função chamada classificarEspera que recebe
-// os minutos de espera e devolve:
-//   - "espera longa"  se for mais de 10 minutos
-//   - "espera normal" nos outros casos
-// Teste no console com 12 e com 3.
-function classificarEspera(tempo_espera) {
-    if (tempo_espera > 10) {
-        return "Espera longa"
-    }
-    else {
-        return "Espera normal"
-    }
+function classificarEspera(tempoEspera) {
+  if (tempoEspera > 10) {
+    return "Espera longa";
+  } else {
+    return "Espera normal";
+  }
 }
 
-console.log(classificarEspera(12))
+console.log(classificarEspera(12));
+
+// ============================================================
+// Tarefa 2.2 — abrir e fechar o drawer
+// ============================================================
+
+const drawer = document.querySelector(".drawer");
+const abrirDrawer = document.querySelector("#drawer_abrir");
+const fecharDrawer = document.querySelector("#drawer_fechar");
+
+abrirDrawer.addEventListener("click", function () {
+  drawer.classList.add("drawer--aberto");
+});
+fecharDrawer.addEventListener("click", function () {
+  drawer.classList.remove("drawer--aberto");
+});
