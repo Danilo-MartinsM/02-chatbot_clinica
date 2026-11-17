@@ -35,3 +35,14 @@ abrirDrawer.addEventListener("click", function () {
 fecharDrawer.addEventListener("click", function () {
   drawer.classList.remove("drawer--aberto");
 });
+
+const abas = document.querySelectorAll(".aba");
+
+for (const aba of abas) {
+  aba.addEventListener("click", function () {
+    for (const aba of abas) {
+      aba.classList.remove("aba--ativa");
+    }
+    aba.classList.add("aba--ativa");
+  });
+}
