@@ -92,12 +92,14 @@
         <div class="conversa__acoes">
           <button class="botao">Devolver</button>
           <button class="botao">Encerrar</button>
-          <button class="botao botao--principal" id="drawer_abrir">Dados do paciente</button>
+          <button class="botao botao--principal" id="drawer_abrir">
+            Dados do paciente
+          </button>
         </div>
       </header>
 
       <!-- As mensagens. Contato fica à esquerda; IA e atendente, à direita -->
-      <section class="mensagens">
+      <section class="mensagens" id="area_mensagens">
         <div class="balao">
           <span class="balao__autor">Maria</span>
           <p class="balao__texto">
@@ -145,14 +147,17 @@
         </div>
       </section>
 
-      <!-- Campo de envio: fica parado embaixo, mesmo com a conversa rolando -->
-      <form class="envio">
+
+      <form class="envio" id="form_enviar">
         <input
           class="envio__campo"
           type="text"
           placeholder="Escreva uma mensagem"
+          id="campo_enviar"
         />
-        <button class="botao botao--principal" type="button">Enviar</button>
+        <button class="botao botao--principal" type="submit">
+          Enviar
+        </button>
       </form>
 
       <!-- ========================================================
@@ -161,7 +166,9 @@
       <aside class="drawer">
         <div class="drawer__topo">
           <h2 class="drawer__titulo">Dados do atendimento</h2>
-          <button class="drawer__fechar" type="button" id="drawer_fechar">Fechar</button>
+          <button class="drawer__fechar" type="button" id="drawer_fechar">
+            Fechar
+          </button>
         </div>
 
         <div class="drawer__secao">
