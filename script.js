@@ -131,3 +131,128 @@ formEnvio.addEventListener("submit", function (evento) {
   // 7. Rolar a conversa até o fim, para o balão novo ficar visível
   areaMensagens.scrollTop = areaMensagens.scrollHeight;
 });
+
+// ============================================================
+// Tarefa 2.5 — a lista de conversas vem dos DADOS, não do HTML
+// ============================================================
+
+// PASSO A — os dados: uma lista (array) de objetos.
+// Cada objeto é UM atendimento (como a entidade Atendimento que você desenhou).
+// Por enquanto são dados falsos; no Bloco 4 eles vão vir do servidor.
+
+const atendimentos = [
+  {
+    id: 1,
+    nome: "Maria Souza",
+    perfil: "Familiar",
+    atendente: "Juliana",
+    status: "EM_ATENDIMENTO",
+    urgente: true,
+    minutosEspera: 12,
+  },
+  // TODO (você): escreva os outros 4 atendimentos, copiando o formato acima.
+  // Os dados estão na lista do index.html (Dr. Carlos Lima, Ana Ribeiro, José Pereira, André Mendonça).
+  // Atenção: entre um objeto e outro vai uma vírgula.
+  {
+    id: 2,
+    nome: "Dr. Carlos Lima",
+    perfil: "Médico",
+    atendente: "Fernanda",
+    status: "EM_ATENDIMENTO",
+    urgente: false,
+    minutosEspera: 8,
+  },
+  {
+    id: 3,
+    nome: "Ana Ribeiro",
+    perfil: "Familiar",
+    atendente: "Juliana",
+    status: "EM_ATENDIMENTO",
+    urgente: false,
+    minutosEspera: 5,
+  },
+  {
+    id: 4,
+    nome: "José Pereira",
+    perfil: "Paciente",
+    atendente: "Fernanda",
+    status: "EM_ATENDIMENTO",
+    urgente: false,
+    minutosEspera: 2,
+  },
+  {
+    id: 5,
+    nome: "André Mendonça",
+    perfil: "Paciente",
+    atendente: "Danilo",
+    status: "EM_ATENDIMENTO",
+    urgente: false,
+    minutosEspera: 1,
+  },
+];
+
+// TODO (você): teste no console:
+//   1. mostre a lista inteira
+//   2. mostre só o nome do PRIMEIRO atendimento (dica: a lista começa no 0, como no Python)
+//   3. mostre quantos atendimentos existem (dica: em Python é len(lista); em JS é lista.???)
+console.log(atendimentos);
+console.log(atendimentos[0].nome);
+console.log(atendimentos.length);
+// PASSO B — uma função "ajudante" para criar elementos.
+// Na tarefa 2.4 você repetiu 3 linhas para cada elemento (criar, classe, texto).
+// Um item da lista tem 5 elementos... Em vez de repetir 15 linhas,
+// juntamos as 3 linhas numa função e chamamos quantas vezes quiser.
+
+function criarElemento(tag, classe, texto) {
+  const elemento = document.createElement(tag); // TODO: qual dos 3 parâmetros vai aqui?
+  elemento.classList.add(classe); // TODO: e aqui?
+  elemento.textContent = texto; // TODO: e aqui?
+  return elemento; // TODO: o que a função devolve?
+}
+// TODO (você): teste a função no console. Crie um span com a classe "teste"
+// e o texto "Olá" e mostre o resultado com console.log.
+// Deve aparecer no console: <span class="teste">Olá</span>
+
+console.log(criarElemento("span", "teste", "Olá"));
+
+// PASSO C — uma função que monta UM item da lista a partir de UM atendimento.
+// Ela recebe um objeto (ex.: atendimentos[0]) e devolve o <li> pronto.
+// O HTML que ela precisa montar é este (igual ao do index.html):
+//
+// <li class="conversa-item conversa-item--urgente">       ← --urgente só se for urgente
+//   <div class="conversa-item__linha">                    ← linha1
+//     <span class="conversa-item__nome">Maria Souza</span>
+//     <span class="conversa-item__tempo">12 min</span>
+//   </div>
+//   <div class="conversa-item__linha conversa-item__detalhe">   ← linha2
+//     <span class="conversa-item__perfil">Familiar · com Juliana</span>
+//     <span class="etiqueta-urgente">URGENTE</span>        ← só se for urgente
+//   </div>
+// </li>
+
+function montarItem(atendimento) {
+  const item = criarElemento("li", "conversa-item", "");
+
+  // Linha 1: nome e tempo
+  const linha1 = criarElemento("div", "conversa-item__linha", "");
+  const nome = criarElemento("span", "conversa-item__nome", ___); // TODO: o nome que está no objeto atendimento
+  const tempo = criarElemento("span", "conversa-item__tempo", ___); // TODO: texto "12 min" (dica: a crase com ${ } da tarefa 2.1)
+  linha1.appendChild(nome);
+  linha1.appendChild(tempo);
+
+  // Linha 2: perfil + atendente (e a etiqueta, se for urgente)
+  const linha2 = criarElemento("div", "conversa-item__linha", "");
+  linha2.classList.add("conversa-item__detalhe"); // a linha 2 tem 2 classes
+  const perfil = criarElemento("span", "conversa-item__perfil", ___); // TODO: "Familiar · com Juliana"
+  linha2.appendChild(perfil);
+
+  // TODO: SE o atendimento for urgente:
+  //   1. coloque a classe "conversa-item--urgente" no item
+  //   2. crie o span "etiqueta-urgente" com o texto "URGENTE" e coloque na linha2
+
+  // TODO: coloque linha1 e linha2 dentro do item, e devolva o item
+}
+
+// TODO (você): teste no console com o primeiro e com o segundo atendimento.
+// O da Maria deve ter a etiqueta URGENTE; o do Dr. Carlos, não.
+// Dica: no console, clique na setinha ▶ do resultado para ver o que tem dentro do <li>.
