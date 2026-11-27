@@ -235,24 +235,62 @@ function montarItem(atendimento) {
 
   // Linha 1: nome e tempo
   const linha1 = criarElemento("div", "conversa-item__linha", "");
-  const nome = criarElemento("span", "conversa-item__nome", ___); // TODO: o nome que está no objeto atendimento
-  const tempo = criarElemento("span", "conversa-item__tempo", ___); // TODO: texto "12 min" (dica: a crase com ${ } da tarefa 2.1)
+  const nome = criarElemento("span", "conversa-item__nome", atendimento.nome); // TODO: o nome que está no objeto atendimento
+  const tempo = criarElemento(
+    "span",
+    "conversa-item__tempo",
+    `${atendimento.minutosEspera} min`,
+  ); // TODO: texto "12 min" (dica: a crase com ${ } da tarefa 2.1)
   linha1.appendChild(nome);
   linha1.appendChild(tempo);
 
   // Linha 2: perfil + atendente (e a etiqueta, se for urgente)
   const linha2 = criarElemento("div", "conversa-item__linha", "");
   linha2.classList.add("conversa-item__detalhe"); // a linha 2 tem 2 classes
-  const perfil = criarElemento("span", "conversa-item__perfil", ___); // TODO: "Familiar · com Juliana"
+  const perfil = criarElemento(
+    "span",
+    "conversa-item__perfil",
+    `${atendimento.perfil} · com ${atendimento.atendente}`,
+  ); // TODO: "Familiar · com Juliana"
   linha2.appendChild(perfil);
 
   // TODO: SE o atendimento for urgente:
   //   1. coloque a classe "conversa-item--urgente" no item
   //   2. crie o span "etiqueta-urgente" com o texto "URGENTE" e coloque na linha2
-
+  if (atendimento.urgente) {
+    item.classList.add("conversa-item--urgente");
+    const urgente = criarElemento("span", "etiqueta-urgente", "URGENTE");
+    linha2.appendChild(urgente);
+  }
   // TODO: coloque linha1 e linha2 dentro do item, e devolva o item
+  item.appendChild(linha1);
+  item.appendChild(linha2);
+
+  return item;
 }
 
 // TODO (você): teste no console com o primeiro e com o segundo atendimento.
 // O da Maria deve ter a etiqueta URGENTE; o do Dr. Carlos, não.
 // Dica: no console, clique na setinha ▶ do resultado para ver o que tem dentro do <li>.
+
+// PASSO D — colocar TODOS os itens na tela.
+// Ideia: apagar os <li> que estão escritos à mão no HTML e, para cada
+// atendimento da lista, montar um item (Passo C) e colocar dentro da <ul>.
+
+const listaConversas = document.querySelector(".lista"); // TODO: o seletor da <ul> da lista (olhe a classe dela no index.html)
+
+function mostrarLista(lista) {
+  // Esvazia a <ul>. (innerHTML com texto vazio é seguro: não tem nada digitado por ninguém aqui)
+  listaConversas.innerHTML = "";
+
+  // TODO: percorra a lista com for...of (como as abas da tarefa 2.3) e, para cada atendimento:
+  //   1. monte o item com montarItem
+  //   2. coloque o item dentro da listaConversas
+  for (const atendimento of atendimentos) {
+    const item = montarItem(atendimento);
+    listaConversas.appendChild(atendimento);
+    return item
+  }
+}
+
+mostrarLista(atendimentos); // chama a função uma vez, quando a página carrega
