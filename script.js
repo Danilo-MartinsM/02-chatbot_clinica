@@ -286,10 +286,9 @@ function mostrarLista(lista) {
   // TODO: percorra a lista com for...of (como as abas da tarefa 2.3) e, para cada atendimento:
   //   1. monte o item com montarItem
   //   2. coloque o item dentro da listaConversas
-  for (const atendimento of atendimentos) {
+  for (const atendimento of lista) {
     const item = montarItem(atendimento);
-    listaConversas.appendChild(atendimento);
-    return item
+    listaConversas.appendChild(item);
   }
 }
 
