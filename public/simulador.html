@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Simulador de WhatsApp</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <!-- ============================================================
+       Simulador: faz o papel do CELULAR do paciente.
+       Abra o painel em outra aba e veja as conversas chegando.
+       Use só dados FALSOS.
+       ============================================================ -->
+  <body class="pagina-simulador">
+    <main class="simulador">
+      <div class="simulador__topo">
+        <h1 class="lateral__titulo">Simulador de WhatsApp</h1>
+        <p class="lateral__usuario">Você é o paciente/familiar. Use só dados falsos.</p>
+        <div class="simulador__campos">
+          <input class="envio__campo" id="sim-telefone" value="5511900000001" aria-label="Telefone" />
+          <input class="envio__campo" id="sim-nome" value="Contato de teste" aria-label="Nome no WhatsApp" />
+        </div>
+      </div>
+
+      <section class="mensagens" id="sim-mensagens"></section>
+
+      <form class="envio" id="sim-form">
+        <input class="envio__campo" id="sim-texto" placeholder="Mensagem" autocomplete="off" />
+        <button class="botao botao--principal" type="submit">Enviar</button>
+      </form>
+    </main>
+
+    <script src="simulador.js"></script>
+  </body>
+</html>

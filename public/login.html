@@ -14,19 +14,28 @@
       <h1 class="login__titulo">Central de Atendimento</h1>
       <p class="login__subtitulo">Entre com seu usuário e senha</p>
 
-      <form class="login__form">
+      <form class="login__form" id="form-login">
         <label for="usuario" class="login__rotulo">Usuário</label>
-        <input type="text" class="login__campo" id="usuario" />
+        <input type="text" class="login__campo" id="usuario" autocomplete="username" required />
 
         <label for="senha" class="login__rotulo">Senha</label>
-        <input type="password" class="login__campo" id="senha" />
+        <input
+          type="password"
+          class="login__campo"
+          id="senha"
+          autocomplete="current-password"
+          required
+        />
 
-        <p class="login__erro">Usuário ou senha incorretos.</p>
+        <!-- Escondido até o login falhar (o login.js tira o "hidden") -->
+        <p class="login__erro" id="login-erro" hidden></p>
 
-        <button class="botao botao--principal" type="button">Entrar</button>
+        <!-- type="submit": clicar ou apertar Enter envia o formulário -->
+        <button class="botao botao--principal" type="submit">Entrar</button>
       </form>
     </main>
 
-    <script src="script.js"></script>
+    <!-- A tela de login tem o seu próprio JS (o script.js é só do painel) -->
+    <script src="login.js"></script>
   </body>
 </html>

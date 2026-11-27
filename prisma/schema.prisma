@@ -1,0 +1,149 @@
+// ============================================================
+// schema.prisma — o "desenho" do banco de dados.
+// Cada "model" vira uma tabela; cada linha dentro dele, uma coluna.
+// É a mesma modelagem da fase 4 (veja "Arquitetura" no MENTORIA.md).
+//
+// Mudou algo aqui? Rode:  npm run db:migrar
+// (o Prisma cria uma "migração" = o passo a passo SQL para atualizar o banco)
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL") // vem do arquivo .env
+}
+
+// ---------- Listas de valores fixos (enum) ----------
+
+enum StatusAtendimento {
+  IA_ATENDENDO // a IA está fazendo a triagem
+  AGUARDANDO // IA terminou; esperando uma atendente
+  EM_ATENDIMENTO // uma atendente assumiu
+  FECHADO // encerrado (sai das 3 abas)
+}
+
+enum Remetente {
+  CONTATO // quem escreveu no WhatsApp
+  IA
+  ATENDENTE
+}
+
+enum TipoContato {
+  FAMILIAR
+  MEDICO
+  PACIENTE
+}
+
+// ---------- Tabelas ----------
+
+// Cada número de WhatsApp da clínica é um setor
+model Setor {
+  id                      Int     @id @default(autoincrement())
+  nome                    String
+  telefoneWhatsapp        String  @unique
+  // A Meta identifica o número por um ID próprio (phone_number_id)
+  whatsappPhoneNumberId   String? @unique
+
+  atendentes   Atendente[]
+  atendimentos Atendimento[]
+}
+
+model Atendente {
+  id        Int     @id @default(autoincrement())
+  nome      String
+  usuario   String  @unique
+  senhaHash String // NUNCA a senha pura: só o hash (bcrypt)
+  email     String?
+  admin     Boolean @default(false)
+  ativo     Boolean @default(true) // quem sai da clínica é desativada, não apagada
+
+  setorId Int
+  setor   Setor @relation(fields: [setorId], references: [id])
+
+  atendimentos Atendimento[]
+  mensagens    Mensagem[]
+}
+
+// Quem manda mensagem (familiar, médico ou o próprio paciente)
+model Contato {
+  id       Int          @id @default(autoincrement())
+  nome     String?
+  telefone String       @unique // é por ele que reconhecemos quem está escrevendo
+  tipo     TipoContato? // vazio até a IA descobrir
+  criadoEm DateTime     @default(now())
+
+  vinculos     Vinculo[]
+  atendimentos Atendimento[]
+}
+
+model Paciente {
+  id                Int       @id @default(autoincrement())
+  nome              String
+  cpf               String?   @unique
+  numeroCarteirinha String?
+  endereco          String?
+  dataNascimento    DateTime? // a idade é calculada, não guardada
+
+  vinculos     Vinculo[]
+  atendimentos Atendimento[]
+}
+
+// Ligação N:N entre Contato e Paciente (como "Matrícula" entre aluno e disciplina)
+model Vinculo {
+  contatoId  Int
+  pacienteId Int
+  parentesco String? // filha, esposo, médico responsável...
+  principal  Boolean @default(true) // false = contato reserva
+
+  contato  Contato  @relation(fields: [contatoId], references: [id])
+  paciente Paciente @relation(fields: [pacienteId], references: [id])
+
+  @@id([contatoId, pacienteId]) // a chave é a dupla (não pode repetir o par)
+}
+
+// Um "ticket": do primeiro "oi" até a atendente encerrar
+model Atendimento {
+  id     Int               @id @default(autoincrement())
+  status StatusAtendimento @default(IA_ATENDENDO)
+
+  setorId     Int
+  setor       Setor      @relation(fields: [setorId], references: [id])
+  atendenteId Int? // vazio enquanto está com a IA ou aguardando
+  atendente   Atendente? @relation(fields: [atendenteId], references: [id])
+  contatoId   Int
+  contato     Contato    @relation(fields: [contatoId], references: [id])
+  pacienteId  Int?
+  paciente    Paciente?  @relation(fields: [pacienteId], references: [id])
+
+  urgente         Boolean   @default(false)
+  resumoIA        String?
+  // Tudo que a IA entendeu até agora (nome, CPF, motivo...), em formato JSON.
+  // Mostrado no drawer mesmo antes de virar Paciente/Contato no banco.
+  dadosColetados  Json?
+  criadoEm        DateTime  @default(now())
+  aguardandoDesde DateTime? // o "tempo de espera" é calculado a partir daqui
+  fechadoEm       DateTime?
+
+  mensagens Mensagem[]
+
+  @@index([setorId, status]) // deixa rápida a busca "atendimentos do setor X na aba Y"
+}
+
+model Mensagem {
+  id            Int         @id @default(autoincrement())
+  atendimentoId Int
+  atendimento   Atendimento @relation(fields: [atendimentoId], references: [id])
+  remetente     Remetente
+  atendenteId   Int? // quem escreveu, se remetente = ATENDENTE
+  atendente     Atendente?  @relation(fields: [atendenteId], references: [id])
+  texto         String
+  enviadaEm     DateTime    @default(now())
+  // ID da mensagem no WhatsApp: a Meta às vezes reenvia o mesmo aviso,
+  // e com isso evitamos salvar a mesma mensagem duas vezes.
+  idExterno     String?     @unique
+
+  @@index([atendimentoId, enviadaEm])
+}

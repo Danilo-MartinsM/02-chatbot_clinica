@@ -1,0 +1,25 @@
+# ============================================================
+# docker-compose.yml — liga o banco de dados PostgreSQL num "container".
+# Container = um mini computador isolado, só com o Postgres dentro.
+# Assim você não precisa instalar o Postgres no Windows.
+#
+# Ligar:      npm run db:subir      (= docker compose up -d)
+# Desligar:   docker compose down   (os dados continuam salvos no volume)
+# ============================================================
+services:
+  banco:
+    image: postgres:17 # versão do Postgres
+    restart: unless-stopped # liga sozinho junto com o Docker
+    environment:
+      POSTGRES_USER: clinica
+      POSTGRES_PASSWORD: clinica # senha só para o seu computador (desenvolvimento)
+      POSTGRES_DB: clinica
+    ports:
+      # "porta no Windows : porta dentro do container".
+      # Usamos 5433 porque já existe outro Postgres no seu computador na 5432.
+      - "5433:5432"
+    volumes:
+      - dados_banco:/var/lib/postgresql/data # onde os dados ficam guardados
+
+volumes:
+  dados_banco:

@@ -1,0 +1,183 @@
+// ============================================================
+// rotas/atendimentos.js — as rotas que o PAINEL usa.
+// São as mesmas que desenhamos na fase 4:
+//
+//   GET   /api/atendimentos?status=AGUARDANDO  → lista de uma aba
+//   GET   /api/atendimentos/contagem           → números das 3 abas
+//   GET   /api/atendimentos/:id                → dados + resumo (drawer)
+//   GET   /api/atendimentos/:id/mensagens      → a conversa
+//   POST  /api/atendimentos/:id/mensagens      → atendente responde
+//   PATCH /api/atendimentos/:id/assumir        → EM_ATENDIMENTO, comigo
+//   PATCH /api/atendimentos/:id/devolver       → AGUARDANDO, sem atendente
+//   PATCH /api/atendimentos/:id/fechar         → FECHADO
+//
+// Todas exigem login (o server.js coloca o exigirLogin antes delas).
+// Regra de ouro: quem é a atendente vem do COOKIE (req.atendente),
+// nunca do que o navegador manda.
+// ============================================================
+import { Router } from "express";
+import { prisma } from "../db.js";
+import { emitir } from "../eventos.js";
+import { enviarMensagemDaAtendente } from "../conversa.js";
+
+export const rotasAtendimentos = Router();
+
+const STATUS_DAS_ABAS = ["IA_ATENDENDO", "AGUARDANDO", "EM_ATENDIMENTO"];
+
+// Transforma o registro do banco no formato que o painel usa na lista
+function paraLista(a) {
+  return {
+    id: a.id,
+    status: a.status,
+    urgente: a.urgente,
+    nome: a.contato.nome || a.contato.telefone,
+    perfil: a.contato.tipo, // FAMILIAR / MEDICO / PACIENTE / null
+    atendente: a.atendente?.nome ?? null, // ?. = "se existir"
+    atendenteId: a.atendenteId,
+    // Tempo de espera: a partir de quando entrou na fila (ou de quando começou)
+    desde: a.aguardandoDesde ?? a.criadoEm,
+  };
+}
+
+// Busca um atendimento do MEU setor. Se não for do meu setor, finge que não existe.
+async function buscarDoMeuSetor(req, res) {
+  const id = Number(req.params.id);
+  const atendimento = await prisma.atendimento.findFirst({
+    where: { id, setorId: req.atendente.setorId },
+    include: { contato: true, atendente: true, setor: true, paciente: true },
+  });
+  if (!atendimento) res.status(404).json({ erro: "Atendimento não encontrado." });
+  return atendimento;
+}
+
+// ---------- Lista de uma aba ----------
+rotasAtendimentos.get("/", async (req, res) => {
+  const status = req.query.status;
+  if (!STATUS_DAS_ABAS.includes(status)) {
+    return res.status(400).json({ erro: "Status inválido." });
+  }
+  const lista = await prisma.atendimento.findMany({
+    where: { setorId: req.atendente.setorId, status },
+    include: { contato: true, atendente: true },
+    // A ordem da fila: urgentes primeiro, depois quem espera há mais tempo
+    orderBy: [{ urgente: "desc" }, { aguardandoDesde: "asc" }, { criadoEm: "asc" }],
+  });
+  res.json(lista.map(paraLista));
+});
+
+// ---------- Quantos em cada aba ----------
+rotasAtendimentos.get("/contagem", async (req, res) => {
+  // groupBy = "agrupe por status e conte" (como um GROUP BY do SQL)
+  const grupos = await prisma.atendimento.groupBy({
+    by: ["status"],
+    where: { setorId: req.atendente.setorId, status: { in: STATUS_DAS_ABAS } },
+    _count: true,
+  });
+  const contagem = { IA_ATENDENDO: 0, AGUARDANDO: 0, EM_ATENDIMENTO: 0 };
+  for (const grupo of grupos) contagem[grupo.status] = grupo._count;
+  res.json(contagem);
+});
+
+// ---------- Dados de um atendimento (cabeçalho + drawer) ----------
+rotasAtendimentos.get("/:id", async (req, res) => {
+  const a = await buscarDoMeuSetor(req, res);
+  if (!a) return;
+
+  // Parentesco vem da ligação Contato ↔ Paciente (Vinculo)
+  const vinculo = a.pacienteId
+    ? await prisma.vinculo.findUnique({
+        where: { contatoId_pacienteId: { contatoId: a.contatoId, pacienteId: a.pacienteId } },
+      })
+    : null;
+
+  res.json({
+    ...paraLista(a),
+    resumoIA: a.resumoIA,
+    dados: a.dadosColetados ?? {},
+    contato: { nome: a.contato.nome, telefone: a.contato.telefone, tipo: a.contato.tipo },
+    parentesco: vinculo?.parentesco ?? a.dadosColetados?.parentesco ?? null,
+    paciente: a.paciente,
+    souEu: a.atendenteId === req.atendente.id, // fui eu que assumi?
+  });
+});
+
+// ---------- Mensagens ----------
+rotasAtendimentos.get("/:id/mensagens", async (req, res) => {
+  const a = await buscarDoMeuSetor(req, res);
+  if (!a) return;
+  const mensagens = await prisma.mensagem.findMany({
+    where: { atendimentoId: a.id },
+    include: { atendente: true },
+    orderBy: { enviadaEm: "asc" },
+  });
+  res.json(
+    mensagens.map((m) => ({
+      id: m.id,
+      remetente: m.remetente,
+      autor:
+        m.remetente === "IA"
+          ? "Assistente virtual"
+          : m.remetente === "ATENDENTE"
+            ? m.atendente?.nome
+            : a.contato.nome || a.contato.telefone,
+      texto: m.texto,
+      enviadaEm: m.enviadaEm,
+    }))
+  );
+});
+
+rotasAtendimentos.post("/:id/mensagens", async (req, res) => {
+  const a = await buscarDoMeuSetor(req, res);
+  if (!a) return;
+
+  // Trava de atendimento: só quem assumiu pode responder (os outros só leem)
+  if (a.status !== "EM_ATENDIMENTO" || a.atendenteId !== req.atendente.id) {
+    return res.status(403).json({ erro: "Assuma o atendimento para responder." });
+  }
+  const texto = String(req.body?.texto ?? "").trim();
+  if (!texto) return res.status(400).json({ erro: "Mensagem vazia." });
+  if (texto.length > 4000) return res.status(400).json({ erro: "Mensagem muito longa." });
+
+  const mensagem = await enviarMensagemDaAtendente(a, req.atendente, texto);
+  res.status(201).json({ id: mensagem.id });
+});
+
+// ---------- Mudar o status ----------
+// Usamos updateMany com o status ANTIGO no "where": se duas atendentes clicarem
+// em "Assumir" ao mesmo tempo, só a primeira consegue (a segunda recebe 409).
+async function mudarStatus(req, res, { de, dados, soQuemAssumiu }) {
+  const id = Number(req.params.id);
+  const where = { id, setorId: req.atendente.setorId, status: { in: de } };
+  if (soQuemAssumiu && !req.atendente.admin) where.atendenteId = req.atendente.id;
+
+  const { count } = await prisma.atendimento.updateMany({ where, data: dados });
+  if (count === 0) {
+    return res.status(409).json({ erro: "Não foi possível: outra pessoa pode ter mudado este atendimento." });
+  }
+  emitir(req.atendente.setorId, "atualizou", { atendimentoId: id });
+  res.json({ ok: true });
+}
+
+rotasAtendimentos.patch("/:id/assumir", (req, res) =>
+  mudarStatus(req, res, {
+    // Pode assumir da fila ou direto da IA (para interromper a IA)
+    de: ["IA_ATENDENDO", "AGUARDANDO"],
+    dados: { status: "EM_ATENDIMENTO", atendenteId: req.atendente.id },
+  })
+);
+
+rotasAtendimentos.patch("/:id/devolver", (req, res) =>
+  mudarStatus(req, res, {
+    de: ["EM_ATENDIMENTO"],
+    soQuemAssumiu: true,
+    dados: { status: "AGUARDANDO", atendenteId: null, aguardandoDesde: new Date() },
+  })
+);
+
+rotasAtendimentos.patch("/:id/fechar", (req, res) =>
+  mudarStatus(req, res, {
+    de: ["EM_ATENDIMENTO"],
+    soQuemAssumiu: true,
+    dados: { status: "FECHADO", fechadoEm: new Date() },
+  })
+);

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Painel de Atendimento</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- ============================================================
+         Agora o HTML é só o "esqueleto" VAZIO.
+         Quem preenche nomes, conversas e dados é o script.js,
+         com o que vem do servidor (/api/...).
+         O atributo "hidden" esconde um elemento até o JS mostrar.
+         ============================================================ -->
+
+    <!-- 1. COLUNA DA ESQUERDA: topo, abas e lista de conversas -->
+    <aside class="lateral">
+      <div class="lateral__topo">
+        <div>
+          <h1 class="lateral__titulo">Central de Atendimento</h1>
+          <!-- preenchido pelo JS com "Nome · atendente" -->
+          <p class="lateral__usuario" id="usuario-nome">Carregando...</p>
+        </div>
+        <button class="lateral__sair" id="botao-sair" type="button">Sair</button>
+      </div>
+
+      <!-- data-status diz ao JS qual lista cada aba busca no servidor -->
+      <nav class="abas">
+        <button class="aba" data-status="IA_ATENDENDO">
+          IA atendendo (<span class="aba__contagem">0</span>)
+        </button>
+        <button class="aba aba--ativa" data-status="AGUARDANDO">
+          Aguardando (<span class="aba__contagem">0</span>)
+        </button>
+        <button class="aba" data-status="EM_ATENDIMENTO">
+          Em atendimento (<span class="aba__contagem">0</span>)
+        </button>
+      </nav>
+
+      <!-- Os <li> são criados pelo JS (montarItem) -->
+      <ul class="lista" id="lista-conversas"></ul>
+    </aside>
+
+    <!-- 2. ÁREA DA DIREITA: a conversa aberta -->
+    <main class="conversa">
+      <!-- Aparece enquanto nenhuma conversa foi escolhida -->
+      <div class="conversa__vazia" id="conversa-vazia">
+        Escolha uma conversa na lista ao lado.
+      </div>
+
+      <header class="conversa__cabecalho" id="conversa-cabecalho" hidden>
+        <div>
+          <h2 class="conversa__nome" id="conversa-nome"></h2>
+          <p class="conversa__info" id="conversa-info"></p>
+        </div>
+        <!-- O JS mostra só os botões que fazem sentido para o status -->
+        <div class="conversa__acoes">
+          <button class="botao botao--principal" id="botao-assumir" type="button" hidden>
+            Assumir
+          </button>
+          <button class="botao" id="botao-devolver" type="button" hidden>Devolver</button>
+          <button class="botao" id="botao-encerrar" type="button" hidden>Encerrar</button>
+          <button class="botao" id="drawer_abrir" type="button">Dados do paciente</button>
+        </div>
+      </header>
+
+      <!-- Os balões são criados pelo JS (montarBalao) -->
+      <section class="mensagens" id="area_mensagens" hidden></section>
+
+      <!-- Campo de envio: só fica liberado para quem assumiu o atendimento -->
+      <form class="envio" id="form_enviar" hidden>
+        <input
+          class="envio__campo"
+          id="campo_enviar"
+          type="text"
+          placeholder="Escreva uma mensagem"
+          autocomplete="off"
+        />
+        <button class="botao botao--principal" type="submit">Enviar</button>
+      </form>
+
+      <!-- 3. DRAWER: dados do atendimento, por cima da conversa -->
+      <aside class="drawer">
+        <div class="drawer__topo">
+          <h2 class="drawer__titulo">Dados do atendimento</h2>
+          <button class="drawer__fechar" id="drawer_fechar" type="button">Fechar</button>
+        </div>
+
+        <div class="drawer__secao">
+          <h3>Resumo da IA</h3>
+          <p class="resumo" id="drawer-resumo"></p>
+        </div>
+
+        <div class="drawer__secao">
+          <h3>Contato</h3>
+          <dl class="dados" id="drawer-contato"></dl>
+        </div>
+
+        <div class="drawer__secao">
+          <h3>Paciente</h3>
+          <dl class="dados" id="drawer-paciente"></dl>
+        </div>
+      </aside>
+    </main>
+
+    <script src="script.js"></script>
+  </body>
+</html>

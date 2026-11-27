@@ -1,0 +1,67 @@
+// ============================================================
+// simulador.js — o "celular de mentira".
+// Aqui os lados são INVERTIDOS em relação ao painel:
+// o que o contato (você) escreve fica à direita, como no seu WhatsApp.
+// ============================================================
+const area = document.querySelector("#sim-mensagens");
+const form = document.querySelector("#sim-form");
+const campoTexto = document.querySelector("#sim-texto");
+const campoTelefone = document.querySelector("#sim-telefone");
+
+// Mostra a conversa do telefone escolhido
+async function carregar() {
+  const telefone = campoTelefone.value;
+  const resposta = await fetch(`/api/simulador/conversa?telefone=${encodeURIComponent(telefone)}`);
+  if (resposta.status === 401) {
+    area.textContent = "Faça login no painel primeiro (http://localhost:3000/login.html).";
+    return;
+  }
+  const mensagens = await resposta.json();
+
+  const estavaNoFim = area.scrollHeight - area.scrollTop - area.clientHeight < 40;
+  area.innerHTML = "";
+  for (const mensagem of mensagens) {
+    const balao = document.createElement("div");
+    balao.classList.add("balao");
+    // Do ponto de vista do celular: as minhas (CONTATO) à direita
+    if (mensagem.remetente === "CONTATO") balao.classList.add("balao--atendente");
+    const texto = document.createElement("p");
+    texto.classList.add("balao__texto");
+    texto.textContent = mensagem.texto;
+    balao.appendChild(texto);
+    area.appendChild(balao);
+  }
+  if (estavaNoFim) area.scrollTop = area.scrollHeight;
+}
+
+form.addEventListener("submit", async function (evento) {
+  evento.preventDefault();
+  const texto = campoTexto.value.trim();
+  if (!texto) return;
+  campoTexto.value = "";
+
+  // Mostra "digitando..." enquanto a IA pensa
+  const digitando = document.createElement("p");
+  digitando.classList.add("simulador__digitando");
+  digitando.textContent = "digitando...";
+  area.appendChild(digitando);
+  area.scrollTop = area.scrollHeight;
+
+  await fetch("/api/simulador/mensagem", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      telefone: campoTelefone.value,
+      nome: document.querySelector("#sim-nome").value,
+      texto,
+    }),
+  });
+  await carregar();
+  area.scrollTop = area.scrollHeight;
+});
+
+campoTelefone.addEventListener("change", carregar);
+
+// A cada 2 s busca de novo, para ver as respostas da atendente chegando
+carregar();
+setInterval(carregar, 2000);
