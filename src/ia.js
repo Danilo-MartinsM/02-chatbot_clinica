@@ -16,9 +16,13 @@ import { GoogleGenAI } from "@google/genai";
 
 const chave = process.env.GEMINI_API_KEY;
 const modelo = process.env.GEMINI_MODELO || "gemini-2.5-flash";
+// Modelo RESERVA: se o principal estourar o limite de pedidos por minuto (erro 429,
+// comum no plano gratuito), tentamos este, que tem uma cota separada.
+const modeloReserva = process.env.GEMINI_MODELO_RESERVA || "gemini-2.5-flash-lite";
 
 // Só cria o cliente se tiver chave. Sem chave = "modo falso" (veja lá embaixo).
-const gemini = chave ? new GoogleGenAI({ apiKey: chave }) : null;
+// apiVersion "v1beta": as instruções de sistema e o formato JSON só existem nessa versão da API
+const gemini = chave ? new GoogleGenAI({ apiKey: chave, apiVersion: "v1beta" }) : null;
 
 // ---------- 1. As instruções da IA (o "treinamento" dela) ----------
 // Isto é o que mais vale a pena ajustar depois de conversar com as atendentes.
@@ -34,7 +38,8 @@ ORDEM DO QUE FAZER:
    sangramento forte, perda de consciência, queda com ferimento, piora súbita, confusão mental súbita),
    marque urgente=true e na resposta oriente com calma: "se for grave, ligue AGORA para o SAMU (192)",
    e avise que uma atendente vai falar com a pessoa imediatamente. Marque finalizado=true.
-2. Descubra QUEM está falando: FAMILIAR, MEDICO ou PACIENTE.
+2. Descubra QUEM está falando: FAMILIAR, MEDICO ou PACIENTE. Se der para perceber pela conversa,
+   não pergunte; se precisar perguntar, pergunte de forma natural ("você é familiar do paciente?").
 3. Peça os dados que faltam, POUCOS DE CADA VEZ (no máximo 2 perguntas por mensagem):
    - FAMILIAR: nome de quem escreve, parentesco, nome completo do paciente, número da carteirinha do plano,
      e o motivo do contato. Se a pessoa souber, CPF e data de nascimento do paciente.
@@ -46,7 +51,8 @@ ORDEM DO QUE FAZER:
 REGRAS:
 - Se a pessoa pedir para falar com uma pessoa/atendente/humano, marque pediuHumano=true e finalizado=true.
 - Mensagens curtas, educadas, em português do Brasil, como no WhatsApp. Sem listas longas.
-- NÃO se apresente de novo nem repita o aviso de privacidade: o sistema já manda isso.
+- NÃO se apresente, NÃO diga "Olá" e NÃO repita o aviso de privacidade: o sistema já manda
+  uma saudação com esse aviso antes da sua primeira resposta. Vá direto ao assunto.
 - Nunca invente dados. O que você não souber, deixe como texto vazio "".
 - Datas no formato DD/MM/AAAA.
 `.trim();
@@ -107,8 +113,7 @@ function montarHistorico(mensagens) {
 export async function perguntarIA(mensagens, dadosAtuais) {
   if (!gemini) return respostaModoFalso(mensagens);
 
-  const resultado = await gemini.models.generateContent({
-    model: modelo,
+  const pedido = {
     contents: montarHistorico(mensagens),
     config: {
       systemInstruction:
@@ -118,7 +123,18 @@ export async function perguntarIA(mensagens, dadosAtuais) {
       responseJsonSchema: FORMATO_RESPOSTA, // "...exatamente neste formato"
       temperature: 0.3, // mais baixo = respostas mais previsíveis
     },
-  });
+  };
+
+  let resultado;
+  try {
+    resultado = await gemini.models.generateContent({ model: modelo, ...pedido });
+  } catch (erro) {
+    // 429 = "muitos pedidos": tenta uma vez com o modelo reserva.
+    // Qualquer outro erro sobe para o conversa.js, que passa para uma atendente.
+    if (erro.status !== 429) throw erro;
+    console.warn(`Limite do ${modelo} atingido; usando ${modeloReserva}.`);
+    resultado = await gemini.models.generateContent({ model: modeloReserva, ...pedido });
+  }
 
   return JSON.parse(resultado.text);
 }
