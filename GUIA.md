@@ -119,6 +119,9 @@ Do seu celular, mande "oi" para o **número de teste**. Deve acontecer:
 | Mensagem chega no painel mas a resposta não chega no celular | Veja o erro no terminal do `npm run dev` |
 | Nada chega no painel | Túnel fechado, endereço mudou, ou o campo `messages` não foi assinado |
 | `401` no webhook | `WHATSAPP_APP_SECRET` errado |
+| `Falha ao entregar ... 130497` ("restricted from messaging users in this country") | A Meta bloqueia a conta para o Brasil. Visto em 28/11/2026 mesmo com forma de pagamento cadastrada; o caminho provável é a **verificação da empresa** (CNPJ) |
+| Webhook de teste da Meta chega, mas a mensagem do seu celular não | App **não publicado**: a Meta só entrega webhooks de teste do painel. Publicar exige política de privacidade e outros itens |
+| "Não foi possível validar o URL de callback" | Faltou `/webhook/whatsapp` no fim da URL |
 
 **9º dígito (Brasil):** às vezes a Meta entrega o número sem o 9 do celular (ex.: `5511 8765-4321`
 em vez de `5511 98765-4321`), e o envio falha porque na lista "Para" está com o 9.
