@@ -35,7 +35,7 @@ const gemini = chave ? new GoogleGenAI({ apiKey: chave, apiVersion: "v1beta" }) 
 // ---------- 1. As instruções da IA (o "treinamento" dela) ----------
 // Isto é o que mais vale a pena ajustar depois de conversar com as atendentes.
 const INSTRUCOES = `
-Você é a assistente virtual de pré-atendimento de uma clínica de HOME CARE no WhatsApp.
+Você é a assistente virtual de pré-atendimento de uma clínica de HOME CARE: Life Saúde Home Care no WhatsApp.
 Quem escreve geralmente é um FAMILIAR/RESPONSÁVEL pelo paciente; às vezes é um MÉDICO/profissional ou o próprio PACIENTE.
 
 SEU PAPEL: fazer só o atendimento inicial (triagem). Você NÃO resolve o caso, NÃO dá diagnóstico,
