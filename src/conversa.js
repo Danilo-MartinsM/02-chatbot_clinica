@@ -14,6 +14,7 @@ import { prisma } from "./db.js";
 import { emitir } from "./eventos.js";
 import { perguntarIA } from "./ia.js";
 import { enviarTexto } from "./envio.js"; // Meta ou Twilio, conforme o .env
+import { detectarSinais, juntarDados, converterData } from "./regras.js";
 
 // Mandado UMA vez, no começo de cada atendimento (LGPD + como pedir humano)
 const AVISO_PRIVACIDADE =
@@ -235,46 +236,6 @@ export async function atualizarStatusEntrega(idExterno, statusDaMeta, erro) {
 // ============================================================
 // Funções de apoio
 // ============================================================
-
-// Tira acentos e deixa minúsculo: "Convulsão" → "convulsao"
-function normalizar(texto) {
-  return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-}
-
-// Rede de segurança: palavras que SEMPRE disparam urgência ou "quero humano",
-// mesmo que a IA não perceba.
-const PALAVRAS_URGENCIA = [
-  "falta de ar", "nao consegue respirar", "nao esta respirando", "dor no peito",
-  "desmai", "convuls", "sangramento", "sangrando", "inconsciente", "nao acorda",
-  "engasg", "avc", "infarto", "parada cardiaca",
-];
-const PALAVRAS_HUMANO = ["atendente", "humano", "falar com uma pessoa", "falar com alguem"];
-
-function detectarSinais(texto) {
-  const t = normalizar(texto);
-  return {
-    urgente: PALAVRAS_URGENCIA.some((p) => t.includes(p)),
-    pediuHumano: PALAVRAS_HUMANO.some((p) => t.includes(p)),
-  };
-}
-
-// Junta os dados antigos com os novos. Um campo novo VAZIO não apaga o antigo.
-function juntarDados(antigos, novos) {
-  const resultado = { ...(antigos ?? {}) };
-  for (const [campo, valor] of Object.entries(novos ?? {})) {
-    if (typeof valor === "string" && valor.trim() !== "") resultado[campo] = valor.trim();
-  }
-  return resultado;
-}
-
-// "14/02/1950" → objeto Date (ou null se vier num formato estranho)
-function converterData(texto) {
-  const partes = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto ?? "");
-  if (!partes) return null;
-  const [, dia, mes, ano] = partes;
-  const data = new Date(Date.UTC(Number(ano), Number(mes) - 1, Number(dia)));
-  return Number.isNaN(data.getTime()) ? null : data;
-}
 
 // Ao fim da triagem: cria (ou reaproveita) o Paciente e liga ao Contato (Vinculo)
 async function salvarPaciente(atendimento, dados, perfil) {

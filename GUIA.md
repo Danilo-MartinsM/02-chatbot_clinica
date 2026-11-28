@@ -26,6 +26,14 @@
 
 Para ver/editar o banco numa tela visual: `npm run db:studio`.
 
+### Testes automáticos
+```bash
+npm test
+```
+Roda 29 testes em ~5 segundos (com o Docker ligado). Eles usam um banco SEPARADO (`clinica_teste`),
+que é apagado a cada rodada; o seu banco de desenvolvimento não é tocado. A IA fica em modo falso
+e nada é enviado ao WhatsApp. Rode sempre depois de mexer no código: se algo quebrou, aparece ✖.
+
 ### Primeira vez num computador novo
 ```bash
 npm install

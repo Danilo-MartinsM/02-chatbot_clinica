@@ -10,7 +10,9 @@
     "db:subir": "docker compose up -d",
     "db:migrar": "prisma migrate dev",
     "db:seed": "node --env-file=.env prisma/seed.js",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "test": "npm run test:banco && node --env-file=.env.teste --test --test-concurrency=1 test/*.test.js",
+    "test:banco": "node --env-file=.env.teste node_modules/prisma/build/index.js migrate deploy"
   },
   "dependencies": {
     "@google/genai": "3.6.1",
