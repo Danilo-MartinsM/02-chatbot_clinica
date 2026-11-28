@@ -11,7 +11,7 @@
 // ============================================================
 import { Router } from "express";
 import crypto from "node:crypto";
-import { receberMensagemDoContato } from "./conversa.js";
+import { receberMensagemDoContato, atualizarStatusEntrega } from "./conversa.js";
 
 const TOKEN = process.env.WHATSAPP_TOKEN;
 const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN;
@@ -71,16 +71,19 @@ rotasWhatsapp.post("/", (req, res) => {
           idExterno: msg.id,
         }).catch((erro) => console.error("Erro ao processar mensagem do WhatsApp:", erro));
       }
-      // valor.statuses = avisos sobre as mensagens que NÓS enviamos ("entregue", "lido", "falhou").
-      // A Meta aceita o envio na hora, mas uma falha de entrega só chega depois, por aqui.
-      // No MVP só mostramos as falhas no terminal (ex.: erro 130497 = país bloqueado).
+      // valor.statuses = avisos sobre as mensagens que NÓS enviamos.
+      // A Meta aceita o envio na hora, mas "entregue", "lida" ou "falhou" só chegam
+      // depois, por aqui. Guardamos na mensagem para o painel mostrar (✓, ✓✓, ⚠).
       for (const status of valor.statuses ?? []) {
+        const erro = status.errors?.[0];
         if (status.status === "failed") {
-          const erro = status.errors?.[0];
           console.error(
             `[WhatsApp] Falha ao entregar para ${status.recipient_id}: ${erro?.code} ${erro?.title}`
           );
         }
+        atualizarStatusEntrega(status.id, status.status, erro && `${erro.code} ${erro.title}`).catch(
+          (e) => console.error("Erro ao atualizar status de entrega:", e)
+        );
       }
     }
   }
@@ -101,12 +104,17 @@ function assinaturaValida(req) {
 // ---------- 3. Enviar uma mensagem (saindo) ----------
 // Atenção: pelas regras do WhatsApp, só podemos responder livremente até
 // 24 h depois da última mensagem do contato (a "janela de 24 h").
+//
+// Devolve o que aconteceu, para guardarmos na mensagem:
+//   { idExterno: "wamid...", statusEntrega: "ENVIADA" }        → a Meta aceitou
+//   { statusEntrega: "FALHOU", erroEntrega: "131030 ..." }      → a Meta recusou na hora
+//   null                                                        → WhatsApp desligado
 export async function enviarTexto(phoneNumberIdDoSetor, telefone, texto) {
   // Se o setor ainda não tem o ID guardado, usa o do .env
   const phoneNumberId = phoneNumberIdDoSetor || process.env.WHATSAPP_PHONE_NUMBER_ID;
   if (!whatsappLigado || !phoneNumberId) {
     console.log(`[WhatsApp desligado] Para ${telefone}: ${texto}`);
-    return;
+    return null;
   }
 
   const resposta = await fetch(`https://graph.facebook.com/${VERSAO}/${phoneNumberId}/messages`, {
@@ -123,8 +131,12 @@ export async function enviarTexto(phoneNumberIdDoSetor, telefone, texto) {
     }),
   });
 
+  const corpo = await resposta.json().catch(() => ({}));
   if (!resposta.ok) {
-    // Mostra o erro da Meta no terminal (ex.: número não cadastrado no modo de teste)
-    console.error("Erro ao enviar pelo WhatsApp:", resposta.status, await resposta.text());
+    // Ex.: número não cadastrado no modo de teste, token vencido...
+    const erro = corpo.error ?? {};
+    console.error("Erro ao enviar pelo WhatsApp:", resposta.status, JSON.stringify(corpo));
+    return { statusEntrega: "FALHOU", erroEntrega: `${erro.code ?? resposta.status} ${erro.message ?? ""}`.trim() };
   }
+  return { idExterno: corpo.messages?.[0]?.id ?? null, statusEntrega: "ENVIADA" };
 }

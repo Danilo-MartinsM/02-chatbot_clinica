@@ -94,6 +94,7 @@ if ((await prisma.atendimento.count()) === 0) {
         setorId: setor.id,
         contatoId: contato.id,
         status: exemplo.status,
+        canal: "SIMULADOR", // exemplos: nada deles vai para o WhatsApp de verdade
         urgente: exemplo.urgente,
         resumoIA: exemplo.resumo ?? null,
         dadosColetados: exemplo.dados,

@@ -133,9 +133,23 @@ function montarBalao(mensagem) {
 
   balao.appendChild(criarElemento("span", "balao__autor", mensagem.autor));
   balao.appendChild(criarElemento("p", "balao__texto", mensagem.texto));
-  balao.appendChild(criarElemento("span", "balao__hora", formatarHora(mensagem.enviadaEm)));
+
+  // Hora + situação da entrega no WhatsApp (só nas mensagens que nós enviamos)
+  const marca = MARCAS_ENTREGA[mensagem.statusEntrega] ?? "";
+  const hora = criarElemento("span", "balao__hora", `${formatarHora(mensagem.enviadaEm)} ${marca}`);
+  if (mensagem.statusEntrega === "FALHOU") {
+    balao.classList.add("balao--falhou");
+    hora.textContent += " não entregue";
+    // title = texto que aparece ao parar o mouse em cima (o motivo da Meta)
+    hora.title = mensagem.erroEntrega ?? "";
+  }
+  if (mensagem.statusEntrega === "LIDA") hora.classList.add("balao__hora--lida");
+  balao.appendChild(hora);
   return balao;
 }
+
+// Como no WhatsApp: ✓ enviada, ✓✓ entregue, ✓✓ azul lida, ⚠ falhou
+const MARCAS_ENTREGA = { ENVIADA: "✓", ENTREGUE: "✓✓", LIDA: "✓✓", FALHOU: "⚠" };
 
 // Uma linha do drawer: <dt>rótulo</dt><dd>valor</dd> (só se tiver valor)
 function mostrarDado(lista, rotulo, valor) {

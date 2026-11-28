@@ -122,6 +122,8 @@ rotasAtendimentos.get("/:id/mensagens", async (req, res) => {
             : a.contato.nome || a.contato.telefone,
       texto: m.texto,
       enviadaEm: m.enviadaEm,
+      statusEntrega: m.statusEntrega, // ENVIADA / ENTREGUE / LIDA / FALHOU / null
+      erroEntrega: m.erroEntrega,
     }))
   );
 });

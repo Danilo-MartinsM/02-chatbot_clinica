@@ -31,6 +31,20 @@ enum Remetente {
   ATENDENTE
 }
 
+// O caminho de uma mensagem enviada: ENVIADA (a Meta aceitou) → ENTREGUE (chegou
+// no celular) → LIDA (a pessoa abriu). FALHOU = a Meta não conseguiu entregar.
+enum StatusEntrega {
+  ENVIADA
+  ENTREGUE
+  LIDA
+  FALHOU
+}
+
+enum Canal {
+  WHATSAPP
+  SIMULADOR
+}
+
 enum TipoContato {
   FAMILIAR
   MEDICO
@@ -118,6 +132,9 @@ model Atendimento {
   pacienteId  Int?
   paciente    Paciente?  @relation(fields: [pacienteId], references: [id])
 
+  // Por onde a conversa chegou. Respostas de conversas do SIMULADOR
+  // nunca são mandadas para o WhatsApp de verdade.
+  canal           Canal     @default(WHATSAPP)
   urgente         Boolean   @default(false)
   resumoIA        String?
   // Tudo que a IA entendeu até agora (nome, CPF, motivo...), em formato JSON.
@@ -144,6 +161,10 @@ model Mensagem {
   // ID da mensagem no WhatsApp: a Meta às vezes reenvia o mesmo aviso,
   // e com isso evitamos salvar a mesma mensagem duas vezes.
   idExterno     String?     @unique
+  // Só para as mensagens que NÓS enviamos pelo WhatsApp (IA e atendente).
+  // Vazio = não passou pelo WhatsApp (ex.: simulador).
+  statusEntrega StatusEntrega?
+  erroEntrega   String? // motivo, quando falhou (ex.: "130497 ...")
 
   @@index([atendimentoId, enviadaEm])
 }

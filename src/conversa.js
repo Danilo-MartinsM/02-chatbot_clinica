@@ -46,7 +46,15 @@ export function receberMensagemDoContato(dados) {
   return naFila(dados.telefone, () => processarMensagem(dados));
 }
 
-async function processarMensagem({ telefone, texto, nomePerfil, phoneNumberId, idExterno }) {
+// canal: "WHATSAPP" (mensagem real) ou "SIMULADOR" (página de testes)
+async function processarMensagem({
+  telefone,
+  texto,
+  nomePerfil,
+  phoneNumberId,
+  idExterno,
+  canal = "WHATSAPP",
+}) {
   // A Meta às vezes reenvia o mesmo aviso: se já temos esse id, ignoramos.
   if (idExterno && (await prisma.mensagem.findUnique({ where: { idExterno } }))) return;
 
@@ -72,7 +80,7 @@ async function processarMensagem({ telefone, texto, nomePerfil, phoneNumberId, i
   const ehNovo = !atendimento;
   if (ehNovo) {
     atendimento = await prisma.atendimento.create({
-      data: { setorId: setor.id, contatoId: contato.id },
+      data: { setorId: setor.id, contatoId: contato.id, canal },
     });
   }
 
@@ -128,7 +136,7 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
 
   const dados = juntarDados(atendimento.dadosColetados, ia.dados);
 
-  await prisma.mensagem.create({
+  const mensagemIA = await prisma.mensagem.create({
     data: { atendimentoId, remetente: "IA", texto: resposta },
   });
 
@@ -157,7 +165,7 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
 
   if (finalizado) await salvarPaciente(atendimento, dados, ia.perfil);
 
-  await enviarTexto(atendimento.setor.whatsappPhoneNumberId, atendimento.contato.telefone, resposta);
+  await enviarERegistrar(atendimento, mensagemIA, resposta);
   emitir(atendimento.setorId, "atualizou", { atendimentoId });
 }
 
@@ -174,13 +182,54 @@ export async function enviarMensagemDaAtendente(atendimento, atendente, texto) {
     },
   });
   // No WhatsApp, a mensagem sai com o nome da atendente em negrito
-  await enviarTexto(
-    atendimento.setor.whatsappPhoneNumberId,
-    atendimento.contato.telefone,
-    `*${atendente.nome}:* ${texto}`
-  );
+  await enviarERegistrar(atendimento, mensagem, `*${atendente.nome}:* ${texto}`);
   emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
   return mensagem;
+}
+
+// ============================================================
+// Envio pelo WhatsApp + registro do status de entrega
+// ============================================================
+
+// Manda o texto pelo WhatsApp (se a conversa veio de lá) e guarda na mensagem
+// o id da Meta e o status (ENVIADA ou FALHOU). O resto chega depois pelo webhook.
+async function enviarERegistrar(atendimento, mensagem, texto) {
+  if (atendimento.canal === "SIMULADOR") return; // simulador: nada sai para o WhatsApp
+
+  const resultado = await enviarTexto(
+    atendimento.setor.whatsappPhoneNumberId,
+    atendimento.contato.telefone,
+    texto
+  );
+  if (!resultado) return; // WhatsApp desligado no .env
+  await prisma.mensagem.update({ where: { id: mensagem.id }, data: resultado });
+}
+
+// A ordem do caminho de uma mensagem. Os avisos da Meta podem chegar fora de ordem
+// (ex.: "lida" antes de "entregue"), então nunca voltamos para um status anterior.
+const ORDEM_ENTREGA = { ENVIADA: 1, ENTREGUE: 2, LIDA: 3 };
+const STATUS_DA_META = { sent: "ENVIADA", delivered: "ENTREGUE", read: "LIDA", failed: "FALHOU" };
+
+// Chamado pelo webhook (whatsapp.js) quando a Meta avisa o que aconteceu com uma mensagem
+export async function atualizarStatusEntrega(idExterno, statusDaMeta, erro) {
+  const novo = STATUS_DA_META[statusDaMeta];
+  if (!novo || !idExterno) return;
+
+  const mensagem = await prisma.mensagem.findUnique({
+    where: { idExterno },
+    include: { atendimento: true },
+  });
+  if (!mensagem) return; // mensagem que não foi enviada pelo sistema (ex.: teste da Meta)
+
+  const atual = mensagem.statusEntrega;
+  const avancou = novo === "FALHOU" || !atual || (ORDEM_ENTREGA[novo] ?? 0) > (ORDEM_ENTREGA[atual] ?? 0);
+  if (!avancou || atual === "FALHOU") return;
+
+  await prisma.mensagem.update({
+    where: { id: mensagem.id },
+    data: { statusEntrega: novo, erroEntrega: novo === "FALHOU" ? erro ?? null : null },
+  });
+  emitir(mensagem.atendimento.setorId, "atualizou", { atendimentoId: mensagem.atendimentoId });
 }
 
 // ============================================================

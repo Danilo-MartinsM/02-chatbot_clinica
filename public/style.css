@@ -526,3 +526,19 @@ body {
   font-size: 12px;
   color: var(--texto-suave);
 }
+
+/* ---------- Status de entrega no WhatsApp ---------- */
+/* ✓✓ azul quando a pessoa leu, como no WhatsApp */
+.balao__hora--lida {
+  color: #2b7bd6;
+}
+
+/* Mensagem que a Meta não conseguiu entregar: borda vermelha tracejada */
+.balao--falhou {
+  border: 1px dashed var(--cor-urgente);
+}
+
+.balao--falhou .balao__hora {
+  color: var(--cor-urgente);
+  cursor: help; /* o motivo aparece ao parar o mouse em cima */
+}

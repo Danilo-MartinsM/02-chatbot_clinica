@@ -18,7 +18,7 @@ rotasSimulador.post("/mensagem", async (req, res) => {
   if (!telefone || !texto) return res.status(400).json({ erro: "Informe telefone e texto." });
 
   // Esperamos a IA responder antes de devolver, para o simulador já mostrar a resposta
-  await receberMensagemDoContato({ telefone, texto, nomePerfil: req.body?.nome });
+  await receberMensagemDoContato({ telefone, texto, nomePerfil: req.body?.nome, canal: "SIMULADOR" });
   res.json({ ok: true });
 });
 
