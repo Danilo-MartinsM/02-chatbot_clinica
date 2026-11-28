@@ -170,7 +170,10 @@ body {
   /* cabeçalho, mensagens e envio, um embaixo do outro */
   position: relative;
   /* o drawer se posiciona em relação a esta área */
-  overflow: hidden;
+  overflow: clip;
+  /* "clip" corta o que sobra, como o "hidden", mas TAMBÉM proíbe rolar por código:
+     com "hidden", focar um botão (tecla Tab) podia empurrar a área para o lado
+     e mostrar um pedaço do drawer fechado */
 }
 
 .conversa__cabecalho {
@@ -277,6 +280,23 @@ body {
   align-self: flex-end;
   background-color: var(--cor-atendente);
   border-color: transparent;
+}
+
+/* Nota interna (ex.: "Juliana transferiu de Central para Financeiro").
+   Fica no MEIO, cinza e tracejada, para não parecer mensagem do WhatsApp:
+   o contato nunca vê essas notas. */
+.balao--sistema {
+  align-self: center;
+  max-width: 80%;
+  background: transparent;
+  border-style: dashed;
+  color: var(--texto-suave);
+  font-size: 13px;
+  text-align: center;
+}
+
+.balao--sistema .balao__autor {
+  color: var(--texto-suave);
 }
 
 /* --- Campo de envio --- */
@@ -518,7 +538,9 @@ body {
 }
 
 .simulador__campos .envio__campo {
-  width: 50%;
+  /* 3 campos (telefone, nome, número da clínica) dividem a linha por igual */
+  flex: 1;
+  min-width: 0;
 }
 
 .simulador__digitando {

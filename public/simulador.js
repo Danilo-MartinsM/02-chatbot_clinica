@@ -7,11 +7,27 @@ const area = document.querySelector("#sim-mensagens");
 const form = document.querySelector("#sim-form");
 const campoTexto = document.querySelector("#sim-texto");
 const campoTelefone = document.querySelector("#sim-telefone");
+const campoNumero = document.querySelector("#sim-numero");
 
-// Mostra a conversa do telefone escolhido
+// Preenche o menu "para qual número da clínica" (um por setor)
+async function carregarNumeros() {
+  const resposta = await fetch("/api/simulador/numeros");
+  if (!resposta.ok) return;
+  for (const setor of await resposta.json()) {
+    const opcao = document.createElement("option");
+    opcao.value = setor.id;
+    opcao.textContent = setor.nome; // curto: o menu é estreito
+    campoNumero.appendChild(opcao);
+  }
+}
+
+// Mostra a conversa do telefone escolhido, com o número escolhido
+// (no celular, cada número da clínica é uma conversa separada)
 async function carregar() {
   const telefone = campoTelefone.value;
-  const resposta = await fetch(`/api/simulador/conversa?telefone=${encodeURIComponent(telefone)}`);
+  const resposta = await fetch(
+    `/api/simulador/conversa?telefone=${encodeURIComponent(telefone)}&setorId=${campoNumero.value}`
+  );
   if (resposta.status === 401) {
     area.textContent = "Faça login no painel primeiro (http://localhost:3000/login.html).";
     return;
@@ -53,6 +69,7 @@ form.addEventListener("submit", async function (evento) {
     body: JSON.stringify({
       telefone: campoTelefone.value,
       nome: document.querySelector("#sim-nome").value,
+      setorId: Number(campoNumero.value),
       texto,
     }),
   });
@@ -61,7 +78,11 @@ form.addEventListener("submit", async function (evento) {
 });
 
 campoTelefone.addEventListener("change", carregar);
+campoNumero.addEventListener("change", carregar);
 
-// A cada 2 s busca de novo, para ver as respostas da atendente chegando
-carregar();
-setInterval(carregar, 2000);
+// Primeiro os números (o carregar precisa saber qual está escolhido), depois a conversa.
+// A cada 2 s busca de novo, para ver as respostas da atendente chegando.
+carregarNumeros().then(() => {
+  carregar();
+  setInterval(carregar, 2000);
+});

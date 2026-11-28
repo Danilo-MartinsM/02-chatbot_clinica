@@ -16,6 +16,7 @@
 let statusAtual = "AGUARDANDO"; // aba escolhida (começa na fila)
 let atendimentoAberto = null; // id da conversa aberta na direita (ou null)
 let contatoAberto = null; // id do contato da conversa aberta (para os botões de LGPD)
+let conversaQueEuTransferi = null; // para não avisar "saiu do seu setor" de uma transferência minha
 let eu = null; // quem está logada (nome, admin...)
 
 // ---------- Elementos da página (achados uma vez só) ----------
@@ -156,6 +157,7 @@ function montarBalao(mensagem) {
   const balao = criarElemento("div", "balao", "");
   if (mensagem.remetente === "IA") balao.classList.add("balao--ia");
   if (mensagem.remetente === "ATENDENTE") balao.classList.add("balao--atendente");
+  if (mensagem.remetente === "SISTEMA") balao.classList.add("balao--sistema");
 
   balao.appendChild(criarElemento("span", "balao__autor", mensagem.autor));
   balao.appendChild(criarElemento("p", "balao__texto", mensagem.texto));
@@ -245,12 +247,31 @@ function abrirAtendimento(id) {
 
 async function carregarConversa({ rolarAteOFim = false } = {}) {
   if (!atendimentoAberto) return;
+  // Guardamos QUAL conversa estamos carregando: enquanto os pedidos vão e voltam,
+  // a atendente pode clicar em outra (ou a conversa pode ser fechada/transferida).
+  const id = atendimentoAberto;
 
   // Promise.all: faz os 2 pedidos AO MESMO TEMPO e espera os dois
-  const [atendimento, mensagens] = await Promise.all([
-    api(`/api/atendimentos/${atendimentoAberto}`),
-    api(`/api/atendimentos/${atendimentoAberto}/mensagens`),
-  ]);
+  let atendimento, mensagens;
+  try {
+    [atendimento, mensagens] = await Promise.all([
+      api(`/api/atendimentos/${id}`),
+      api(`/api/atendimentos/${id}/mensagens`),
+    ]);
+  } catch (erro) {
+    // Outra atendente transferiu (ou o admin apagou) enquanto eu olhava:
+    // o servidor responde 404 porque a conversa não é mais do meu setor.
+    if (erro.message === "Atendimento não encontrado.") {
+      // Fui EU que transferi? Então não avisa: o aviso de sucesso já vem do botão
+      if (id === conversaQueEuTransferi) return;
+      if (id === atendimentoAberto) fecharConversa();
+      mostrarToast("Esta conversa não está mais no seu setor.", "info");
+      return;
+    }
+    throw erro;
+  }
+  // Enquanto esperávamos, a atendente abriu outra conversa? Então não desenha esta.
+  if (id !== atendimentoAberto) return;
 
   // Mostra as partes que estavam escondidas
   document.querySelector("#conversa-vazia").hidden = true;
@@ -263,8 +284,11 @@ async function carregarConversa({ rolarAteOFim = false } = {}) {
   const perfil = NOMES_PERFIL[atendimento.perfil] ?? "Perfil a definir";
   const paciente = atendimento.paciente?.nome ?? atendimento.dados.nomePaciente;
   const encerrado = atendimento.status === "FECHADO";
+  // Transferida? Mostra por qual número chegou (as respostas continuam saindo dele)
+  const transferida = atendimento.numeroEntrada !== atendimento.setor;
   document.querySelector("#conversa-info").textContent =
     `${perfil}${paciente ? " de " + paciente : ""} · ${atendimento.contato.telefone}` +
+    (transferida ? ` · chegou pelo número da ${atendimento.numeroEntrada}` : "") +
     (encerrado ? " · ENCERRADO" : "");
 
   // --- Botões: cada um aparece só quando faz sentido ---
@@ -275,6 +299,13 @@ async function carregarConversa({ rolarAteOFim = false } = {}) {
   );
   document.querySelector("#botao-devolver").hidden = !comigo;
   document.querySelector("#botao-encerrar").hidden = !comigo;
+  // Transferir: na fila (qualquer uma do setor), com quem assumiu, ou admin em atendimento.
+  // (São as mesmas regras do servidor; aqui é só para esconder o botão quando não pode.)
+  const podeTransferir =
+    atendimento.status === "AGUARDANDO" ||
+    comigo ||
+    (atendimento.status === "EM_ATENDIMENTO" && eu?.admin);
+  document.querySelector("#botao-transferir").hidden = !podeTransferir;
 
   // --- Campo de envio: liberado só para quem assumiu (trava de atendimento) ---
   campoEnvio.disabled = !comigo;
@@ -417,6 +448,43 @@ document.querySelector("#botao-devolver").addEventListener("click", async () => 
     textoBotao: "Devolver",
   });
   if (ok) mudarStatus("devolver");
+});
+
+// Transferir: pede a lista de setores, mostra um menu e manda para o servidor
+document.querySelector("#botao-transferir").addEventListener("click", async () => {
+  try {
+    const setores = await api("/api/atendimentos/setores");
+    // Todos menos o meu (não dá para transferir para o próprio setor)
+    const opcoes = setores.filter((s) => !s.meu).map((s) => ({ valor: s.id, texto: s.nome }));
+    if (opcoes.length === 0) return mostrarToast("Não há outro setor cadastrado.", "info");
+
+    const escolha = await escolherOpcao({
+      titulo: "Transferir para outro setor",
+      mensagem:
+        "A conversa vai para a fila do setor escolhido e sai da sua. " +
+        "O contato recebe um aviso; o motivo fica só como nota interna.",
+      opcoes,
+      placeholder: "Motivo (opcional, só a equipe vê)",
+      textoBotao: "Transferir",
+    });
+    if (!escolha) return; // cancelou
+
+    // O aviso em tempo real (SSE) pode chegar ANTES da resposta deste pedido;
+    // guardamos o id para o carregarConversa não mostrar "não está mais no seu setor"
+    conversaQueEuTransferi = atendimentoAberto;
+    await api(`/api/atendimentos/${atendimentoAberto}/transferir`, {
+      method: "PATCH",
+      corpo: { setorId: Number(escolha.opcao), motivo: escolha.texto },
+    });
+    const destino = opcoes.find((o) => String(o.valor) === escolha.opcao)?.texto;
+    // A conversa agora é de outro setor: este painel não pode mais abri-la
+    fecharConversa();
+    await atualizarTudo();
+    mostrarToast(`Conversa transferida para ${destino}.`);
+  } catch (erro) {
+    mostrarToast(erro.message, "erro");
+    await atualizarTudo().catch(() => {});
+  }
 });
 
 document.querySelector("#botao-encerrar").addEventListener("click", async () => {
@@ -686,6 +754,7 @@ function ouvirEventos() {
 async function iniciar() {
   eu = await api("/api/eu"); // se não tiver login, o api() manda para login.html
   document.querySelector("#usuario-nome").textContent = `${eu.nome} · ${eu.setor}`;
+  document.querySelector("#titulo-setor").textContent = eu.setor; // cada setor vê o próprio nome no topo
   mostrarBotaoSom();
   await Promise.all([carregarContagem(), carregarLista(), carregarRespostas()]);
   ouvirEventos();

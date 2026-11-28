@@ -7,6 +7,8 @@
 //
 //   if (await confirmar({ titulo, mensagem })) {...} → modal "Cancelar / Confirmar"
 //   const texto = await pedirTexto({ titulo, ... })  → modal com campo (null = cancelou)
+//   const r = await escolherOpcao({ titulo, opcoes }) → modal com menu + campo opcional
+//                                                       ({ opcao, texto } ou null = cancelou)
 //
 // Por que "await"? O alert/confirm do navegador TRAVA a página até a pessoa
 // clicar. O nosso modal não trava: a função devolve uma Promise, que só
@@ -68,6 +70,7 @@ modal.innerHTML = `
   <form method="dialog" class="modal__caixa">
     <h2 class="modal__titulo"></h2>
     <p class="modal__mensagem"></p>
+    <select class="login__campo modal__selecao"></select>
     <input class="login__campo modal__campo" autocomplete="off" />
     <p class="modal__erro" hidden></p>
     <div class="modal__botoes">
@@ -82,13 +85,22 @@ document.body.appendChild(modal);
 const modalTitulo = modal.querySelector(".modal__titulo");
 const modalMensagem = modal.querySelector(".modal__mensagem");
 const modalCampo = modal.querySelector(".modal__campo");
+const modalSelecao = modal.querySelector(".modal__selecao");
 const modalErro = modal.querySelector(".modal__erro");
 const botaoCancelar = modal.querySelector('button[value="cancelar"]');
 const botaoOk = modal.querySelector('button[value="ok"]');
 
 // Abre o modal e devolve uma Promise com a escolha da pessoa.
 // opcoes.campo = { tipo, placeholder, minimo, exigir } → mostra um campo de texto
-function abrirModal({ titulo, mensagem = "", textoBotao = "Confirmar", perigo = false, campo = null }) {
+// opcoes.selecao = [{ valor, texto }] → mostra um menu de escolha (<select>)
+function abrirModal({
+  titulo,
+  mensagem = "",
+  textoBotao = "Confirmar",
+  perigo = false,
+  campo = null,
+  selecao = null,
+}) {
   modalTitulo.textContent = titulo;
   modalMensagem.textContent = mensagem;
   modalMensagem.hidden = !mensagem;
@@ -101,6 +113,16 @@ function abrirModal({ titulo, mensagem = "", textoBotao = "Confirmar", perigo = 
   if (campo) {
     modalCampo.type = campo.tipo ?? "text";
     modalCampo.placeholder = campo.placeholder ?? "";
+  }
+
+  // Menu de escolha: monta um <option> para cada opção (com textContent, seguro)
+  modalSelecao.hidden = !selecao;
+  modalSelecao.innerHTML = "";
+  for (const opcao of selecao ?? []) {
+    const item = document.createElement("option");
+    item.value = opcao.valor;
+    item.textContent = opcao.texto;
+    modalSelecao.appendChild(item);
   }
 
   return new Promise((resolver) => {
@@ -116,12 +138,15 @@ function abrirModal({ titulo, mensagem = "", textoBotao = "Confirmar", perigo = 
         if (campo.minimo && valor.length < campo.minimo) {
           return mostrarErroModal(`Mínimo de ${campo.minimo} caracteres.`);
         }
-        terminar(valor);
+        // Com menu, devolvemos as duas coisas: o que escolheu e o que digitou
+        terminar(selecao ? { opcao: modalSelecao.value, texto: valor } : valor);
+      } else if (selecao) {
+        terminar({ opcao: modalSelecao.value, texto: "" });
       } else {
         terminar(true);
       }
     };
-    const aoCancelar = () => terminar(campo ? null : false);
+    const aoCancelar = () => terminar(campo || selecao ? null : false);
     // Esc ou clicar fora: o <dialog> dispara "cancel"
     const aoEsc = (evento) => {
       evento.preventDefault();
@@ -147,7 +172,8 @@ function abrirModal({ titulo, mensagem = "", textoBotao = "Confirmar", perigo = 
     modal.addEventListener("click", aoClicarFora);
 
     modal.showModal(); // abre como modal (escurece o fundo, prende o foco)
-    (campo ? modalCampo : perigo ? botaoCancelar : botaoOk).focus(); // em ação perigosa, o foco fica no Cancelar
+    // Onde o cursor começa: no menu, no campo ou no botão (em ação perigosa, no Cancelar)
+    (selecao ? modalSelecao : campo ? modalCampo : perigo ? botaoCancelar : botaoOk).focus();
   });
 }
 
@@ -160,6 +186,19 @@ function mostrarErroModal(texto) {
 // "Tem certeza?" → true (confirmou) ou false (cancelou)
 function confirmar({ titulo, mensagem, textoBotao, perigo }) {
   return abrirModal({ titulo, mensagem, textoBotao, perigo });
+}
+
+// Escolher uma opção de um menu (+ um texto opcional) → { opcao, texto }, ou null se cancelou
+// Ex.: escolherOpcao({ titulo: "Transferir", opcoes: [{ valor: 2, texto: "Enfermagem" }],
+//                      placeholder: "Motivo (opcional)" })
+function escolherOpcao({ titulo, mensagem, textoBotao, opcoes, placeholder }) {
+  return abrirModal({
+    titulo,
+    mensagem,
+    textoBotao,
+    selecao: opcoes,
+    campo: placeholder ? { placeholder } : null,
+  });
 }
 
 // Pede um texto → o texto digitado, ou null se cancelou

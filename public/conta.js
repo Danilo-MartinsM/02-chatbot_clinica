@@ -272,6 +272,7 @@ const NOMES_ACOES = {
   assumiu: "Assumiu o atendimento",
   devolveu: "Devolveu para a fila",
   encerrou: "Encerrou o atendimento",
+  transferiu: "Transferiu para outro setor",
   buscou_historico: "Buscou no histórico",
   criou_atendente: "Criou conta",
   alterou_atendente: "Alterou conta",

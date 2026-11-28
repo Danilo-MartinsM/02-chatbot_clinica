@@ -28,6 +28,7 @@ async function criarContatoComConversa(telefone, paciente, { fechadoHaDias } = {
   const atendimento = await prisma.atendimento.create({
     data: {
       setorId: setor.id,
+      setorEntradaId: setor.id,
       contatoId: contato.id,
       pacienteId: paciente?.id ?? null,
       canal: "SIMULADOR",
@@ -118,7 +119,7 @@ test("PRAZO DE GUARDA: apaga só as conversas encerradas há mais tempo que o pr
 test("PRAZO DE GUARDA: contato com conversa antiga E conversa recente continua existindo", async () => {
   const { contato } = await criarContatoComConversa("5511966660020", null, { fechadoHaDias: 400 });
   await prisma.atendimento.create({
-    data: { setorId: setor.id, contatoId: contato.id, status: "AGUARDANDO", canal: "SIMULADOR" },
+    data: { setorId: setor.id, setorEntradaId: setor.id, contatoId: contato.id, status: "AGUARDANDO", canal: "SIMULADOR" },
   });
   await limparAntigos(365);
   assert.ok(await prisma.contato.findUnique({ where: { id: contato.id } }));

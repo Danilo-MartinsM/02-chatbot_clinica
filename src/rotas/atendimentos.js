@@ -10,6 +10,9 @@
 //   PATCH /api/atendimentos/:id/assumir        → EM_ATENDIMENTO, comigo
 //   PATCH /api/atendimentos/:id/devolver       → AGUARDANDO, sem atendente
 //   PATCH /api/atendimentos/:id/fechar         → FECHADO
+//   PATCH /api/atendimentos/:id/transferir     → vai para a fila de outro setor
+//                                                corpo: { "setorId": 3, "motivo": "..." }
+//   GET   /api/atendimentos/setores            → lista de setores (para o menu de transferir)
 //
 // Todas exigem login (o server.js coloca o exigirLogin antes delas).
 // Regra de ouro: quem é a atendente vem do COOKIE (req.atendente),
@@ -18,7 +21,7 @@
 import { Router } from "express";
 import { prisma } from "../db.js";
 import { emitir } from "../eventos.js";
-import { enviarMensagemDaAtendente } from "../conversa.js";
+import { enviarMensagemDaAtendente, transferirAtendimento } from "../conversa.js";
 import { registrar, registrarVisualizacao } from "../registro.js";
 
 export const rotasAtendimentos = Router();
@@ -45,7 +48,7 @@ async function buscarDoMeuSetor(req, res) {
   const id = Number(req.params.id);
   const atendimento = await prisma.atendimento.findFirst({
     where: { id, setorId: req.atendente.setorId },
-    include: { contato: true, atendente: true, setor: true, paciente: true },
+    include: { contato: true, atendente: true, setor: true, setorEntrada: true, paciente: true },
   });
   if (!atendimento) res.status(404).json({ erro: "Atendimento não encontrado." });
   return atendimento;
@@ -118,6 +121,14 @@ rotasAtendimentos.get("/historico", async (req, res) => {
   });
 });
 
+// ---------- Setores (para o menu "Transferir") ----------
+// Só id e nome: a atendente não precisa ver os números nem os horários dos outros setores.
+// (Também vem antes da "/:id", pelo mesmo motivo do histórico.)
+rotasAtendimentos.get("/setores", async (req, res) => {
+  const setores = await prisma.setor.findMany({ select: { id: true, nome: true }, orderBy: { id: "asc" } });
+  res.json(setores.map((s) => ({ ...s, meu: s.id === req.atendente.setorId })));
+});
+
 // ---------- Dados de um atendimento (cabeçalho + drawer) ----------
 rotasAtendimentos.get("/:id", async (req, res) => {
   const a = await buscarDoMeuSetor(req, res);
@@ -140,6 +151,9 @@ rotasAtendimentos.get("/:id", async (req, res) => {
     parentesco: vinculo?.parentesco ?? a.dadosColetados?.parentesco ?? null,
     paciente: a.paciente,
     souEu: a.atendenteId === req.atendente.id, // fui eu que assumi?
+    setor: a.setor.nome,
+    // Por qual número a conversa chegou (é diferente do setor quando houve transferência)
+    numeroEntrada: a.setorEntrada.nome,
   });
 });
 
@@ -161,7 +175,9 @@ rotasAtendimentos.get("/:id/mensagens", async (req, res) => {
           ? "Assistente virtual"
           : m.remetente === "ATENDENTE"
             ? m.atendente?.nome
-            : a.contato.nome || a.contato.telefone,
+            : m.remetente === "SISTEMA"
+              ? "Nota interna"
+              : a.contato.nome || a.contato.telefone,
       texto: m.texto,
       enviadaEm: m.enviadaEm,
       statusEntrega: m.statusEntrega, // ENVIADA / ENTREGUE / LIDA / FALHOU / null
@@ -229,3 +245,45 @@ rotasAtendimentos.patch("/:id/fechar", (req, res) =>
     dados: { status: "FECHADO", fechadoEm: new Date() },
   })
 );
+
+// ---------- Transferir para outro setor ----------
+// Quem pode transferir:
+//   - na fila (AGUARDANDO): qualquer atendente do setor (ex.: "isto é do Financeiro")
+//   - EM_ATENDIMENTO: só quem assumiu (ou um admin)
+//   - com a IA: não (assuma primeiro, para não cortar a IA no meio de uma pergunta)
+rotasAtendimentos.patch("/:id/transferir", async (req, res) => {
+  const a = await buscarDoMeuSetor(req, res);
+  if (!a) return;
+
+  // Number("abc") = NaN; Number.isInteger barra NaN, 2.5, texto...
+  const setorId = Number(req.body?.setorId);
+  if (!Number.isInteger(setorId)) return res.status(400).json({ erro: "Escolha o setor de destino." });
+  if (setorId === a.setorId) return res.status(400).json({ erro: "A conversa já está neste setor." });
+  const destino = await prisma.setor.findUnique({ where: { id: setorId } });
+  if (!destino) return res.status(400).json({ erro: "Setor de destino não existe." });
+
+  const motivo = String(req.body?.motivo ?? "").trim();
+  if (motivo.length > 500) return res.status(400).json({ erro: "Motivo muito longo (máx. 500)." });
+
+  // Regras acima, em forma de filtro: o updateMany só muda se ainda valerem
+  const filtro = req.atendente.admin
+    ? { status: { in: ["AGUARDANDO", "EM_ATENDIMENTO"] } }
+    : {
+        OR: [
+          { status: "AGUARDANDO" },
+          { status: "EM_ATENDIMENTO", atendenteId: req.atendente.id },
+        ],
+      };
+
+  const ok = await transferirAtendimento(a, req.atendente, destino, motivo, filtro);
+  if (!ok) {
+    return res.status(409).json({
+      erro: "Não foi possível transferir: a conversa precisa estar na fila ou com você.",
+    });
+  }
+  registrar(req.atendente.id, "transferiu", {
+    atendimentoId: a.id,
+    detalhe: `${a.setor.nome} → ${destino.nome}`,
+  });
+  res.json({ ok: true });
+});

@@ -29,6 +29,7 @@ enum Remetente {
   CONTATO // quem escreveu no WhatsApp
   IA
   ATENDENTE
+  SISTEMA // nota interna (ex.: "transferido de X para Y"); só aparece no painel, nunca vai para o WhatsApp
 }
 
 // O caminho de uma mensagem enviada: ENVIADA (a Meta aceitou) → ENTREGUE (chegou
@@ -69,7 +70,9 @@ model Setor {
   mensagemForaHorario String?
 
   atendentes      Atendente[]
-  atendimentos    Atendimento[]
+  // Dois "papéis" do setor num atendimento (por isso os nomes entre aspas, abaixo):
+  atendimentos          Atendimento[] @relation("SetorResponsavel") // conversas que ele cuida AGORA
+  atendimentosRecebidos Atendimento[] @relation("NumeroDeEntrada") // conversas que chegaram pelo número dele
   respostasRapidas RespostaRapida[]
 }
 
@@ -159,8 +162,13 @@ model Atendimento {
   id     Int               @id @default(autoincrement())
   status StatusAtendimento @default(IA_ATENDENDO)
 
+  // setorId = quem CUIDA da conversa agora (muda quando a atendente transfere).
   setorId     Int
-  setor       Setor      @relation(fields: [setorId], references: [id])
+  setor       Setor      @relation("SetorResponsavel", fields: [setorId], references: [id])
+  // setorEntradaId = o número que RECEBEU a mensagem. NUNCA muda: no WhatsApp a conversa
+  // fica presa a esse número, então as respostas sempre saem dele (mesmo depois de transferir).
+  setorEntradaId Int
+  setorEntrada   Setor   @relation("NumeroDeEntrada", fields: [setorEntradaId], references: [id])
   atendenteId Int? // vazio enquanto está com a IA ou aguardando
   atendente   Atendente? @relation(fields: [atendenteId], references: [id])
   contatoId   Int
@@ -183,6 +191,7 @@ model Atendimento {
   mensagens Mensagem[]
 
   @@index([setorId, status]) // deixa rápida a busca "atendimentos do setor X na aba Y"
+  @@index([contatoId, setorEntradaId, status]) // "este contato tem conversa aberta neste número?"
 }
 
 model Mensagem {

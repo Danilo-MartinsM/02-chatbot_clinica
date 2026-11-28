@@ -18,7 +18,8 @@
     <aside class="lateral">
       <div class="lateral__topo">
         <div>
-          <h1 class="lateral__titulo">Central de Atendimento</h1>
+          <!-- O JS troca pelo nome do setor de quem entrou (ex.: "Enfermagem") -->
+          <h1 class="lateral__titulo" id="titulo-setor">Atendimento</h1>
           <!-- preenchido pelo JS com "Nome · atendente" -->
           <p class="lateral__usuario" id="usuario-nome">Carregando...</p>
         </div>
@@ -80,6 +81,7 @@
             Assumir
           </button>
           <button class="botao" id="botao-devolver" type="button" hidden>Devolver</button>
+          <button class="botao" id="botao-transferir" type="button" hidden>Transferir</button>
           <button class="botao" id="botao-encerrar" type="button" hidden>Encerrar</button>
           <button class="botao" id="drawer_abrir" type="button">Dados</button>
         </div>

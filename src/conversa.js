@@ -22,11 +22,15 @@ import {
   MENSAGEM_FORA_HORARIO_PADRAO,
 } from "./regras.js";
 
-// Mandado UMA vez, no começo de cada atendimento (LGPD + como pedir humano)
-const AVISO_PRIVACIDADE =
-  "Olá! Aqui é a assistente virtual da Central de Atendimento. " +
-  "🔒 Seus dados serão usados só para o seu atendimento, conforme a LGPD. " +
-  "Para falar com uma pessoa a qualquer momento, é só escrever *atendente*.";
+// Mandado UMA vez, no começo de cada atendimento (LGPD + como pedir humano).
+// É uma função porque o nome do setor muda conforme o número que recebeu a mensagem.
+function avisoPrivacidade(nomeSetor) {
+  return (
+    `Olá! Aqui é a assistente virtual da clínica (${nomeSetor}). ` +
+    "🔒 Seus dados serão usados só para o seu atendimento, conforme a LGPD. " +
+    "Para falar com uma pessoa a qualquer momento, é só escrever *atendente*."
+  );
+}
 
 const ORIENTACAO_URGENCIA =
   "⚠️ Se for grave, ligue AGORA para o SAMU (192). Já estou chamando uma atendente para você.";
@@ -54,11 +58,13 @@ export function receberMensagemDoContato(dados) {
 }
 
 // canal: "WHATSAPP" (mensagem real) ou "SIMULADOR" (página de testes)
+// setorId: só o simulador usa, para escolher "para qual número" o contato escreveu
 async function processarMensagem({
   telefone,
   texto,
   nomePerfil,
   phoneNumberId,
+  setorId,
   idExterno,
   canal = "WHATSAPP",
 }) {
@@ -66,10 +72,11 @@ async function processarMensagem({
   if (idExterno && (await prisma.mensagem.findUnique({ where: { idExterno } }))) return;
 
   // Setor = o número que RECEBEU a mensagem (decisão da fase 4).
-  // Se não acharmos (ex.: simulador), usamos o primeiro setor.
+  // Se não acharmos (ex.: Twilio, que tem 1 número só), usamos o primeiro setor.
   const setor =
     (phoneNumberId &&
       (await prisma.setor.findUnique({ where: { whatsappPhoneNumberId: phoneNumberId } }))) ||
+    (setorId && (await prisma.setor.findUnique({ where: { id: setorId } }))) ||
     (await prisma.setor.findFirst({ orderBy: { id: "asc" } }));
 
   // upsert = "atualiza se existir, cria se não existir"
@@ -79,22 +86,27 @@ async function processarMensagem({
     create: { telefone, nome: nomePerfil || null },
   });
 
-  // Atendimento aberto = qualquer status menos FECHADO
+  // Atendimento aberto = qualquer status menos FECHADO.
+  // Procuramos pelo NÚMERO DE ENTRADA (e não pelo setor responsável): se a conversa
+  // foi transferida para o Financeiro, a Maria continua escrevendo no número da
+  // Central, e a mensagem tem que cair na MESMA conversa (agora no Financeiro).
   let atendimento = await prisma.atendimento.findFirst({
-    where: { contatoId: contato.id, setorId: setor.id, status: { not: "FECHADO" } },
+    where: { contatoId: contato.id, setorEntradaId: setor.id, status: { not: "FECHADO" } },
     orderBy: { criadoEm: "desc" },
   });
   const ehNovo = !atendimento;
   if (ehNovo) {
+    // No começo, quem recebe e quem cuida é o mesmo setor
     atendimento = await prisma.atendimento.create({
-      data: { setorId: setor.id, contatoId: contato.id, canal },
+      data: { setorId: setor.id, setorEntradaId: setor.id, contatoId: contato.id, canal },
     });
   }
 
   await prisma.mensagem.create({
     data: { atendimentoId: atendimento.id, remetente: "CONTATO", texto, idExterno },
   });
-  emitir(setor.id, "atualizou", { atendimentoId: atendimento.id });
+  // Avisa o setor que CUIDA da conversa (pode não ser o do número)
+  emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
 
   // Se uma atendente já está cuidando (ou está na fila), a IA fica quieta.
   if (atendimento.status === "IA_ATENDENDO") {
@@ -108,7 +120,13 @@ async function processarMensagem({
 async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
   const atendimento = await prisma.atendimento.findUnique({
     where: { id: atendimentoId },
-    include: { contato: true, setor: true, mensagens: { orderBy: { enviadaEm: "asc" } } },
+    include: {
+      contato: true,
+      setor: true,
+      setorEntrada: true,
+      // A IA só vê a conversa (as notas internas do SISTEMA ficam de fora)
+      mensagens: { where: { remetente: { not: "SISTEMA" } }, orderBy: { enviadaEm: "asc" } },
+    },
   });
 
   const ultimaDoContato = atendimento.mensagens.filter((m) => m.remetente === "CONTATO").at(-1);
@@ -139,7 +157,7 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
 
   let resposta = ia.resposta;
   if (urgente && !resposta.includes("192")) resposta = ORIENTACAO_URGENCIA + "\n\n" + resposta;
-  if (ehPrimeiraMensagem) resposta = AVISO_PRIVACIDADE + "\n\n" + resposta;
+  if (ehPrimeiraMensagem) resposta = avisoPrivacidade(atendimento.setor.nome) + "\n\n" + resposta;
   // Passou para a fila FORA do horário? Avisa que a equipe responde depois
   // (na urgência a orientação do 192 já veio antes, e continua valendo).
   if (finalizado && !dentroDoHorario(atendimento.setor)) {
@@ -204,16 +222,70 @@ export async function enviarMensagemDaAtendente(atendimento, atendente, texto) {
 }
 
 // ============================================================
+// Transferir a conversa para outro setor
+// ============================================================
+// Quem chama é a rota PATCH /api/atendimentos/:id/transferir, que já conferiu
+// se a atendente pode transferir. Aqui fazemos as 4 coisas da transferência:
+//   1. troca o setor responsável e põe na fila (AGUARDANDO) do setor novo
+//   2. guarda uma nota interna (SISTEMA) com quem transferiu e o motivo
+//   3. avisa o familiar pelo WhatsApp (sem o motivo: ele é interno)
+//   4. avisa os painéis dos DOIS setores (o antigo tira da lista, o novo mostra)
+// Devolve false se outra pessoa mexeu no atendimento antes (a rota responde 409).
+export async function transferirAtendimento(atendimento, atendente, setorDestino, motivo, filtro) {
+  // updateMany com o status antigo no where: o mesmo truque do "assumir" contra
+  // dois cliques ao mesmo tempo. O "filtro" vem da rota (quais status / quem assumiu).
+  const { count } = await prisma.atendimento.updateMany({
+    where: { id: atendimento.id, setorId: atendimento.setorId, ...filtro },
+    data: {
+      setorId: setorDestino.id,
+      status: "AGUARDANDO",
+      atendenteId: null,
+      aguardandoDesde: new Date(),
+    },
+  });
+  if (count === 0) return false;
+
+  await prisma.mensagem.create({
+    data: {
+      atendimentoId: atendimento.id,
+      remetente: "SISTEMA",
+      atendenteId: atendente.id,
+      texto:
+        `${atendente.nome} transferiu de ${atendimento.setor.nome} para ${setorDestino.nome}.` +
+        (motivo ? ` Motivo: ${motivo}` : ""),
+    },
+  });
+
+  const aviso =
+    `Sua conversa foi encaminhada para o setor *${setorDestino.nome}*. ` +
+    "Em breve uma atendente de lá vai te responder por aqui mesmo.";
+  const mensagemAviso = await prisma.mensagem.create({
+    data: { atendimentoId: atendimento.id, remetente: "IA", texto: aviso },
+  });
+  await enviarERegistrar(atendimento, mensagemAviso, aviso);
+
+  emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id }); // setor antigo
+  emitir(setorDestino.id, "atualizou", { atendimentoId: atendimento.id }); // setor novo
+  emitir(setorDestino.id, "nova_na_fila", { atendimentoId: atendimento.id, urgente: atendimento.urgente });
+  return true;
+}
+
+// ============================================================
 // Envio pelo WhatsApp + registro do status de entrega
 // ============================================================
 
 // Manda o texto pelo WhatsApp (se a conversa veio de lá) e guarda na mensagem
 // o id da Meta e o status (ENVIADA ou FALHOU). O resto chega depois pelo webhook.
+// Sai SEMPRE pelo número de entrada (setorEntrada), mesmo depois de transferir:
+// é com esse número que o familiar está conversando no celular dele.
 async function enviarERegistrar(atendimento, mensagem, texto) {
   if (atendimento.canal === "SIMULADOR") return; // simulador: nada sai para o WhatsApp
 
+  const numero =
+    atendimento.setorEntrada ??
+    (await prisma.setor.findUnique({ where: { id: atendimento.setorEntradaId } }));
   const resultado = await enviarTexto(
-    atendimento.setor.whatsappPhoneNumberId,
+    numero.whatsappPhoneNumberId,
     atendimento.contato.telefone,
     texto
   );

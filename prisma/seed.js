@@ -1,7 +1,7 @@
 // ============================================================
 // seed.js — coloca dados INICIAIS no banco ("semear").
-//   - o setor Central de Atendimento
-//   - 3 atendentes (senha = SEED_SENHA do .env)
+//   - os 3 setores: Central de Atendimento, Enfermagem e Financeiro
+//   - 5 atendentes (senha = SEED_SENHA do .env)
 //   - alguns atendimentos FALSOS para o painel não começar vazio
 //
 // Rodar:  npm run db:seed
@@ -23,30 +23,44 @@ if (process.env.NODE_ENV === "production") {
 const senha = process.env.SEED_SENHA || "clinica123";
 const senhaHash = await bcrypt.hash(senha, 10); // 10 = "custo" do hash (mais alto = mais lento de quebrar)
 
-// ---------- Setor ----------
-// No MVP existe 1 setor. Se ele já existe, só atualizamos o número com o que está no .env
-// (útil quando você pega o número de teste da Meta depois: é só rodar o seed de novo).
-const dadosSetor = {
+// ---------- Setores ----------
+// Cada setor = um número de WhatsApp da clínica.
+// A Central (o 1º setor) usa o número do .env (útil quando você pega o número de teste
+// da Meta depois: é só rodar o seed de novo). Enfermagem e Financeiro ganham números
+// de mentira por enquanto; quando a clínica ligar os números de verdade, troque
+// telefoneWhatsapp e whatsappPhoneNumberId deles (GUIA.md, seção 3).
+const dadosCentral = {
   telefoneWhatsapp: process.env.WHATSAPP_NUMERO_EXIBICAO || "numero-de-teste",
   whatsappPhoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || null,
 };
-const setorExistente = await prisma.setor.findFirst({ orderBy: { id: "asc" } });
-const setor = setorExistente
-  ? await prisma.setor.update({ where: { id: setorExistente.id }, data: dadosSetor })
-  : await prisma.setor.create({ data: { nome: "Central de Atendimento", ...dadosSetor } });
+const centralExistente = await prisma.setor.findFirst({ orderBy: { id: "asc" } });
+const setor = centralExistente
+  ? await prisma.setor.update({ where: { id: centralExistente.id }, data: dadosCentral })
+  : await prisma.setor.create({ data: { nome: "Central de Atendimento", ...dadosCentral } });
+
+// Os outros dois: só cria se ainda não existir um setor com esse nome
+const setores = { central: setor };
+for (const [chave, nome] of [["enfermagem", "Enfermagem"], ["financeiro", "Financeiro"]]) {
+  setores[chave] =
+    (await prisma.setor.findFirst({ where: { nome } })) ??
+    (await prisma.setor.create({ data: { nome, telefoneWhatsapp: `numero-de-teste-${chave}` } }));
+}
 
 // ---------- Atendentes ----------
+// Cada atendente trabalha em UM setor (decisão de 28/11/2026)
 const pessoas = [
-  { nome: "Danilo", usuario: "danilo", admin: true },
-  { nome: "Juliana", usuario: "juliana", admin: false },
-  { nome: "Fernanda", usuario: "fernanda", admin: false },
+  { nome: "Danilo", usuario: "danilo", admin: true, setor: "central" },
+  { nome: "Juliana", usuario: "juliana", admin: false, setor: "central" },
+  { nome: "Fernanda", usuario: "fernanda", admin: false, setor: "central" },
+  { nome: "Patrícia", usuario: "patricia", admin: false, setor: "enfermagem" },
+  { nome: "Roberto", usuario: "roberto", admin: false, setor: "financeiro" },
 ];
 const atendentes = {};
-for (const pessoa of pessoas) {
+for (const { setor: chaveSetor, ...pessoa } of pessoas) {
   atendentes[pessoa.usuario] = await prisma.atendente.upsert({
     where: { usuario: pessoa.usuario },
     update: {},
-    create: { ...pessoa, senhaHash, setorId: setor.id },
+    create: { ...pessoa, senhaHash, setorId: setores[chaveSetor].id },
   });
 }
 
@@ -99,6 +113,7 @@ if ((await prisma.atendimento.count()) === 0) {
     await prisma.atendimento.create({
       data: {
         setorId: setor.id,
+        setorEntradaId: setor.id,
         contatoId: contato.id,
         status: exemplo.status,
         canal: "SIMULADOR", // exemplos: nada deles vai para o WhatsApp de verdade
@@ -122,5 +137,8 @@ if ((await prisma.atendimento.count()) === 0) {
   console.log(`Criados ${exemplos.length} atendimentos de exemplo.`);
 }
 
-console.log(`Pronto! Entre com usuário "danilo", "juliana" ou "fernanda" e a senha do SEED_SENHA.`);
+console.log(
+  'Pronto! Central: "danilo" (admin), "juliana", "fernanda" · Enfermagem: "patricia" · ' +
+    'Financeiro: "roberto". Senha: a do SEED_SENHA.'
+);
 await prisma.$disconnect();

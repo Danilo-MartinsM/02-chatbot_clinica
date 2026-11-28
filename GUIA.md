@@ -18,11 +18,15 @@
    npm run dev
    ```
 
-3. Abra **http://localhost:3000** e entre com:
-   - usuário: `danilo`, `juliana` ou `fernanda`
+3. Abra **http://localhost:3000** e entre com (cada atendente vê só o próprio setor):
+   - **Central de Atendimento**: `danilo` (admin), `juliana` ou `fernanda`
+   - **Enfermagem**: `patricia`
+   - **Financeiro**: `roberto`
    - senha: a do `SEED_SENHA` no arquivo `.env` (vem como `clinica123`)
+   - (contas novas só aparecem depois de rodar `npm run db:seed` de novo)
 4. Para testar como se fosse o paciente: **http://localhost:3000/simulador.html**
-   (abra numa outra aba, do lado do painel).
+   (abra numa outra aba, do lado do painel). No menu ao lado do nome, escolha para
+   **qual número da clínica** (setor) o paciente está escrevendo.
 
 Para ver/editar o banco numa tela visual: `npm run db:studio`.
 
@@ -118,6 +122,12 @@ Do seu celular, mande "oi" para o **número de teste**. Deve acontecer:
 1. a IA responde no seu WhatsApp (com o aviso de privacidade);
 2. a conversa aparece no painel, na aba **IA atendendo**;
 3. ao fim da triagem, vai para **Aguardando**; assuma e responda pelo painel — chega no seu celular.
+
+**Vários números (um por setor):** o `.env` liga só o número da **Central** (o 1º setor).
+Para os outros, cadastre cada número no mesmo app da Meta e guarde o **Phone number ID** dele
+no setor certo (campo `whatsappPhoneNumberId`, pela tela do `npm run db:studio`, tabela Setor).
+A mensagem que chega num número cai no setor daquele número.
+A Twilio de teste tem um número só: tudo cai na Central.
 
 ### Problemas comuns
 | Sintoma | Provável causa |
@@ -247,6 +257,10 @@ docker compose -f docker-compose.producao.yml exec app npm run criar-admin -- se
 Ele mostra uma **senha provisória** (só uma vez). Entre em `https://SEU-DOMINIO` e troque a senha.
 As outras contas você cria pela página **Conta** do painel. (O `db:seed` **não** roda em produção, de propósito.)
 
+⚠️ **Ainda falta (próximo item da versão 2, "menu de administrador"):** em produção só existe o
+1º setor (Central), e o admin só cria contas no próprio setor. Enfermagem e Financeiro, os números
+deles e as contas desses setores ainda precisam ser cadastrados por uma tela de admin.
+
 ### 6.4 WhatsApp em produção
 Webhook: `https://SEU-DOMINIO/webhook/whatsapp` (Meta) ou `https://SEU-DOMINIO/webhook/twilio` (Twilio).
 Sem túnel: o próprio domínio já é público.
@@ -282,6 +296,19 @@ Guarde o arquivo **fora** do servidor, em lugar seguro (contém dados de saúde!
   depois que a pessoa clicou em alguma coisa na página.
 - **Horário de funcionamento** (página Conta, admin): fora dele, a IA faz a triagem e avisa que a
   equipe responde no próximo horário.
+
+### Setores e transferência
+- Cada atendente trabalha em **um setor** e só vê as conversas dele (Central, Enfermagem, Financeiro).
+- **Transferir** (botão no topo da conversa): escolha o setor e, se quiser, o motivo.
+  A conversa vai para a fila (**Aguardando**) do outro setor e some da sua.
+  - Pode transferir: qualquer atendente, se a conversa está **na fila**; só quem **assumiu**,
+    se está em atendimento; o admin, sempre. Conversa ainda com a IA: assuma primeiro.
+  - O contato recebe no WhatsApp: "Sua conversa foi encaminhada para o setor X".
+  - O **motivo** vira uma **nota interna** (balão cinza tracejado, no meio): só a equipe vê.
+  - As respostas continuam saindo do **mesmo número** em que o contato escreveu
+    (o topo da conversa mostra "chegou pelo número da Central"). É regra do WhatsApp:
+    a conversa fica presa ao número que recebeu a mensagem.
+  - Se a urgência estava marcada, continua urgente no setor novo.
 
 ### LGPD
 - **Registro de acesso** (página Conta, admin): quem entrou, abriu, assumiu, encerrou, exportou ou apagou.
