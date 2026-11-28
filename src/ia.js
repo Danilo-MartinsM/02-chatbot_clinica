@@ -129,10 +129,10 @@ export async function perguntarIA(mensagens, dadosAtuais) {
   try {
     resultado = await gemini.models.generateContent({ model: modelo, ...pedido });
   } catch (erro) {
-    // 429 = "muitos pedidos": tenta uma vez com o modelo reserva.
+    // 429 = "muitos pedidos" e 503 = "modelo sobrecarregado": tenta uma vez com o reserva.
     // Qualquer outro erro sobe para o conversa.js, que passa para uma atendente.
-    if (erro.status !== 429) throw erro;
-    console.warn(`Limite do ${modelo} atingido; usando ${modeloReserva}.`);
+    if (![429, 503].includes(erro.status)) throw erro;
+    console.warn(`${modelo} indisponível (${erro.status}); usando ${modeloReserva}.`);
     resultado = await gemini.models.generateContent({ model: modeloReserva, ...pedido });
   }
 
