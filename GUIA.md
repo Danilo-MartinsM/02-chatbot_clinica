@@ -274,6 +274,8 @@ Guarde o arquivo **fora** do servidor, em lugar seguro (contém dados de saúde!
 - 5 senhas erradas seguidas bloqueiam aquele usuário por 15 minutos.
 
 ### Recursos do painel
+- **Copiar** (drawer "Dados"): cada informação tem um botão Copiar, e o **Copiar tudo** junta resumo,
+  contato e paciente, uma informação por linha, para colar em outro sistema.
 - **Histórico**: conversas encerradas, com busca por nome ou telefone do contato, ou nome do paciente.
 - **Respostas**: textos prontos (endereço, horários...) que o admin cadastra na página Conta.
 - **Som**: bipe quando alguém entra na fila (3 bipes se for urgente). O navegador só deixa tocar som
@@ -284,7 +286,8 @@ Guarde o arquivo **fora** do servidor, em lugar seguro (contém dados de saúde!
 ### LGPD
 - **Registro de acesso** (página Conta, admin): quem entrou, abriu, assumiu, encerrou, exportou ou apagou.
 - **Pedido do titular** (drawer "Dados do paciente", só admin):
-  - **Exportar dados**: baixa um arquivo com tudo o que o sistema guarda sobre aquele contato.
+  - **Gerar cópia para o titular**: baixa um arquivo de texto (.txt), legível, com tudo o que o sistema
+    guarda sobre aquele contato (dados, pacientes, o que foi informado e as conversas), para entregar à pessoa.
   - **Apagar dados do contato**: apaga para sempre conversas, dados e pacientes ligados só a ele.
     Pede para digitar APAGAR. **Não tem como desfazer.**
 - **Prazo de guarda** (`DIAS_GUARDA` no `.env`): apaga sozinho as conversas encerradas mais antigas.

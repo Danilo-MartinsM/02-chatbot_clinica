@@ -177,11 +177,33 @@ function montarBalao(mensagem) {
 // Como no WhatsApp: ✓ enviada, ✓✓ entregue, ✓✓ azul lida, ⚠ falhou
 const MARCAS_ENTREGA = { ENVIADA: "✓", ENTREGUE: "✓✓", LIDA: "✓✓", FALHOU: "⚠" };
 
-// Uma linha do drawer: <dt>rótulo</dt><dd>valor</dd> (só se tiver valor)
+// ---------- Copiar para a área de transferência (Ctrl+V depois) ----------
+async function copiarTexto(texto, aviso = "Copiado!") {
+  try {
+    // navigator.clipboard só funciona em localhost ou HTTPS (o que é o nosso caso)
+    await navigator.clipboard.writeText(texto);
+    mostrarToast(aviso);
+  } catch {
+    mostrarToast("Não foi possível copiar. Selecione o texto e use Ctrl+C.", "erro");
+  }
+}
+
+// Texto do "Copiar tudo": cada mostrarDado acrescenta uma linha aqui
+let linhasParaCopiar = [];
+
+// Uma linha do drawer: <dt>rótulo</dt><dd>valor + botão Copiar</dd> (só se tiver valor)
 function mostrarDado(lista, rotulo, valor) {
   if (!valor) return;
   lista.appendChild(criarElemento("dt", "", rotulo));
-  lista.appendChild(criarElemento("dd", "", valor));
+  const dd = criarElemento("dd", "dados__linha", "");
+  dd.appendChild(criarElemento("span", "dados__valor", valor));
+  const botao = criarElemento("button", "copiar", "Copiar");
+  botao.type = "button";
+  botao.title = `Copiar ${rotulo.toLowerCase()}`;
+  botao.addEventListener("click", () => copiarTexto(valor, `${rotulo} copiado.`));
+  dd.appendChild(botao);
+  lista.appendChild(dd);
+  linhasParaCopiar.push(`${rotulo}: ${valor}`);
 }
 
 // ============================================================
@@ -286,7 +308,10 @@ function preencherDrawer(atendimento) {
   let resumo = atendimento.resumoIA || "A IA ainda está conversando.";
   if (dados.motivo) resumo += `\n\nMotivo: ${dados.motivo}`;
   document.querySelector("#drawer-resumo").textContent = resumo;
+  resumoParaCopiar = resumo;
 
+  // O "Copiar tudo" junta: RESUMO, CONTATO e PACIENTE, uma informação por linha
+  linhasParaCopiar = ["RESUMO", resumo, "", "CONTATO"];
   const contato = document.querySelector("#drawer-contato");
   contato.innerHTML = "";
   mostrarDado(contato, "Nome", atendimento.contato.nome);
@@ -294,6 +319,7 @@ function preencherDrawer(atendimento) {
   mostrarDado(contato, "Perfil", NOMES_PERFIL[atendimento.contato.tipo]);
   mostrarDado(contato, "Parentesco", atendimento.parentesco);
 
+  linhasParaCopiar.push("", "PACIENTE");
   const dl = document.querySelector("#drawer-paciente");
   dl.innerHTML = "";
   mostrarDado(dl, "Nome", paciente.nome ?? dados.nomePaciente);
@@ -307,7 +333,10 @@ function preencherDrawer(atendimento) {
       : dados.dataNascimento
   );
   mostrarDado(dl, "Endereço", paciente.endereco ?? dados.endereco);
-  if (!dl.children.length) dl.appendChild(criarElemento("dd", "", "Ainda sem dados."));
+  if (!dl.children.length) {
+    dl.appendChild(criarElemento("dd", "", "Ainda sem dados."));
+    linhasParaCopiar.push("(ainda sem dados)");
+  }
 
   // LGPD: só administradores veem os botões de exportar/apagar
   contatoAberto = atendimento.contato.id;
@@ -399,18 +428,82 @@ document.querySelector("#botao-encerrar").addEventListener("click", async () => 
   if (ok) mudarStatus("fechar");
 });
 
-// ---------- LGPD: exportar e apagar os dados de um contato (só admin) ----------
+// ---------- Copiar ----------
+let resumoParaCopiar = "";
+document.querySelector("#botao-copiar-resumo").addEventListener("click", () =>
+  copiarTexto(resumoParaCopiar, "Resumo copiado.")
+);
+document.querySelector("#botao-copiar-tudo").addEventListener("click", () =>
+  copiarTexto(linhasParaCopiar.join("\n"), "Todos os dados copiados.")
+);
+
+// ---------- LGPD: cópia para o titular e apagar os dados (só admin) ----------
+
+// Nomes em português para os campos que a IA coleta (src/ia.js)
+const ROTULOS_DADOS = {
+  nomeContato: "Seu nome",
+  parentesco: "Parentesco",
+  nomePaciente: "Nome do paciente",
+  carteirinha: "Carteirinha",
+  cpf: "CPF",
+  dataNascimento: "Data de nascimento",
+  endereco: "Endereço",
+  motivo: "Motivo do contato",
+};
+
+// Transforma os dados do servidor num texto que uma PESSOA consegue ler
+function textoParaTitular(d) {
+  const data = (valor) => (valor ? new Date(valor).toLocaleString("pt-BR") : "-");
+  const nascimento = (valor) => (valor ? new Date(valor).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : null);
+  const QUEM = { CONTATO: "Você", IA: "Assistente virtual", ATENDENTE: "Atendente" };
+  const linhas = [
+    "CÓPIA DOS SEUS DADOS PESSOAIS",
+    "(Lei Geral de Proteção de Dados - Lei 13.709/2018, art. 18)",
+    `Gerada em: ${data(d.geradoEm)}`,
+    "",
+    "== SEUS DADOS DE CONTATO ==",
+    `Nome: ${d.contato.nome ?? "-"}`,
+    `Telefone: ${d.contato.telefone}`,
+    `Primeiro contato: ${data(d.contato.desde)}`,
+  ];
+
+  if (d.pacientes.length) {
+    linhas.push("", "== PACIENTES LIGADOS A VOCÊ ==");
+    for (const p of d.pacientes) {
+      linhas.push(`- ${p.nome}${p.parentesco ? ` (${p.parentesco})` : ""}`);
+      if (p.cpf) linhas.push(`  CPF: ${p.cpf}`);
+      if (p.carteirinha) linhas.push(`  Carteirinha: ${p.carteirinha}`);
+      if (nascimento(p.dataNascimento)) linhas.push(`  Data de nascimento: ${nascimento(p.dataNascimento)}`);
+      if (p.endereco) linhas.push(`  Endereço: ${p.endereco}`);
+    }
+  }
+
+  linhas.push("", `== ATENDIMENTOS (${d.atendimentos.length}) ==`);
+  d.atendimentos.forEach((a, i) => {
+    linhas.push("", `Atendimento ${i + 1}: de ${data(a.inicio)} até ${a.fim ? data(a.fim) : "em aberto"}`);
+    if (a.resumo) linhas.push(`Resumo: ${a.resumo}`);
+    // O que a IA anotou durante a conversa também é dado pessoal: entra na cópia
+    const anotados = Object.entries(a.dadosColetados ?? {}).filter(([, valor]) => valor);
+    if (anotados.length) {
+      linhas.push("Dados informados na conversa:");
+      for (const [campo, valor] of anotados) linhas.push(`  ${ROTULOS_DADOS[campo] ?? campo}: ${valor}`);
+    }
+    linhas.push("Conversa:");
+    for (const m of a.mensagens) linhas.push(`  [${data(m.quando)}] ${QUEM[m.de] ?? m.de}: ${m.texto}`);
+  });
+  return linhas.join("\r\n"); // \r\n: quebra de linha que o Bloco de Notas do Windows entende
+}
 document.querySelector("#botao-exportar").addEventListener("click", async () => {
   try {
     const dados = await api(`/api/admin/contatos/${contatoAberto}/exportar`);
-    // Cria um arquivo .json no próprio navegador e "clica" num link para baixar
-    const arquivo = new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" });
+    // Cria um arquivo .txt no próprio navegador e "clica" num link para baixar
+    const arquivo = new Blob([textoParaTitular(dados)], { type: "text/plain;charset=utf-8" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(arquivo);
-    link.download = `dados-contato-${contatoAberto}.json`;
+    link.download = `copia-dos-dados-contato-${contatoAberto}.txt`;
     link.click();
     URL.revokeObjectURL(link.href);
-    mostrarToast("Arquivo com os dados do contato baixado.");
+    mostrarToast("Cópia gerada (arquivo .txt). Confira antes de entregar à pessoa.");
   } catch (erro) {
     mostrarToast(erro.message, "erro");
   }

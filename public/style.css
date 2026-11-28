@@ -1010,3 +1010,61 @@ textarea.login__campo {
   background: #93281f;
   color: var(--branco);
 }
+
+
+/* ================================================================
+   9. BOTÕES DE COPIAR NO DRAWER
+   ================================================================ */
+.drawer__acoes-topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.botao--pequeno {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+/* Título da seção com o botão "Copiar" na mesma linha */
+.drawer__secao-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.drawer__secao-topo h3 {
+  margin: 0;
+}
+
+/* Cada dado: o valor à esquerda e o "Copiar" à direita */
+.dados__linha {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.dados__valor {
+  overflow-wrap: anywhere; /* endereços longos quebram a linha em vez de vazar */
+}
+
+/* Botão discreto, com cara de link, que fica mais forte ao passar o mouse */
+.copiar {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--verde);
+  cursor: pointer;
+}
+
+.copiar:hover,
+.copiar:focus-visible {
+  border-color: var(--verde);
+  background: var(--verde-claro);
+}

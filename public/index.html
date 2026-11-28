@@ -113,11 +113,18 @@
       <aside class="drawer">
         <div class="drawer__topo">
           <h2 class="drawer__titulo">Dados do atendimento</h2>
-          <button class="drawer__fechar" id="drawer_fechar" type="button">Fechar</button>
+          <div class="drawer__acoes-topo">
+            <!-- Copia resumo, contato e paciente de uma vez (para colar em outro sistema) -->
+            <button class="botao botao--pequeno" id="botao-copiar-tudo" type="button">Copiar tudo</button>
+            <button class="drawer__fechar" id="drawer_fechar" type="button">Fechar</button>
+          </div>
         </div>
 
         <div class="drawer__secao">
-          <h3>Resumo da IA</h3>
+          <div class="drawer__secao-topo">
+            <h3>Resumo da IA</h3>
+            <button class="copiar" id="botao-copiar-resumo" type="button" title="Copiar o resumo">Copiar</button>
+          </div>
           <p class="resumo" id="drawer-resumo"></p>
         </div>
 
@@ -134,9 +141,12 @@
         <!-- Só para administradores (o servidor também confere) -->
         <div class="drawer__secao" id="drawer-lgpd" hidden>
           <h3>LGPD (pedido do titular)</h3>
-          <p class="drawer__ajuda">Use só quando a própria pessoa pedir.</p>
+          <p class="drawer__ajuda">
+            Use só quando a própria pessoa pedir: a cópia reúne TUDO o que o sistema guarda sobre ela
+            (dados e conversas), num arquivo de texto para entregar a ela.
+          </p>
           <div class="drawer__botoes">
-            <button class="botao" id="botao-exportar" type="button">Exportar dados</button>
+            <button class="botao" id="botao-exportar" type="button">Gerar cópia para o titular</button>
             <button class="botao botao--perigo" id="botao-apagar-contato" type="button">
               Apagar dados do contato
             </button>
