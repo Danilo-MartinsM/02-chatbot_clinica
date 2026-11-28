@@ -139,9 +139,9 @@ A Twilio de teste tem um número só: tudo cai na Central.
 | Terminal mostra `Erro ao enviar pelo WhatsApp: 401` | Token de 24 h venceu: gere outro na Configuração da API (o `npm run meta:verificar` avisa) |
 | `... 131030` / "Recipient phone number not in allowed list" | Seu número não está na lista "Para", **ou** o problema do 9º dígito (abaixo) |
 | Mensagem chega no painel mas a resposta não chega no celular | Veja o erro no terminal do `npm run dev` |
-| Nada chega no painel | Túnel fechado, endereço mudou, ou o campo `messages` não foi assinado |
+| Nada chega no painel | Túnel fechado, endereço mudou, o campo `messages` não foi assinado, **ou o seu app não está inscrito na conta do WhatsApp** (o `npm run meta:verificar` avisa e mostra como inscrever) |
 | `401` no webhook | `WHATSAPP_APP_SECRET` errado |
-| `Falha ao entregar ... 130497` ("restricted from messaging users in this country") | A Meta bloqueia a conta para o Brasil. Visto em 28/11/2026 mesmo com forma de pagamento cadastrada; o caminho provável é a **verificação da empresa** (CNPJ) |
+| `Falha ao entregar ... 130497` ("restricted from messaging users in this country") | A Meta bloqueia a conta para o Brasil. Continuou em 28/11/2026 mesmo **depois** de a forma de pagamento ser validada; o caminho é a **verificação da empresa** (CNPJ) |
 | Webhook de teste da Meta chega, mas a mensagem do seu celular não | App **não publicado**: a Meta só entrega webhooks de teste do painel. Publicar exige política de privacidade e outros itens |
 | "Não foi possível validar o URL de callback" | Faltou `/webhook/whatsapp` no fim da URL |
 

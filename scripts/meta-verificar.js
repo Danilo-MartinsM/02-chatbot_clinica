@@ -93,12 +93,15 @@ async function verificar() {
 
     // ---------- 4. O app recebe os avisos dessa conta? ----------
     const inscritos = await ler(`${idConta}/subscribed_apps`);
+    // Tem que ser O NOSSO app (o dono do token). Em 28/11 só o app interno da Meta
+    // ("WA DevX Webhook Events 1P App") estava inscrito, e nenhuma mensagem chegava.
     const apps = inscritos.dados.data ?? [];
-    if (apps.length) {
-      const nomes = apps.map((a) => a.whatsapp_business_api_data?.name ?? "app").join(", ");
-      console.log(`✓ WEBHOOK: app inscrito nesta conta (${nomes})`);
+    const nosso = apps.find((a) => a.whatsapp_business_api_data?.id === info.app_id);
+    if (nosso) {
+      console.log(`✓ WEBHOOK: o app "${info.application}" está inscrito nesta conta`);
     } else {
-      console.log("✗ WEBHOOK: nenhum app inscrito nesta conta (a Meta não vai avisar o servidor)");
+      console.log(`✗ WEBHOOK: o app "${info.application}" NÃO está inscrito nesta conta (as mensagens não chegam)`);
+      console.log(`  → Inscrever: POST https://graph.facebook.com/${VERSAO}/${idConta}/subscribed_apps com o token`);
       tudoCerto = false;
     }
   }
