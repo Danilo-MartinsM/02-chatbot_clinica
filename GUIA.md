@@ -118,7 +118,11 @@ Ele mostra um endereço tipo `https://palavras-aleatorias.trycloudflare.com`. **
 5. Em **Campos do webhook**, **assine** (subscribe) o campo **`messages`**.
 
 ### 3.5 Testar
-Do seu celular, mande "oi" para o **número de teste**. Deve acontecer:
+Antes, confira se a Meta está pronta (token, número, conta e webhook), sem enviar nada:
+```bash
+npm run meta:verificar
+```
+Depois, do seu celular, mande "oi" para o **número de teste**. Deve acontecer:
 1. a IA responde no seu WhatsApp (com o aviso de privacidade);
 2. a conversa aparece no painel, na aba **IA atendendo**;
 3. ao fim da triagem, vai para **Aguardando**; assuma e responda pelo painel — chega no seu celular.
@@ -132,7 +136,7 @@ A Twilio de teste tem um número só: tudo cai na Central.
 ### Problemas comuns
 | Sintoma | Provável causa |
 |---|---|
-| Terminal mostra `Erro ao enviar pelo WhatsApp: 401` | Token de 24 h venceu: gere outro na Configuração da API |
+| Terminal mostra `Erro ao enviar pelo WhatsApp: 401` | Token de 24 h venceu: gere outro na Configuração da API (o `npm run meta:verificar` avisa) |
 | `... 131030` / "Recipient phone number not in allowed list" | Seu número não está na lista "Para", **ou** o problema do 9º dígito (abaixo) |
 | Mensagem chega no painel mas a resposta não chega no celular | Veja o erro no terminal do `npm run dev` |
 | Nada chega no painel | Túnel fechado, endereço mudou, ou o campo `messages` não foi assinado |
