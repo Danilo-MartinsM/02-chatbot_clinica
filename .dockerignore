@@ -8,3 +8,7 @@ test
 docs
 MENTORIA.md
 *.log
+
+.wwebjs_auth/
+.wwebjs_cache/
+.env.whatsapp-web.local

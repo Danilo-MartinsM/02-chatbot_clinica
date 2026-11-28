@@ -22,8 +22,15 @@ export function conferirConfiguracao(env = process.env) {
     erros.push("JWT_SEGREDO fraco: use um texto aleatório com pelo menos 32 caracteres.");
   }
 
-  if (!["meta", "twilio"].includes(provedor)) {
-    erros.push(`WHATSAPP_PROVEDOR inválido ("${provedor}"): use "meta" ou "twilio".`);
+  if (!["meta", "twilio", "web"].includes(provedor)) {
+    erros.push(`WHATSAPP_PROVEDOR inválido ("${provedor}"): use "meta", "twilio" ou "web".`);
+  }
+
+  if (provedor === "web") {
+    if (producao) erros.push("WhatsApp Web experimental: use somente em desenvolvimento.");
+    const numeros = (env.WHATSAPP_TESTE_NUMEROS || "").split(",").map((n) => n.trim());
+    if (!numeros.length || numeros.some((n) => !/^\d{10,15}$/.test(n))) erros.push("Preencha WHATSAPP_TESTE_NUMEROS com números de teste (DDI e DDD, separados por vírgula).");
+    if (!/^[1-9]\d*$/.test(env.WHATSAPP_TESTE_SETOR_ID || "")) erros.push("Preencha WHATSAPP_TESTE_SETOR_ID com o ID de um setor de teste.");
   }
 
   // WhatsApp pela Meta ligado SEM a chave secreta = qualquer um poderia mandar

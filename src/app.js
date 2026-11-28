@@ -80,8 +80,8 @@ app.use("/api/respostas-rapidas", exigirLogin, rotasRespostas);
 export const simuladorLigado =
   process.env.SIMULADOR === "1" || (process.env.NODE_ENV !== "production" && process.env.SIMULADOR !== "0");
 if (simuladorLigado) app.use("/api/simulador", exigirLogin, rotasSimulador);
-app.use("/webhook/whatsapp", rotasWhatsapp); // sem login: quem chama é a Meta
-app.use("/webhook/twilio", rotasTwilio); // sem login: quem chama é a Twilio
+if (process.env.WHATSAPP_PROVEDOR !== "web") app.use("/webhook/whatsapp", rotasWhatsapp); // sem login: quem chama é a Meta
+if (process.env.WHATSAPP_PROVEDOR !== "web") app.use("/webhook/twilio", rotasTwilio); // sem login: quem chama é a Twilio
 
 // Se alguma rota der erro inesperado, respondemos 500 sem derrubar o servidor
 app.use((erro, _req, res, _next) => {

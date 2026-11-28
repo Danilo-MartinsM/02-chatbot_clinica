@@ -1,3 +1,7 @@
 MENTORIA.md
 node_modules/
 .env
+
+.wwebjs_auth/
+.wwebjs_cache/
+.env.whatsapp-web.local

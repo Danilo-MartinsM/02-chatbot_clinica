@@ -155,6 +155,7 @@ rotasAuth.get("/eu", exigirLogin, async (req, res) => {
     precisaTrocarSenha: req.atendente.precisaTrocarSenha,
     setorId: setor.id,
     setor: setor.nome,
+      whatsappProvedor: (process.env.WHATSAPP_PROVEDOR || "meta").toLowerCase(),
   });
 });
 

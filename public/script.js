@@ -167,7 +167,9 @@ function montarBalao(mensagem) {
   const hora = criarElemento("span", "balao__hora", `${formatarHora(mensagem.enviadaEm)} ${marca}`);
   if (mensagem.statusEntrega === "FALHOU") {
     balao.classList.add("balao--falhou");
-    hora.textContent += " não entregue";
+    hora.textContent += mensagem.erroEntrega
+      ? ` não entregue: ${mensagem.erroEntrega}`
+      : " não entregue";
     // title = texto que aparece ao parar o mouse em cima (o motivo da Meta)
     hora.title = mensagem.erroEntrega ?? "";
   }
@@ -803,6 +805,8 @@ function ouvirEventos() {
 // ============================================================
 async function iniciar() {
   eu = await api("/api/eu"); // se não tiver login, o api() manda para login.html
+  const rotuloProvedor = { web: "WhatsApp: teste por QR Code", meta: "WhatsApp: API da Meta", twilio: "WhatsApp: Twilio" };
+  document.querySelector("#whatsapp-provedor").textContent = rotuloProvedor[eu.whatsappProvedor] || "WhatsApp: reinicie o servidor para identificar o provedor";
   document.querySelector("#usuario-nome").textContent = `${eu.nome} · ${eu.setor}`;
   document.querySelector("#titulo-setor").textContent = eu.setor; // cada setor vê o próprio nome no topo
   mostrarBotaoSom();

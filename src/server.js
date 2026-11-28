@@ -25,21 +25,54 @@ const { provedor, envioLigado } = await import("./envio.js");
 const { iaLigada } = await import("./ia.js");
 const { agendarLimpeza } = await import("./lgpd.js");
 
+if (provedor === "web") {
+  const setor = await prisma.setor.findUnique({ where: { id: Number(process.env.WHATSAPP_TESTE_SETOR_ID) } });
+  if (!setor) throw new Error("WHATSAPP_TESTE_SETOR_ID não corresponde a um setor cadastrado.");
+}
+
 const porta = Number(process.env.PORT) || 3000;
-app.listen(porta, () => {
+await new Promise((resolve, reject) => {
+app.listen(porta, (erro) => {
+  if (erro) return reject(erro);
   console.log(`Painel: http://localhost:${porta}`);
   if (agendarLimpeza()) {
     console.log(`LGPD: conversas encerradas há mais de ${process.env.DIAS_GUARDA} dias são apagadas sozinhas`);
   }
   if (simuladorLigado) console.log(`Simulador de WhatsApp: http://localhost:${porta}/simulador.html`);
   console.log(`IA (Gemini): ${iaLigada ? "ligada" : "MODO FALSO (sem GEMINI_API_KEY)"}`);
-  console.log(`WhatsApp (${provedor}): ${envioLigado ? "ligado" : "desligado (só simulador)"}`);
+  console.log(`WhatsApp (${provedor}): ${provedor === "web" ? "iniciando; aguarde a confirmação de conexão" : envioLigado ? "ligado" : "desligado (só simulador)"}`);
+  resolve();
 });
+}).catch(async (erro) => {
+  console.error(erro.code === "EADDRINUSE"
+    ? `A porta ${porta} já está ocupada por outro servidor. Pare a instância anterior ou altere WHATSAPP_TESTE_PORT. O WhatsApp deste processo não será conectado.`
+    : `Não foi possível abrir o painel: ${erro.message}`);
+  await prisma.$disconnect();
+  process.exit(1);
+});
+
+if (provedor === "web") {
+  const { iniciarWhatsappWeb } = await import("./whatsapp-web.js");
+  const { receberMensagemDoContato } = await import("./conversa.js");
+  iniciarWhatsappWeb(receberMensagemDoContato).catch(async (erro) => {
+    console.error("Não foi possível iniciar o WhatsApp de teste:", erro.message);
+    if (provedor === "web") {
+      const { pararWhatsappWeb } = await import("./whatsapp-web.js");
+      await pararWhatsappWeb().catch(() => {});
+    }
+    await prisma.$disconnect();
+    process.exit(1);
+  });
+}
 
 // Desligar com calma (Ctrl+C ou o Docker parando o container):
 // fecha a conexão com o banco antes de sair.
 for (const sinal of ["SIGINT", "SIGTERM"]) {
   process.on(sinal, async () => {
+    if (provedor === "web") {
+      const { pararWhatsappWeb } = await import("./whatsapp-web.js");
+      await pararWhatsappWeb().catch(() => {});
+    }
     await prisma.$disconnect();
     process.exit(0);
   });

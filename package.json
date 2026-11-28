@@ -15,7 +15,12 @@
     "test:banco": "node --env-file=.env.teste node_modules/prisma/build/index.js migrate deploy",
     "criar-admin": "node --env-file-if-exists=.env scripts/criar-admin.js",
     "start:producao": "prisma migrate deploy && node src/server.js",
-    "meta:verificar": "node --env-file=.env scripts/meta-verificar.js"
+    "meta:verificar": "node --env-file=.env scripts/meta-verificar.js",
+    "dev:whatsapp-web": "node scripts/teste-whatsapp-web.js",
+    "test:whatsapp-web": "node --test test/whatsapp-web.test.js test/config.test.js",
+    "setup:whatsapp-web": "npm install --prefix experiments/whatsapp-web",
+    "browser:whatsapp-web": "npm exec --prefix experiments/whatsapp-web -- puppeteer browsers install chrome",
+    "reset:whatsapp-web": "node scripts/reset-whatsapp-web.js"
   },
   "dependencies": {
     "@google/genai": "3.6.1",
