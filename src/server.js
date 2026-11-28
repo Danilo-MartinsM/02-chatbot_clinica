@@ -15,14 +15,28 @@
 //
 // Rodar:  npm run dev   (reinicia sozinho quando você salva um arquivo)
 // ============================================================
-import { app } from "./app.js";
-import { provedor, envioLigado } from "./envio.js";
-import { iaLigada } from "./ia.js";
+import { exigirConfiguracaoValida } from "./config.js";
+import { prisma } from "./db.js";
+
+// 1º confere o .env; só depois carrega o resto (que já usa as configurações)
+exigirConfiguracaoValida();
+const { app, simuladorLigado } = await import("./app.js");
+const { provedor, envioLigado } = await import("./envio.js");
+const { iaLigada } = await import("./ia.js");
 
 const porta = Number(process.env.PORT) || 3000;
 app.listen(porta, () => {
   console.log(`Painel: http://localhost:${porta}`);
-  console.log(`Simulador de WhatsApp: http://localhost:${porta}/simulador.html`);
+  if (simuladorLigado) console.log(`Simulador de WhatsApp: http://localhost:${porta}/simulador.html`);
   console.log(`IA (Gemini): ${iaLigada ? "ligada" : "MODO FALSO (sem GEMINI_API_KEY)"}`);
   console.log(`WhatsApp (${provedor}): ${envioLigado ? "ligado" : "desligado (só simulador)"}`);
 });
+
+// Desligar com calma (Ctrl+C ou o Docker parando o container):
+// fecha a conexão com o banco antes de sair.
+for (const sinal of ["SIGINT", "SIGTERM"]) {
+  process.on(sinal, async () => {
+    await prisma.$disconnect();
+    process.exit(0);
+  });
+}

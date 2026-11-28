@@ -12,11 +12,7 @@ import { rotasWhatsapp } from "./whatsapp.js";
 import { rotasTwilio } from "./twilio.js";
 import { rotasSimulador } from "./simulador.js";
 import { rotaEventos } from "./eventos.js";
-
-if (!process.env.JWT_SEGREDO) {
-  console.error("Falta o JWT_SEGREDO no arquivo .env (copie o .env.example).");
-  process.exit(1);
-}
+import { prisma } from "./db.js";
 
 export const app = express();
 
@@ -63,12 +59,22 @@ app.use(cookieParser()); // lê os cookies e coloca em req.cookies
 app.use(express.static("public"));
 
 // ---------- Rotas ----------
+// "Está tudo bem?": usado pelo Docker e pela hospedagem para saber se o servidor está vivo
+app.get("/saude", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`; // o banco responde?
+    res.json({ ok: true });
+  } catch {
+    res.status(503).json({ ok: false });
+  }
+});
+
 app.use("/api", rotasAuth); // /api/login, /api/logout, /api/eu
 app.use("/api/atendimentos", exigirLogin, rotasAtendimentos);
 app.get("/api/eventos", exigirLogin, rotaEventos);
 app.use("/api/admin", exigirLogin, exigirAdmin, rotasAdmin);
 // O simulador é só para testes: em produção fica desligado, a não ser que SIMULADOR="1"
-const simuladorLigado =
+export const simuladorLigado =
   process.env.SIMULADOR === "1" || (process.env.NODE_ENV !== "production" && process.env.SIMULADOR !== "0");
 if (simuladorLigado) app.use("/api/simulador", exigirLogin, rotasSimulador);
 app.use("/webhook/whatsapp", rotasWhatsapp); // sem login: quem chama é a Meta

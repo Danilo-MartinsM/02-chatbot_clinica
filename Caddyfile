@@ -1,0 +1,9 @@
+# ============================================================
+# Caddyfile — configuração do Caddy (a "porta de entrada" com HTTPS).
+# {$DOMINIO} vem do .env. O Caddy pede o certificado HTTPS sozinho,
+# desde que o domínio já aponte para o IP do servidor.
+# ============================================================
+{$DOMINIO} {
+	# sem compressão: o tempo real do painel (eventos) precisa sair na hora, sem ficar guardado
+	reverse_proxy app:3000
+}

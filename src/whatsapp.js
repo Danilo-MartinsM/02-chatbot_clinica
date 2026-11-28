@@ -41,7 +41,8 @@ rotasWhatsapp.get("/", (req, res) => {
 rotasWhatsapp.post("/", (req, res) => {
   // Segurança: confere a assinatura. A Meta assina cada aviso com a
   // "chave secreta do app". Sem isso, qualquer um poderia fingir ser a Meta.
-  if (APP_SECRET && !assinaturaValida(req)) {
+  // Sem a chave secreta, só aceitamos fora de produção (para testes locais)
+  if (APP_SECRET ? !assinaturaValida(req) : process.env.NODE_ENV === "production") {
     return res.sendStatus(401);
   }
 

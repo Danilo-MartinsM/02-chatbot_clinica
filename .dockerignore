@@ -1,0 +1,10 @@
+# O que NÃO vai para dentro da imagem do Docker
+node_modules
+.env
+.env.*
+!.env.example
+.git
+test
+docs
+MENTORIA.md
+*.log

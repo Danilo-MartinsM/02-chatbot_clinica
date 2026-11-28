@@ -13,6 +13,13 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/db.js";
 
+// O seed tem senhas fixas e dados falsos: NUNCA em produção.
+// Num servidor de verdade, use: npm run criar-admin
+if (process.env.NODE_ENV === "production") {
+  console.error("O seed não roda em produção. Use: npm run criar-admin -- usuario \"Nome\"");
+  process.exit(1);
+}
+
 const senha = process.env.SEED_SENHA || "clinica123";
 const senhaHash = await bcrypt.hash(senha, 10); // 10 = "custo" do hash (mais alto = mais lento de quebrar)
 

@@ -197,3 +197,69 @@ Para voltar para a Meta: `WHATSAPP_PROVEDOR="meta"` e reinicie o servidor.
 - Trocar as senhas do seed, guardar o banco com backup e criptografia.
 - Verificar a empresa na Meta e usar o número oficial da clínica.
 - Revisar as instruções da IA (`src/ia.js`) com as atendentes.
+
+---
+
+## 6. Colocar no ar (servidor com HTTPS)
+
+O projeto já vem pronto para rodar num servidor Linux com Docker. São 3 "caixas"
+(`docker-compose.producao.yml`):
+- **caddy**: recebe a internet e faz o **HTTPS sozinho** (certificado gratuito, renovado automaticamente);
+- **app**: o nosso servidor (montado pelo `Dockerfile`);
+- **banco**: o PostgreSQL, **sem acesso pela internet**.
+
+### 6.1 O que você precisa
+- Um **servidor (VPS)** Linux com pelo menos 1 GB de RAM (ex.: Hostinger, DigitalOcean, Contabo, Oracle Cloud).
+  O ideal é um servidor no Brasil, por causa da LGPD.
+- Um **domínio** (ex.: `atendimento.suaclinica.com.br`) com um registro **A** apontando para o IP do servidor.
+- As portas **80 e 443** liberadas no firewall do servidor.
+
+### 6.2 Instalar e ligar
+No servidor (por SSH):
+```bash
+curl -fsSL https://get.docker.com | sh
+```
+```bash
+git clone https://github.com/Danilo-MartinsM/02-chatbot_clinica.git && cd 02-chatbot_clinica
+```
+```bash
+cp .env.example .env && nano .env
+```
+No `.env` do servidor, preencha **pelo menos**:
+- `DOMINIO` e `SENHA_BANCO` (uma senha forte, inventada);
+- `JWT_SEGREDO`: gere com `openssl rand -hex 32`;
+- `GEMINI_API_KEY` e as variáveis do WhatsApp (Meta ou Twilio).
+
+O `DATABASE_URL` do `.env` é ignorado aqui (o compose monta o endereço do banco sozinho).
+
+```bash
+docker compose -f docker-compose.producao.yml up -d --build
+```
+Se faltar algo importante no `.env`, o servidor **se recusa a ligar** e diz o quê:
+```bash
+docker compose -f docker-compose.producao.yml logs app
+```
+
+### 6.3 Criar o primeiro administrador
+```bash
+docker compose -f docker-compose.producao.yml exec app npm run criar-admin -- seu.usuario "Seu Nome"
+```
+Ele mostra uma **senha provisória** (só uma vez). Entre em `https://SEU-DOMINIO` e troque a senha.
+As outras contas você cria pela página **Conta** do painel. (O `db:seed` **não** roda em produção, de propósito.)
+
+### 6.4 WhatsApp em produção
+Webhook: `https://SEU-DOMINIO/webhook/whatsapp` (Meta) ou `https://SEU-DOMINIO/webhook/twilio` (Twilio).
+Sem túnel: o próprio domínio já é público.
+
+### 6.5 Atualizar para uma versão nova
+```bash
+git pull && docker compose -f docker-compose.producao.yml up -d --build
+```
+As migrações do banco são aplicadas sozinhas ao ligar.
+
+### 6.6 Cópia de segurança do banco (backup)
+```bash
+docker compose -f docker-compose.producao.yml exec banco pg_dump -U clinica clinica > backup-$(date +%F).sql
+```
+Guarde o arquivo **fora** do servidor, em lugar seguro (contém dados de saúde!).
+
