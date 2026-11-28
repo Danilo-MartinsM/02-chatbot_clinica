@@ -696,24 +696,74 @@ botaoSom.addEventListener("click", () => {
     // sem localStorage: vale só até fechar a aba
   }
   mostrarBotaoSom();
-  if (somLigado) tocarAviso(false); // toca um bipe para a pessoa saber como é
+  if (somLigado) tocarAviso(false); // toca a campainha para a pessoa saber como é
 });
 
-// Gera um bipe (sem precisar de arquivo de áudio). Urgente = 3 bipes mais agudos.
+// ---------- Sons (gerados pelo navegador, sem arquivo de áudio: Web Audio API) ----------
+// Como funciona: um OSCILADOR vibra numa frequência (a nota) e passa por um
+// controle de VOLUME (gain) até a saída de som. Mexendo no volume ao longo do
+// tempo (o "envelope"), o mesmo tom vira um sino, um bipe ou uma sirene.
+
+// Toca UMA nota.
+//   frequencia: a nota em Hz (ex.: 659 = Mi)    inicio: quando começa (em segundos)
+//   duracao: quanto tempo leva para sumir        volume: 0 a 1 (1 = máximo)
+//   timbre: "sine" (suave), "triangle" (mais cheio), "square" (forte, de alarme)
+//   sino: true = começa forte e vai sumindo devagar, como um sino
+function tocarNota(frequencia, inicio, duracao, volume, timbre, sino) {
+  const oscilador = contexto.createOscillator();
+  const ganho = contexto.createGain();
+  oscilador.type = timbre;
+  oscilador.frequency.value = frequencia;
+
+  // Envelope: sobe rápido (0,02 s) para não dar "estalo" e depois...
+  ganho.gain.setValueAtTime(0.0001, inicio);
+  ganho.gain.linearRampToValueAtTime(volume, inicio + 0.02);
+  if (sino) {
+    // ...cai aos poucos até sumir (exponencial = como um sino de verdade)
+    ganho.gain.exponentialRampToValueAtTime(0.0001, inicio + duracao);
+  } else {
+    // ...fica no mesmo volume e corta no fim (som "reto", de alarme)
+    ganho.gain.setValueAtTime(volume, inicio + duracao - 0.02);
+    ganho.gain.linearRampToValueAtTime(0.0001, inicio + duracao);
+  }
+
+  oscilador.connect(ganho).connect(contexto.destination);
+  oscilador.start(inicio);
+  oscilador.stop(inicio + duracao + 0.05);
+}
+
+// Campainha "ding-dong": duas notas descendo (Mi → Dó), tocada 2 vezes.
+// Cada nota tem um 2º oscilador uma oitava acima (o dobro da frequência), mais baixo:
+// é isso que dá o brilho de sino, em vez de um "piii" puro.
+function tocarCampainha(agora) {
+  for (const repeticao of [0, 1.5]) {
+    for (const [frequencia, atraso] of [[659, 0], [523, 0.5]]) {
+      const inicio = agora + repeticao + atraso;
+      // Volumes somados (0,7 + 0,2) ficam abaixo de 1: acima disso o som distorce
+      tocarNota(frequencia, inicio, 1.3, 0.7, "triangle", true);
+      tocarNota(frequencia * 2, inicio, 0.7, 0.2, "sine", true);
+    }
+  }
+}
+
+// Urgência: alarme de duas notas alternando rápido (Lá agudo ↔ Mi), ~2 segundos.
+// Bem diferente da campainha, para a atendente saber SEM olhar a tela.
+function tocarAlarme(agora) {
+  for (let i = 0; i < 10; i++) {
+    const frequencia = i % 2 === 0 ? 880 : 659;
+    tocarNota(frequencia, agora + i * 0.2, 0.18, 0.3, "square", false);
+  }
+}
+
+// Chamado quando alguém entra na fila (e ao ligar o som, para a pessoa ouvir como é)
 function tocarAviso(urgente) {
   if (!somLigado) return;
   contexto ??= new AudioContext(); // ??= cria só na primeira vez
-  const quantos = urgente ? 3 : 1;
-  for (let i = 0; i < quantos; i++) {
-    const oscilador = contexto.createOscillator();
-    const volume = contexto.createGain();
-    oscilador.frequency.value = urgente ? 1046 : 784; // notas Dó e Sol
-    volume.gain.value = 0.15;
-    oscilador.connect(volume).connect(contexto.destination);
-    const inicio = contexto.currentTime + i * 0.3;
-    oscilador.start(inicio);
-    oscilador.stop(inicio + 0.18);
-  }
+  // O navegador pode "adormecer" o som de uma aba parada: acorda antes de tocar
+  if (contexto.state === "suspended") contexto.resume();
+  const agora = contexto.currentTime + 0.05;
+  if (urgente) tocarAlarme(agora);
+  else tocarCampainha(agora);
 }
 
 // Título da aba com "(●)" até a atendente voltar para a janela
@@ -739,7 +789,7 @@ function ouvirEventos() {
   fonte.addEventListener("atualizou", () => {
     atualizarTudo().catch(console.error);
   });
-  // Alguém entrou na sala de espera: bipe (3 bipes se for urgente)
+  // Alguém entrou na sala de espera: campainha (alarme, se for urgente)
   fonte.addEventListener("nova_na_fila", (evento) => {
     const { urgente } = JSON.parse(evento.data);
     tocarAviso(urgente);

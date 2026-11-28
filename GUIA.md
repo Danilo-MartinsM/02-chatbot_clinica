@@ -300,7 +300,9 @@ Guarde o arquivo **fora** do servidor, em lugar seguro (contém dados de saúde!
   contato e paciente, uma informação por linha, para colar em outro sistema.
 - **Histórico**: conversas encerradas, com busca por nome ou telefone do contato, ou nome do paciente.
 - **Respostas**: textos prontos (endereço, horários...) que o admin cadastra na página Conta.
-- **Som**: bipe quando alguém entra na fila (3 bipes se for urgente). O navegador só deixa tocar som
+- **Som**: campainha "ding-dong" quando alguém entra na fila; se for **urgente**, um alarme de
+  2 notas alternando (~2 s), bem diferente, para perceber sem olhar a tela. Ao ligar o botão Som,
+  toca a campainha para testar. O navegador só deixa tocar som
   depois que a pessoa clicou em alguma coisa na página.
 - **Horário de funcionamento** (página Conta, admin): fora dele, a IA faz a triagem e avisa que a
   equipe responde no próximo horário.
