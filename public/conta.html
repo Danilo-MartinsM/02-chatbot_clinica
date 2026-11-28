@@ -46,28 +46,60 @@
       <!-- ---------- Atendentes (só admin) ---------- -->
       <section class="cartao" id="secao-atendentes" hidden>
         <h2>Atendentes</h2>
+        <p class="cartao__ajuda">
+          Contas de todos os setores. Cada atendente só vê as conversas do próprio setor.
+        </p>
         <table class="tabela">
           <thead>
-            <tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>Situação</th><th>Ações</th></tr>
+            <tr><th>Nome</th><th>Usuário</th><th>Setor</th><th>Perfil</th><th>Situação</th><th>Ações</th></tr>
           </thead>
           <tbody id="tabela-atendentes"></tbody>
         </table>
 
-        <h3>Nova atendente</h3>
+        <h3>Novo atendente</h3>
         <form class="formulario formulario--linha" id="form-nova">
           <input class="login__campo" id="nova-nome" placeholder="Nome" required />
           <input class="login__campo" id="nova-usuario" placeholder="usuário (ex.: maria.souza)" required />
           <input class="login__campo" id="nova-senha" type="password" placeholder="Senha provisória" autocomplete="new-password" required />
+          <!-- Preenchido pelo JS com os setores cadastrados -->
+          <select class="login__campo" id="nova-setor" aria-label="Setor" required></select>
           <label class="formulario__check"><input type="checkbox" id="nova-admin" /> admin</label>
           <button class="botao botao--principal" type="submit">Criar</button>
         </form>
         <p class="formulario__msg" id="nova-msg" hidden></p>
       </section>
 
+      <!-- ---------- Setores (só admin) ---------- -->
+      <section class="cartao" id="secao-setores" hidden>
+        <h2>Setores</h2>
+        <p class="cartao__ajuda">
+          Cada setor é um número de WhatsApp da clínica. A mensagem que chega num número cai no setor
+          dele. O <strong>ID da Meta</strong> (Phone number ID) fica no painel da Meta, em WhatsApp → Configuração
+          da API; vazio = o número ainda não está ligado.
+        </p>
+        <table class="tabela">
+          <thead>
+            <tr><th>Setor</th><th>Número</th><th>ID da Meta</th><th>Atendentes ativas</th><th>Ações</th></tr>
+          </thead>
+          <tbody id="tabela-setores"></tbody>
+        </table>
+
+        <!-- O mesmo formulário serve para CRIAR e para EDITAR (o JS troca o título e o botão) -->
+        <h3 id="setor-form-titulo">Novo setor</h3>
+        <form class="formulario formulario--linha" id="form-setor">
+          <input class="login__campo" id="setor-nome" placeholder="Nome (ex.: Enfermagem)" maxlength="60" required />
+          <input class="login__campo" id="setor-telefone" placeholder="Número com DDI e DDD (ex.: 5511988887777)" required />
+          <input class="login__campo" id="setor-idmeta" placeholder="ID da Meta (opcional)" />
+          <button class="botao botao--principal" type="submit" id="setor-botao">Criar</button>
+          <button class="botao" type="button" id="setor-cancelar" hidden>Cancelar</button>
+        </form>
+        <p class="formulario__msg" id="setor-msg" hidden></p>
+      </section>
+
       <!-- ---------- Respostas rápidas (só admin) ---------- -->
       <section class="cartao" id="secao-respostas" hidden>
         <h2>Respostas rápidas</h2>
-        <p class="cartao__ajuda">Textos prontos que as atendentes inserem com um clique no botão "Respostas" do painel.</p>
+        <p class="cartao__ajuda">Textos prontos que as atendentes inserem com um clique no botão "Respostas" do painel. Valem para o <strong>seu setor</strong>.</p>
         <ul class="lista-simples" id="lista-respostas-admin"></ul>
         <form class="formulario" id="form-resposta">
           <label for="resposta-titulo">Título (aparece no botão)</label>
@@ -83,6 +115,7 @@
       <section class="cartao" id="secao-horario" hidden>
         <h2>Horário de funcionamento</h2>
         <p class="cartao__ajuda">
+          Vale para o <strong>seu setor</strong> (cada setor configura o seu).
           Fora deste horário a IA faz a triagem normalmente e, ao passar para a fila, avisa que a equipe
           responde no próximo horário. Deixe início e fim vazios para "sem horário" (atende sempre).
         </p>

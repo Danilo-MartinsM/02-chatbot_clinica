@@ -153,6 +153,7 @@ rotasAuth.get("/eu", exigirLogin, async (req, res) => {
     usuario: req.atendente.usuario,
     admin: req.atendente.admin,
     precisaTrocarSenha: req.atendente.precisaTrocarSenha,
+    setorId: setor.id,
     setor: setor.nome,
   });
 });

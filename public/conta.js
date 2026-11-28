@@ -35,6 +35,7 @@ function mostrarMsg(elemento, texto, ehErro) {
 }
 
 let eu = null;
+let setores = []; // lista de setores (usada na tabela de setores, no "Nova atendente" e no "Mudar setor")
 
 // ---------- Minha senha ----------
 document.querySelector("#form-senha").addEventListener("submit", async (evento) => {
@@ -71,6 +72,7 @@ async function carregarAtendentes() {
     if (!pessoa.ativo) linha.classList.add("tabela__linha--inativa");
     linha.appendChild(criarElemento("td", "", pessoa.nome));
     linha.appendChild(criarElemento("td", "", pessoa.usuario));
+    linha.appendChild(criarElemento("td", "", pessoa.setor));
     linha.appendChild(criarElemento("td", "", pessoa.admin ? "Admin" : "Atendente"));
     let situacao = pessoa.ativo ? "Ativa" : "Desativada";
     if (pessoa.ativo && pessoa.precisaTrocarSenha) situacao += " (senha provisória)";
@@ -115,6 +117,33 @@ async function carregarAtendentes() {
         );
       });
       acoes.appendChild(botaoAdmin);
+
+      // Mudar de setor (só faz sentido se existir mais de um)
+      if (setores.length > 1) {
+        const botaoSetor = criarElemento("button", "botao", "Mudar setor");
+        botaoSetor.addEventListener("click", async () => {
+          const escolha = await escolherOpcao({
+            titulo: `Mudar ${pessoa.nome} de setor`,
+            mensagem: "Ela passa a ver só as conversas do setor novo. O login aberto agora é encerrado " +
+              "(ela entra de novo). Se estiver atendendo alguém, devolva ou encerre antes.",
+            opcoes: setores
+              .filter((s) => s.id !== pessoa.setorId)
+              .map((s) => ({ valor: s.id, texto: s.nome })),
+            textoBotao: "Mudar setor",
+          });
+          if (!escolha) return;
+          const destino = setores.find((s) => String(s.id) === escolha.opcao)?.nome;
+          await acao(
+            () => api(`/api/admin/atendentes/${pessoa.id}`, {
+              method: "PATCH",
+              corpo: { setorId: Number(escolha.opcao) },
+            }),
+            `${pessoa.nome} agora é do setor ${destino}.`
+          );
+          await carregarSetores(); // a contagem de atendentes por setor mudou
+        });
+        acoes.appendChild(botaoSetor);
+      }
     }
     // Nova senha provisória (para quem esqueceu)
     const botaoSenha = criarElemento("button", "botao", "Nova senha");
@@ -163,12 +192,110 @@ document.querySelector("#form-nova").addEventListener("submit", async (evento) =
         usuario: document.querySelector("#nova-usuario").value,
         senha: document.querySelector("#nova-senha").value,
         admin: document.querySelector("#nova-admin").checked,
+        setorId: Number(document.querySelector("#nova-setor").value),
       },
     });
     evento.target.reset();
+    document.querySelector("#nova-setor").value = eu.setorId; // o reset volta para o 1º da lista
+    await carregarSetores();
     msg.hidden = true;
     mostrarToast("Conta criada. Passe o usuário e a senha provisória para a pessoa.");
     await carregarAtendentes();
+  } catch (erro) {
+    mostrarMsg(msg, erro.message, true);
+  }
+});
+
+// ---------- Setores (admin) ----------
+const formSetor = document.querySelector("#form-setor");
+let setorEmEdicao = null; // null = o formulário está CRIANDO; o setor = está EDITANDO esse setor
+
+async function carregarSetores() {
+  setores = await api("/api/admin/setores");
+
+  // Tabela
+  const corpo = document.querySelector("#tabela-setores");
+  corpo.innerHTML = "";
+  for (const setor of setores) {
+    const linha = document.createElement("tr");
+    linha.appendChild(criarElemento("td", "", setor.nome));
+    linha.appendChild(criarElemento("td", "", setor.telefoneWhatsapp));
+    linha.appendChild(criarElemento("td", "", setor.whatsappPhoneNumberId ?? "— (não ligado)"));
+    linha.appendChild(criarElemento("td", "", String(setor.atendentesAtivas)));
+    const acoes = document.createElement("td");
+    const editar = criarElemento("button", "botao", "Editar");
+    editar.addEventListener("click", () => editarSetor(setor));
+    acoes.appendChild(editar);
+    linha.appendChild(acoes);
+    corpo.appendChild(linha);
+  }
+
+  // Menu "Setor" do formulário Nova atendente (mantém o que estava escolhido)
+  const menu = document.querySelector("#nova-setor");
+  const escolhido = menu.value || String(eu.setorId);
+  menu.innerHTML = "";
+  for (const setor of setores) {
+    const opcao = criarElemento("option", "", setor.nome);
+    opcao.value = setor.id;
+    menu.appendChild(opcao);
+  }
+  menu.value = escolhido;
+}
+
+// Coloca os dados do setor no formulário e troca para o modo "editar"
+function editarSetor(setor) {
+  setorEmEdicao = setor;
+  document.querySelector("#setor-nome").value = setor.nome;
+  document.querySelector("#setor-telefone").value = setor.telefoneWhatsapp;
+  document.querySelector("#setor-idmeta").value = setor.whatsappPhoneNumberId ?? "";
+  document.querySelector("#setor-form-titulo").textContent = `Editar setor: ${setor.nome}`;
+  document.querySelector("#setor-botao").textContent = "Salvar alterações";
+  document.querySelector("#setor-cancelar").hidden = false;
+  document.querySelector("#setor-nome").focus();
+}
+
+// Volta o formulário para o modo "criar"
+function limparFormSetor() {
+  setorEmEdicao = null;
+  formSetor.reset();
+  document.querySelector("#setor-form-titulo").textContent = "Novo setor";
+  document.querySelector("#setor-botao").textContent = "Criar";
+  document.querySelector("#setor-cancelar").hidden = true;
+  document.querySelector("#setor-msg").hidden = true;
+}
+
+document.querySelector("#setor-cancelar").addEventListener("click", limparFormSetor);
+
+formSetor.addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const msg = document.querySelector("#setor-msg");
+  const corpo = {
+    nome: document.querySelector("#setor-nome").value,
+    telefoneWhatsapp: document.querySelector("#setor-telefone").value,
+    whatsappPhoneNumberId: document.querySelector("#setor-idmeta").value,
+  };
+  try {
+    // Mesmo formulário, dois pedidos diferentes: PATCH (editar) ou POST (criar)
+    if (setorEmEdicao) {
+      // Na edição, manda SÓ o que mudou: assim dá para trocar só o nome de um setor
+      // que ainda tem um número de teste (que não passaria na validação do número)
+      const original = {
+        nome: setorEmEdicao.nome,
+        telefoneWhatsapp: setorEmEdicao.telefoneWhatsapp,
+        whatsappPhoneNumberId: setorEmEdicao.whatsappPhoneNumberId ?? "",
+      };
+      for (const campo of Object.keys(corpo)) {
+        if (corpo[campo].trim() === original[campo]) delete corpo[campo];
+      }
+      corpo.nome ??= original.nome; // para o aviso de sucesso abaixo (mandar o mesmo nome não muda nada)
+      await api(`/api/admin/setores/${setorEmEdicao.id}`, { method: "PATCH", corpo });
+      mostrarToast(`Setor ${corpo.nome.trim()} atualizado.`);
+    } else {
+      await api("/api/admin/setores", { method: "POST", corpo });
+      mostrarToast(`Setor ${corpo.nome.trim()} criado. Agora crie a primeira conta dele em Atendentes.`);
+    }
+    limparFormSetor();
+    await Promise.all([carregarSetores(), carregarAtendentes()]); // o nome pode ter mudado nas duas tabelas
   } catch (erro) {
     mostrarMsg(msg, erro.message, true);
   }
@@ -273,6 +400,8 @@ const NOMES_ACOES = {
   devolveu: "Devolveu para a fila",
   encerrou: "Encerrou o atendimento",
   transferiu: "Transferiu para outro setor",
+  criou_setor: "Criou setor",
+  alterou_setor: "Alterou setor",
   buscou_historico: "Buscou no histórico",
   criou_atendente: "Criou conta",
   alterou_atendente: "Alterou conta",
@@ -310,9 +439,11 @@ async function iniciar() {
     document.querySelector("#link-voltar").hidden = true; // primeiro troca a senha
   }
   if (eu.admin && !eu.precisaTrocarSenha) {
-    for (const id of ["#secao-atendentes", "#secao-respostas", "#secao-horario", "#secao-registros"]) {
+    for (const id of ["#secao-atendentes", "#secao-setores", "#secao-respostas", "#secao-horario", "#secao-registros"]) {
       document.querySelector(id).hidden = false;
     }
+    // Setores primeiro: a tabela de atendentes usa a lista para o botão "Mudar setor"
+    await carregarSetores();
     await Promise.all([carregarAtendentes(), carregarRespostasAdmin(), carregarHorario(), carregarRegistros()]);
   }
 }

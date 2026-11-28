@@ -188,3 +188,103 @@ test("SETORES: o mesmo contato escrevendo para 2 números diferentes = 2 convers
     [[central.id, central.id], [financeiro.id, financeiro.id]]
   );
 });
+
+// ============================================================
+// ADMIN: cadastro de setores e contas em qualquer setor
+// ============================================================
+
+test("ADMIN SETORES: atendente comum não acessa o cadastro de setores (403)", async () => {
+  const fernanda = await entrar(url, "fernanda");
+  const r = await pedido(url, "/api/admin/setores", { cookie: fernanda });
+  assert.equal(r.status, 403);
+});
+
+test("ADMIN SETORES: cria setor (limpa o número) e recusa nome/número repetido ou inválido", async () => {
+  const juliana = await entrar(url, "juliana");
+  const criar = (corpo) => pedido(url, "/api/admin/setores", { metodo: "POST", cookie: juliana, corpo });
+
+  const ok = await criar({ nome: "Enfermagem", telefoneWhatsapp: "+55 (11) 98888-7777", whatsappPhoneNumberId: "" });
+  assert.equal(ok.status, 201);
+  assert.equal(ok.dados.telefoneWhatsapp, "5511988887777"); // só os números
+  assert.equal(ok.dados.whatsappPhoneNumberId, null); // vazio = não ligado
+
+  assert.equal((await criar({ nome: "enfermagem", telefoneWhatsapp: "5511900000000" })).status, 409); // nome repetido
+  assert.equal((await criar({ nome: "Outro", telefoneWhatsapp: "5511988887777" })).status, 409); // número repetido
+  assert.equal((await criar({ nome: "Outro", telefoneWhatsapp: "1234" })).status, 400); // número curto
+  assert.equal((await criar({ nome: "", telefoneWhatsapp: "5511900000000" })).status, 400); // sem nome
+
+  const lista = await pedido(url, "/api/admin/setores", { cookie: juliana });
+  assert.deepEqual(lista.dados.map((s) => s.nome), ["Setor de Teste", "Financeiro", "Enfermagem"]);
+  assert.equal(lista.dados[1].atendentesAtivas, 1); // o roberto
+});
+
+test("ADMIN SETORES: editar muda só o que veio; ID da Meta não pode ser de outro setor", async () => {
+  const juliana = await entrar(url, "juliana");
+  const editar = (id, corpo) =>
+    pedido(url, `/api/admin/setores/${id}`, { metodo: "PATCH", cookie: juliana, corpo });
+
+  const r = await editar(financeiro.id, { nome: "Financeiro e Faturamento" });
+  assert.equal(r.status, 200);
+  assert.equal(r.dados.nome, "Financeiro e Faturamento");
+  assert.equal(r.dados.telefoneWhatsapp, "15550000002"); // não mudou
+
+  // "999" já é o ID da Meta do Setor de Teste
+  assert.equal((await editar(financeiro.id, { whatsappPhoneNumberId: "999" })).status, 409);
+  // Salvar o próprio nome de novo não é "repetido"
+  assert.equal((await editar(financeiro.id, { nome: "Financeiro e Faturamento" })).status, 200);
+  assert.equal((await editar(9999, { nome: "X" })).status, 404);
+});
+
+test("ADMIN CONTAS: cria conta em outro setor e a lista mostra todos os setores", async () => {
+  const juliana = await entrar(url, "juliana");
+  const r = await pedido(url, "/api/admin/atendentes", {
+    metodo: "POST",
+    cookie: juliana,
+    corpo: { nome: "Bia", usuario: "bia", senha: "provisoria-123", setorId: financeiro.id },
+  });
+  assert.equal(r.status, 201);
+  assert.equal(r.dados.setor, "Financeiro");
+
+  const lista = await pedido(url, "/api/admin/atendentes", { cookie: juliana });
+  assert.deepEqual(
+    lista.dados.map((a) => [a.usuario, a.setor]),
+    [["fernanda", "Setor de Teste"], ["juliana", "Setor de Teste"], ["bia", "Financeiro"], ["roberto", "Financeiro"]]
+  );
+
+  // Setor que não existe: recusado
+  const ruim = await pedido(url, "/api/admin/atendentes", {
+    metodo: "POST",
+    cookie: juliana,
+    corpo: { nome: "Zé", usuario: "ze", senha: "provisoria-123", setorId: 9999 },
+  });
+  assert.equal(ruim.status, 400);
+});
+
+test("ADMIN CONTAS: mudar de setor derruba o login; bloqueado se ela está atendendo alguém", async () => {
+  const juliana = await entrar(url, "juliana");
+  const fernanda = await entrar(url, "fernanda");
+  const fernandaId = (await prisma.atendente.findUnique({ where: { usuario: "fernanda" } })).id;
+  const mudar = () =>
+    pedido(url, `/api/admin/atendentes/${fernandaId}`, {
+      metodo: "PATCH",
+      cookie: juliana,
+      corpo: { setorId: financeiro.id },
+    });
+
+  // Fernanda assume uma conversa → não pode mudar de setor agora
+  const a = await conversaNaFila(fernanda);
+  await pedido(url, `/api/atendimentos/${a.id}/assumir`, { metodo: "PATCH", cookie: fernanda });
+  const bloqueado = await mudar();
+  assert.equal(bloqueado.status, 409);
+  assert.match(bloqueado.dados.erro, /Devolva ou encerre/);
+
+  // Devolve → agora pode
+  await pedido(url, `/api/atendimentos/${a.id}/devolver`, { metodo: "PATCH", cookie: fernanda });
+  assert.equal((await mudar()).status, 200);
+
+  // O login antigo caiu; o novo já é do Financeiro e não vê a conversa da Central
+  assert.equal((await pedido(url, "/api/eu", { cookie: fernanda })).status, 401);
+  const nova = await entrar(url, "fernanda");
+  assert.equal((await pedido(url, "/api/eu", { cookie: nova })).dados.setor, "Financeiro");
+  assert.equal((await pedido(url, `/api/atendimentos/${a.id}`, { cookie: nova })).status, 404);
+});

@@ -9,6 +9,7 @@ import { rotasAuth, exigirLogin, exigirAdmin } from "./auth.js";
 import { rotasAdmin } from "./rotas/admin.js";
 import { rotasRespostas, rotasConfiguracoesAdmin } from "./rotas/configuracoes.js";
 import { rotasAtendimentos } from "./rotas/atendimentos.js";
+import { rotasSetoresAdmin } from "./rotas/setores.js";
 import { rotasWhatsapp } from "./whatsapp.js";
 import { rotasTwilio } from "./twilio.js";
 import { rotasSimulador } from "./simulador.js";
@@ -73,7 +74,7 @@ app.get("/saude", async (_req, res) => {
 app.use("/api", rotasAuth); // /api/login, /api/logout, /api/eu
 app.use("/api/atendimentos", exigirLogin, rotasAtendimentos);
 app.get("/api/eventos", exigirLogin, rotaEventos);
-app.use("/api/admin", exigirLogin, exigirAdmin, rotasAdmin, rotasConfiguracoesAdmin);
+app.use("/api/admin", exigirLogin, exigirAdmin, rotasAdmin, rotasConfiguracoesAdmin, rotasSetoresAdmin);
 app.use("/api/respostas-rapidas", exigirLogin, rotasRespostas);
 // O simulador é só para testes: em produção fica desligado, a não ser que SIMULADOR="1"
 export const simuladorLigado =

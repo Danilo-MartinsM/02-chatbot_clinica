@@ -124,8 +124,8 @@ Do seu celular, mande "oi" para o **número de teste**. Deve acontecer:
 3. ao fim da triagem, vai para **Aguardando**; assuma e responda pelo painel — chega no seu celular.
 
 **Vários números (um por setor):** o `.env` liga só o número da **Central** (o 1º setor).
-Para os outros, cadastre cada número no mesmo app da Meta e guarde o **Phone number ID** dele
-no setor certo (campo `whatsappPhoneNumberId`, pela tela do `npm run db:studio`, tabela Setor).
+Para os outros, cadastre cada número no mesmo app da Meta e coloque o **Phone number ID** dele
+no setor certo: página **Conta** → **Setores** → **Editar** → campo "ID da Meta".
 A mensagem que chega num número cai no setor daquele número.
 A Twilio de teste tem um número só: tudo cai na Central.
 
@@ -257,10 +257,9 @@ docker compose -f docker-compose.producao.yml exec app npm run criar-admin -- se
 Ele mostra uma **senha provisória** (só uma vez). Entre em `https://SEU-DOMINIO` e troque a senha.
 As outras contas você cria pela página **Conta** do painel. (O `db:seed` **não** roda em produção, de propósito.)
 
-⚠️ **Ainda falta (setores na página Conta):** em produção só existe o 1º setor (Central), e o
-admin só cria contas no próprio setor. Falta poder cadastrar Enfermagem e Financeiro (com os
-números deles) e criar a primeira conta de cada um. Depois disso, cada setor cuida das próprias
-contas, respostas e horário pela página Conta, como já funciona hoje.
+Em produção, o `criar-admin` cria só o 1º setor (Central). Os outros você cadastra na página
+**Conta** → **Setores** (nome, número com DDI e DDD, e o ID da Meta quando ligar o número).
+Depois, em **Atendentes**, crie as contas escolhendo o setor de cada uma.
 
 ### 6.4 WhatsApp em produção
 Webhook: `https://SEU-DOMINIO/webhook/whatsapp` (Meta) ou `https://SEU-DOMINIO/webhook/twilio` (Twilio).
@@ -286,6 +285,12 @@ Guarde o arquivo **fora** do servidor, em lugar seguro (contém dados de saúde!
 - Toda atendente troca a própria senha ali.
 - **Admin**: cria contas (com senha provisória, que a pessoa troca no 1º acesso), desativa quem saiu
   (o login dela cai na hora), redefine senha de quem esqueceu e dá/tira acesso de admin.
+- O admin vê e gerencia as contas de **todos os setores** (coluna Setor) e escolhe o setor ao criar.
+  **Mudar setor** derruba o login da pessoa (ela entra de novo); se ela estiver atendendo alguém,
+  precisa devolver ou encerrar antes. As **conversas** continuam visíveis só para o próprio setor.
+- **Setores** (admin): cadastrar e editar setores (nome, número, ID da Meta). Não dá para apagar
+  um setor, porque as conversas antigas apontam para ele.
+- **Respostas rápidas** e **horário de funcionamento** valem para o setor de quem está configurando.
 - 5 senhas erradas seguidas bloqueiam aquele usuário por 15 minutos.
 
 ### Recursos do painel

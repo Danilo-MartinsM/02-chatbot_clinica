@@ -1,9 +1,9 @@
 // ============================================================
 // rotas/admin.js — ADMINISTRAÇÃO (só para atendentes com admin = true).
 //
-//   GET   /api/admin/atendentes             → lista as contas do setor
-//   POST  /api/admin/atendentes             → cria uma conta (senha provisória)
-//   PATCH /api/admin/atendentes/:id         → muda nome, e-mail, admin, ativa/desativa
+//   GET   /api/admin/atendentes             → lista as contas de TODOS os setores
+//   POST  /api/admin/atendentes             → cria uma conta (senha provisória) no setor escolhido
+//   PATCH /api/admin/atendentes/:id         → muda nome, e-mail, admin, setor, ativa/desativa
 //   POST  /api/admin/atendentes/:id/senha   → define uma senha provisória nova
 //   GET   /api/admin/registros              → registro de acesso (LGPD)
 //
@@ -12,6 +12,8 @@
 //   - Ninguém apaga contas: desativa (as mensagens antigas continuam apontando para ela).
 //   - O admin não pode tirar o próprio acesso de admin nem se desativar (evita ficar sem admin).
 //   - Senha criada pelo admin é provisória: a pessoa troca no primeiro acesso.
+//   - O admin gerencia as CONTAS de todos os setores (decisão de 28/11/2026), mas as
+//     CONVERSAS continuam visíveis só para o setor de cada uma.
 // ============================================================
 import { Router } from "express";
 import bcrypt from "bcryptjs";
@@ -36,22 +38,32 @@ function semSenha(a) {
     admin: a.admin,
     ativo: a.ativo,
     precisaTrocarSenha: a.precisaTrocarSenha,
+    setorId: a.setorId,
+    setor: a.setor?.nome ?? null,
   };
 }
 
-// Busca uma atendente do MESMO setor do admin
-async function buscarDoSetor(req, res) {
-  const atendente = await prisma.atendente.findFirst({
-    where: { id: Number(req.params.id), setorId: req.atendente.setorId },
-  });
+// Busca uma atendente (de qualquer setor)
+async function buscarAtendente(req, res) {
+  const id = Number(req.params.id);
+  const atendente = Number.isInteger(id) ? await prisma.atendente.findUnique({ where: { id } }) : null;
   if (!atendente) res.status(404).json({ erro: "Atendente não encontrada." });
   return atendente;
 }
 
-rotasAdmin.get("/atendentes", async (req, res) => {
+// O setor escolhido existe? Devolve o id, ou null (e já responde 400)
+async function setorValido(valor, res) {
+  const id = Number(valor);
+  const setor = Number.isInteger(id) ? await prisma.setor.findUnique({ where: { id } }) : null;
+  if (!setor) res.status(400).json({ erro: "Escolha um setor válido." });
+  return setor;
+}
+
+rotasAdmin.get("/atendentes", async (_req, res) => {
   const lista = await prisma.atendente.findMany({
-    where: { setorId: req.atendente.setorId },
-    orderBy: [{ ativo: "desc" }, { nome: "asc" }],
+    include: { setor: true },
+    // Agrupadas por setor; dentro do setor, ativas primeiro e em ordem alfabética
+    orderBy: [{ setorId: "asc" }, { ativo: "desc" }, { nome: "asc" }],
   });
   res.json(lista.map(semSenha));
 });
@@ -73,6 +85,9 @@ rotasAdmin.post("/atendentes", async (req, res) => {
   if (await prisma.atendente.findUnique({ where: { usuario } })) {
     return res.status(409).json({ erro: "Esse usuário já existe." });
   }
+  // Sem setor no pedido = o setor de quem está criando (como era antes)
+  const setor = await setorValido(req.body?.setorId ?? req.atendente.setorId, res);
+  if (!setor) return;
 
   const nova = await prisma.atendente.create({
     data: {
@@ -82,18 +97,19 @@ rotasAdmin.post("/atendentes", async (req, res) => {
       admin: req.body?.admin === true,
       senhaHash: await bcrypt.hash(senha, 10),
       precisaTrocarSenha: true, // a senha foi o admin que escolheu
-      setorId: req.atendente.setorId,
+      setorId: setor.id,
     },
+    include: { setor: true },
   });
-  registrar(req.atendente.id, "criou_atendente", { detalhe: usuario });
+  registrar(req.atendente.id, "criou_atendente", { detalhe: `${usuario} (${setor.nome})` });
   res.status(201).json(semSenha(nova));
 });
 
 rotasAdmin.patch("/atendentes/:id", async (req, res) => {
-  const alvo = await buscarDoSetor(req, res);
+  const alvo = await buscarAtendente(req, res);
   if (!alvo) return;
   const ehEu = alvo.id === req.atendente.id;
-  const { nome, email, admin, ativo } = req.body ?? {};
+  const { nome, email, admin, ativo, setorId } = req.body ?? {};
 
   if (ehEu && (admin === false || ativo === false)) {
     return res.status(400).json({ erro: "Você não pode tirar o seu próprio acesso." });
@@ -109,7 +125,30 @@ rotasAdmin.patch("/atendentes/:id", async (req, res) => {
     if (!ativo) dados.sessaoVersao = { increment: 1 };
   }
 
-  const atualizado = await prisma.atendente.update({ where: { id: alvo.id }, data: dados });
+  // Mudar de setor
+  if (setorId !== undefined && Number(setorId) !== alvo.setorId) {
+    const setor = await setorValido(setorId, res);
+    if (!setor) return;
+    // Se ela está atendendo alguém, a conversa ficaria "presa" com uma pessoa que não
+    // enxerga mais aquele setor. Por isso: devolva ou encerre antes.
+    const atendendo = await prisma.atendimento.count({
+      where: { atendenteId: alvo.id, status: "EM_ATENDIMENTO" },
+    });
+    if (atendendo > 0) {
+      return res.status(409).json({
+        erro: `${alvo.nome} está com ${atendendo} conversa(s) em atendimento. Devolva ou encerre antes de mudar o setor.`,
+      });
+    }
+    dados.setorId = setor.id;
+    // Derruba o login: o painel aberto ainda está "ouvindo" o setor antigo (tempo real)
+    dados.sessaoVersao = { increment: 1 };
+  }
+
+  const atualizado = await prisma.atendente.update({
+    where: { id: alvo.id },
+    data: dados,
+    include: { setor: true },
+  });
   registrar(req.atendente.id, "alterou_atendente", {
     detalhe: `${alvo.usuario}: ${Object.keys(dados).join(", ")}`,
   });
@@ -117,7 +156,7 @@ rotasAdmin.patch("/atendentes/:id", async (req, res) => {
 });
 
 rotasAdmin.post("/atendentes/:id/senha", async (req, res) => {
-  const alvo = await buscarDoSetor(req, res);
+  const alvo = await buscarAtendente(req, res);
   if (!alvo) return;
   const problema = problemaNaSenha(req.body?.senha, alvo.usuario);
   if (problema) return res.status(400).json({ erro: problema });
