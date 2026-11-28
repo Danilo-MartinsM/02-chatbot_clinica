@@ -320,6 +320,7 @@ Guarde o arquivo **fora** do servidor, em lugar seguro (contém dados de saúde!
 
 ### LGPD
 - **Registro de acesso** (página Conta, admin): quem entrou, abriu, assumiu, encerrou, exportou ou apagou.
+  As mais recentes primeiro, **20 por página** (Anterior / Próxima).
 - **Pedido do titular** (drawer "Dados do paciente", só admin):
   - **Gerar cópia para o titular**: baixa um arquivo de texto (.txt), legível, com tudo o que o sistema
     guarda sobre aquele contato (dados, pacientes, o que foi informado e as conversas), para entregar à pessoa.

@@ -5,7 +5,7 @@
 //   POST  /api/admin/atendentes             → cria uma conta (senha provisória) no setor escolhido
 //   PATCH /api/admin/atendentes/:id         → muda nome, e-mail, admin, setor, ativa/desativa
 //   POST  /api/admin/atendentes/:id/senha   → define uma senha provisória nova
-//   GET   /api/admin/registros              → registro de acesso (LGPD)
+//   GET   /api/admin/registros?pagina=1     → registro de acesso (LGPD), 20 por página
 //
 // O server.js coloca exigirLogin + exigirAdmin antes de todas.
 // Regras de segurança:
@@ -22,6 +22,7 @@ import { problemaNaSenha } from "../auth.js";
 import { registrar } from "../registro.js";
 import { emitir } from "../eventos.js";
 import { exportarDadosDoContato, apagarDadosDoContato } from "../lgpd.js";
+import { calcularPagina } from "../paginacao.js";
 
 export const rotasAdmin = Router();
 
@@ -66,10 +67,7 @@ const ATENDENTES_POR_PAGINA = 10;
 rotasAdmin.get("/atendentes", async (req, res) => {
   // count = "quantas existem no total" (para saber quantas páginas são)
   const total = await prisma.atendente.count();
-  const totalPaginas = Math.max(Math.ceil(total / ATENDENTES_POR_PAGINA), 1);
-  // Página pedida, mas nunca menor que 1 nem maior que a última
-  // (ex.: estava na página 3 e uma conta sumiu da lista: mostra a última que existe)
-  const pagina = Math.min(Math.max(Number(req.query.pagina) || 1, 1), totalPaginas);
+  const { pagina, totalPaginas, skip, take } = calcularPagina(req.query.pagina, total, ATENDENTES_POR_PAGINA);
 
   const lista = await prisma.atendente.findMany({
     include: { setor: true },
@@ -77,8 +75,8 @@ rotasAdmin.get("/atendentes", async (req, res) => {
     // O id no fim desempata nomes iguais: sem isso, a mesma pessoa poderia
     // aparecer em duas páginas (ou em nenhuma).
     orderBy: [{ setorId: "asc" }, { ativo: "desc" }, { nome: "asc" }, { id: "asc" }],
-    skip: (pagina - 1) * ATENDENTES_POR_PAGINA, // pula as páginas anteriores
-    take: ATENDENTES_POR_PAGINA, // e pega só uma página
+    skip, // pula as páginas anteriores
+    take, // e pega só uma página
   });
   res.json({ itens: lista.map(semSenha), pagina, totalPaginas, total });
 });
@@ -227,22 +225,32 @@ rotasAdmin.delete("/contatos/:id", async (req, res) => {
   res.json(resultado);
 });
 
-// Registro de acesso: as últimas ações (padrão 200, máximo 1000)
+// Registro de acesso: as ações mais recentes primeiro, 20 por página.
+// Mostra as ações das pessoas do MEU setor e as do "sistema" (ex.: prazo de guarda).
+const REGISTROS_POR_PAGINA = 20;
+
 rotasAdmin.get("/registros", async (req, res) => {
-  const limite = Math.min(Number(req.query.limite) || 200, 1000);
+  const where = { OR: [{ atendente: { setorId: req.atendente.setorId } }, { atendenteId: null }] };
+  const total = await prisma.registroAcesso.count({ where }); // o MESMO filtro da lista
+  const { pagina, totalPaginas, skip, take } = calcularPagina(req.query.pagina, total, REGISTROS_POR_PAGINA);
+
   const registros = await prisma.registroAcesso.findMany({
-    where: { OR: [{ atendente: { setorId: req.atendente.setorId } }, { atendenteId: null }] },
+    where,
     include: { atendente: true },
-    orderBy: { id: "desc" },
-    take: limite,
+    orderBy: { id: "desc" }, // o id é único: não precisa de desempate
+    skip,
+    take,
   });
-  res.json(
-    registros.map((r) => ({
+  res.json({
+    itens: registros.map((r) => ({
       quando: r.criadoEm,
       quem: r.atendente?.nome ?? "sistema",
       acao: r.acao,
       atendimentoId: r.atendimentoId,
       detalhe: r.detalhe,
-    }))
-  );
+    })),
+    pagina,
+    totalPaginas,
+    total,
+  });
 });

@@ -138,7 +138,7 @@ test("REGISTRO (LGPD): login e ações ficam registrados para o admin ver", asyn
   await prisma.atendente.update({ where: { usuario: "fernanda" }, data: { email: "x@x" } });
   const r = await pedido(url, "/api/admin/registros", { cookie: juliana });
   assert.equal(r.status, 200);
-  assert.ok(r.dados.some((x) => x.acao === "login" && x.quem === "Juliana"));
+  assert.ok(r.dados.itens.some((x) => x.acao === "login" && x.quem === "Juliana"));
 });
 
 test("SEGURANÇA: as páginas saem com os cabeçalhos de proteção", async () => {

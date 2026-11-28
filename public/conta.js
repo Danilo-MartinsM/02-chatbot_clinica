@@ -61,16 +61,40 @@ document.querySelector("#form-senha").addEventListener("submit", async (evento) 
   }
 });
 
-// ---------- Atendentes (admin) ----------
-let paginaAtendentes = 1; // em qual página da lista estamos (o servidor manda 10 por vez)
+// ---------- Páginas das listas longas (contas e registro de acesso) ----------
+// Em qual página cada lista está. O servidor manda uma página por vez.
+const paginas = { atendentes: 1, registros: 1 };
 
+// Mostra "Página 2 de 3 · 23 contas" e liga/desliga os botões nas pontas.
+// "nome" escolhe QUAL lista: os ids no HTML seguem o padrão
+//   #paginacao-<nome>, #<nome>-pagina, #<nome>-anterior, #<nome>-proxima
+function mostrarPaginacao(nome, { pagina, totalPaginas, total }, singular, plural) {
+  paginas[nome] = pagina; // o servidor pode ter corrigido (ex.: pedi a 3, só existem 2)
+  document.querySelector(`#${nome}-pagina`).textContent =
+    `Página ${pagina} de ${totalPaginas} · ${total} ${total === 1 ? singular : plural}`;
+  document.querySelector(`#${nome}-anterior`).disabled = pagina <= 1;
+  document.querySelector(`#${nome}-proxima`).disabled = pagina >= totalPaginas;
+  // Uma página só? Esconde os botões (só ocupariam espaço)
+  document.querySelector(`#paginacao-${nome}`).hidden = totalPaginas <= 1;
+}
+
+// Liga os botões Anterior/Próxima de uma lista: mudam a página e chamam "carregar" de novo
+function ligarPaginacao(nome, carregar) {
+  document.querySelector(`#${nome}-anterior`).addEventListener("click", () => {
+    paginas[nome] -= 1;
+    carregar();
+  });
+  document.querySelector(`#${nome}-proxima`).addEventListener("click", () => {
+    paginas[nome] += 1;
+    carregar();
+  });
+}
+
+// ---------- Atendentes (admin) ----------
 async function carregarAtendentes() {
-  const { itens: lista, pagina, totalPaginas, total } = await api(
-    `/api/admin/atendentes?pagina=${paginaAtendentes}`
-  );
-  // O servidor pode corrigir a página (ex.: pedi a 3, mas agora só existem 2)
-  paginaAtendentes = pagina;
-  mostrarPaginacao(pagina, totalPaginas, total);
+  const resposta = await api(`/api/admin/atendentes?pagina=${paginas.atendentes}`);
+  mostrarPaginacao("atendentes", resposta, "conta", "contas");
+  const lista = resposta.itens;
 
   const corpo = document.querySelector("#tabela-atendentes");
   corpo.innerHTML = "";
@@ -178,24 +202,7 @@ async function carregarAtendentes() {
   }
 }
 
-// "Página 2 de 3 · 23 contas" + botões Anterior/Próxima (desligados nas pontas)
-function mostrarPaginacao(pagina, totalPaginas, total) {
-  document.querySelector("#atendentes-pagina").textContent =
-    `Página ${pagina} de ${totalPaginas} · ${total} conta${total === 1 ? "" : "s"}`;
-  document.querySelector("#atendentes-anterior").disabled = pagina <= 1;
-  document.querySelector("#atendentes-proxima").disabled = pagina >= totalPaginas;
-  // Uma página só? Esconde os botões (só ocupariam espaço)
-  document.querySelector("#paginacao-atendentes").hidden = totalPaginas <= 1;
-}
-
-document.querySelector("#atendentes-anterior").addEventListener("click", () => {
-  paginaAtendentes -= 1;
-  carregarAtendentes();
-});
-document.querySelector("#atendentes-proxima").addEventListener("click", () => {
-  paginaAtendentes += 1;
-  carregarAtendentes();
-});
+ligarPaginacao("atendentes", carregarAtendentes);
 
 // Roda uma ação, mostra um toast de sucesso ou de erro, e recarrega a tabela
 // (na MESMA página: a pessoa continua onde estava)
@@ -444,7 +451,9 @@ const NOMES_ACOES = {
 };
 
 async function carregarRegistros() {
-  const registros = await api("/api/admin/registros");
+  const resposta = await api(`/api/admin/registros?pagina=${paginas.registros}`);
+  mostrarPaginacao("registros", resposta, "ação", "ações");
+  const registros = resposta.itens;
   const corpo = document.querySelector("#tabela-registros");
   corpo.innerHTML = "";
   for (const r of registros) {
@@ -457,6 +466,8 @@ async function carregarRegistros() {
     corpo.appendChild(linha);
   }
 }
+
+ligarPaginacao("registros", carregarRegistros);
 
 // ---------- Começo ----------
 async function iniciar() {

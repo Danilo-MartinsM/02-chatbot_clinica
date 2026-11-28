@@ -319,3 +319,28 @@ test("ADMIN CONTAS: a lista vem em páginas de 10, sem repetir nem pular ningué
   assert.equal((await pagina(-1)).dados.pagina, 1);
   assert.equal((await pagina("abc")).dados.pagina, 1);
 });
+
+test("REGISTRO (LGPD): vem em páginas de 20 e conta só as ações do meu setor", async () => {
+  const juliana = await entrar(url, "juliana"); // gera 1 registro "login" (Setor de Teste)
+  const fernandaId = (await prisma.atendente.findUnique({ where: { usuario: "fernanda" } })).id;
+  const robertoId = (await prisma.atendente.findUnique({ where: { usuario: "roberto" } })).id;
+  // +24 ações da Fernanda (meu setor) e 5 do Roberto (Financeiro: NÃO entram na conta)
+  await prisma.registroAcesso.createMany({
+    data: [
+      ...Array.from({ length: 24 }, (_, i) => ({ atendenteId: fernandaId, acao: "abriu_conversa", detalhe: `n${i}` })),
+      ...Array.from({ length: 5 }, () => ({ atendenteId: robertoId, acao: "abriu_conversa" })),
+    ],
+  });
+
+  const pagina = (n) => pedido(url, `/api/admin/registros?pagina=${n}`, { cookie: juliana });
+  const p1 = await pagina(1);
+  assert.equal(p1.dados.total, 25); // 1 login + 24 da Fernanda
+  assert.equal(p1.dados.totalPaginas, 2);
+  assert.equal(p1.dados.itens.length, 20);
+  assert.equal(p1.dados.itens[0].detalhe, "n23"); // a mais recente primeiro
+  assert.ok(p1.dados.itens.every((r) => r.quem !== "Roberto"));
+
+  const p2 = await pagina(2);
+  assert.equal(p2.dados.itens.length, 5);
+  assert.equal(p2.dados.itens.at(-1).acao, "login"); // a mais antiga por último
+});
