@@ -17,8 +17,16 @@ import { GoogleGenAI } from "@google/genai";
 const chave = process.env.GEMINI_API_KEY;
 const modelo = process.env.GEMINI_MODELO || "gemini-3.5-flash";
 // Modelo RESERVA: se o principal estourar o limite de pedidos por minuto (erro 429,
-// comum no plano gratuito), tentamos este, que tem uma cota separada.
+// comum no plano gratuito), estiver sobrecarregado (503) ou demorar demais, usamos este.
 const modeloReserva = process.env.GEMINI_MODELO_RESERVA || "gemini-3.5-flash-lite";
+
+// Quanto esperamos cada modelo, no máximo. Em 28/11 o principal levou 27 s só para
+// responder "sobrecarregado" (503), e o familiar ficou 1 minuto sem resposta.
+const LIMITE_PRINCIPAL_MS = 8000; // passou disso, desiste e vai para o reserva
+const LIMITE_RESERVA_MS = 30000; // o reserva também não pode travar para sempre
+// "Disjuntor": depois que o principal falha, ficamos este tempo usando direto o reserva,
+// em vez de esperar o mesmo erro a cada mensagem. Depois, tentamos o principal de novo.
+const PAUSA_PRINCIPAL_MS = 5 * 60 * 1000; // 5 minutos
 
 // Só cria o cliente se tiver chave. Sem chave = "modo falso" (veja lá embaixo).
 // apiVersion "v1beta": as instruções de sistema e o formato JSON só existem nessa versão da API
@@ -125,19 +133,62 @@ export async function perguntarIA(mensagens, dadosAtuais) {
     },
   };
 
-  let resultado;
-  try {
-    resultado = await gemini.models.generateContent({ model: modelo, ...pedido });
-  } catch (erro) {
-    // 429 = "muitos pedidos" e 503 = "modelo sobrecarregado": tenta uma vez com o reserva.
-    // Qualquer outro erro sobe para o conversa.js, que passa para uma atendente.
-    if (![429, 503].includes(erro.status)) throw erro;
-    console.warn(`${modelo} indisponível (${erro.status}); usando ${modeloReserva}.`);
-    resultado = await gemini.models.generateContent({ model: modeloReserva, ...pedido });
-  }
+  // abortSignal = "cancele o pedido se passar de X ms". Se estourar, a biblioteca
+  // lança um erro chamado "AbortError".
+  // Por que NÃO o httpOptions.timeout? Ele também avisa o limite ao Google, e o Google
+  // RECUSA limites menores que 10 s (erro 400 "Minimum allowed deadline is 10s").
+  // O abortSignal corta só do NOSSO lado, então qualquer limite funciona.
+  const chamar = (nomeModelo, limiteMs) =>
+    gemini.models.generateContent({
+      model: nomeModelo,
+      ...pedido,
+      config: { ...pedido.config, abortSignal: AbortSignal.timeout(limiteMs) },
+    });
 
+  const resultado = await chamarComReserva(chamar);
   return JSON.parse(resultado.text);
 }
+
+// ---------- 4b. Principal ou reserva? (com limite de tempo e "disjuntor") ----------
+// Como o disjuntor de casa: quando dá problema, ele DESARMA (pausa o principal) e
+// a casa continua funcionando por outro caminho (o reserva). Passado um tempo, rearma.
+let principalPausadoAte = 0; // horário (em ms) até quando NÃO tentamos o principal
+
+// Falha "passageira" do principal = vale a pena usar o reserva:
+//   429 = muitos pedidos, 503 = sobrecarregado, AbortError = passou do limite de tempo
+function falhaPassageira(erro) {
+  return [429, 503].includes(erro.status) || erro.name === "AbortError";
+}
+
+// "chamar(modelo, limiteMs)" é quem fala com o Gemini de verdade. Ele vem por parâmetro
+// para os testes poderem passar um Gemini "de mentira" (test/ia.test.js).
+// "agora" também vem por parâmetro: nos testes, dá para "pular" 5 minutos sem esperar.
+export async function chamarComReserva(chamar, agora = () => Date.now()) {
+  if (agora() >= principalPausadoAte) {
+    try {
+      return await chamar(modelo, LIMITE_PRINCIPAL_MS);
+    } catch (erro) {
+      // Qualquer outro erro (ex.: chave errada) sobe para o conversa.js,
+      // que passa a conversa para uma atendente.
+      if (!falhaPassageira(erro)) throw erro;
+      principalPausadoAte = agora() + PAUSA_PRINCIPAL_MS;
+      const motivo = erro.name === "AbortError" ? `passou de ${LIMITE_PRINCIPAL_MS / 1000} s` : erro.status;
+      console.warn(
+        `${modelo} indisponível (${motivo}); usando ${modeloReserva} pelos próximos ` +
+          `${PAUSA_PRINCIPAL_MS / 60000} min.`
+      );
+    }
+  }
+  return chamar(modeloReserva, LIMITE_RESERVA_MS);
+}
+
+// Só para os testes: volta o disjuntor ao normal (principal liberado)
+export function rearmarDisjuntor() {
+  principalPausadoAte = 0;
+}
+
+// Para os testes conferirem os nomes e limites sem repetir os números
+export const CONFIG_IA = { modelo, modeloReserva, LIMITE_PRINCIPAL_MS, LIMITE_RESERVA_MS, PAUSA_PRINCIPAL_MS };
 
 // ---------- 5. Modo falso (sem GEMINI_API_KEY) ----------
 // Serve para testar o painel e o simulador antes de ter a chave.
