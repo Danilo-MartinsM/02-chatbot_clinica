@@ -71,7 +71,17 @@ rotasWhatsapp.post("/", (req, res) => {
           idExterno: msg.id,
         }).catch((erro) => console.error("Erro ao processar mensagem do WhatsApp:", erro));
       }
-      // (valor.statuses = avisos de "entregue"/"lido". Ignoramos no MVP.)
+      // valor.statuses = avisos sobre as mensagens que NÓS enviamos ("entregue", "lido", "falhou").
+      // A Meta aceita o envio na hora, mas uma falha de entrega só chega depois, por aqui.
+      // No MVP só mostramos as falhas no terminal (ex.: erro 130497 = país bloqueado).
+      for (const status of valor.statuses ?? []) {
+        if (status.status === "failed") {
+          const erro = status.errors?.[0];
+          console.error(
+            `[WhatsApp] Falha ao entregar para ${status.recipient_id}: ${erro?.code} ${erro?.title}`
+          );
+        }
+      }
     }
   }
 });
