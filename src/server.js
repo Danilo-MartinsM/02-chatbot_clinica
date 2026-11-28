@@ -23,10 +23,14 @@ exigirConfiguracaoValida();
 const { app, simuladorLigado } = await import("./app.js");
 const { provedor, envioLigado } = await import("./envio.js");
 const { iaLigada } = await import("./ia.js");
+const { agendarLimpeza } = await import("./lgpd.js");
 
 const porta = Number(process.env.PORT) || 3000;
 app.listen(porta, () => {
   console.log(`Painel: http://localhost:${porta}`);
+  if (agendarLimpeza()) {
+    console.log(`LGPD: conversas encerradas há mais de ${process.env.DIAS_GUARDA} dias são apagadas sozinhas`);
+  }
   if (simuladorLigado) console.log(`Simulador de WhatsApp: http://localhost:${porta}/simulador.html`);
   console.log(`IA (Gemini): ${iaLigada ? "ligada" : "MODO FALSO (sem GEMINI_API_KEY)"}`);
   console.log(`WhatsApp (${provedor}): ${envioLigado ? "ligado" : "desligado (só simulador)"}`);

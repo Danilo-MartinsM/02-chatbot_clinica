@@ -136,7 +136,7 @@ rotasAtendimentos.get("/:id", async (req, res) => {
     ...paraLista(a),
     resumoIA: a.resumoIA,
     dados: a.dadosColetados ?? {},
-    contato: { nome: a.contato.nome, telefone: a.contato.telefone, tipo: a.contato.tipo },
+    contato: { id: a.contatoId, nome: a.contato.nome, telefone: a.contato.telefone, tipo: a.contato.tipo },
     parentesco: vinculo?.parentesco ?? a.dadosColetados?.parentesco ?? null,
     paciente: a.paciente,
     souEu: a.atendenteId === req.atendente.id, // fui eu que assumi?

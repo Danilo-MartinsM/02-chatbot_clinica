@@ -108,6 +108,19 @@
         </form>
         <p class="formulario__msg" id="horario-msg" hidden></p>
       </section>
+
+      <!-- ---------- Registro de acesso (LGPD, só admin) ---------- -->
+      <section class="cartao" id="secao-registros" hidden>
+        <h2>Registro de acesso (LGPD)</h2>
+        <p class="cartao__ajuda">
+          Quem fez o quê, e quando (as 200 ações mais recentes). Guardamos só a ação, nunca o conteúdo
+          das conversas.
+        </p>
+        <table class="tabela">
+          <thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Detalhe</th></tr></thead>
+          <tbody id="tabela-registros"></tbody>
+        </table>
+      </section>
     </main>
 
     <script src="conta.js"></script>

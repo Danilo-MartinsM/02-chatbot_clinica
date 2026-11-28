@@ -18,6 +18,8 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../db.js";
 import { problemaNaSenha } from "../auth.js";
 import { registrar } from "../registro.js";
+import { emitir } from "../eventos.js";
+import { exportarDadosDoContato, apagarDadosDoContato } from "../lgpd.js";
 
 export const rotasAdmin = Router();
 
@@ -130,6 +132,45 @@ rotasAdmin.post("/atendentes/:id/senha", async (req, res) => {
   });
   registrar(req.atendente.id, "redefiniu_senha", { detalhe: alvo.usuario });
   res.json({ ok: true });
+});
+
+// ---------- LGPD: direitos do titular dos dados ----------
+// O contato precisa ter conversado com o MEU setor
+async function contatoDoSetor(req, res) {
+  const id = Number(req.params.id);
+  const existe = await prisma.atendimento.findFirst({
+    where: { contatoId: id, setorId: req.atendente.setorId },
+  });
+  if (!existe) res.status(404).json({ erro: "Contato não encontrado." });
+  return existe ? id : null;
+}
+
+// GET /api/admin/contatos/:id/exportar → tudo o que guardamos sobre a pessoa (JSON)
+rotasAdmin.get("/contatos/:id/exportar", async (req, res) => {
+  const id = await contatoDoSetor(req, res);
+  if (!id) return;
+  const dados = await exportarDadosDoContato(id);
+  registrar(req.atendente.id, "exportou_dados_contato", { detalhe: `contato ${id}` });
+  // Content-Disposition: o navegador baixa como arquivo em vez de mostrar na tela
+  res.set("Content-Disposition", `attachment; filename="dados-contato-${id}.json"`);
+  res.json(dados);
+});
+
+// DELETE /api/admin/contatos/:id  { confirmacao: "APAGAR" } → apaga tudo da pessoa
+rotasAdmin.delete("/contatos/:id", async (req, res) => {
+  // Pedimos a palavra "APAGAR" para ninguém apagar por um clique sem querer
+  if (req.body?.confirmacao !== "APAGAR") {
+    return res.status(400).json({ erro: 'Para confirmar, envie a palavra "APAGAR".' });
+  }
+  const id = await contatoDoSetor(req, res);
+  if (!id) return;
+  const resultado = await apagarDadosDoContato(id);
+  // O registro guarda SÓ os números (não o nome nem o telefone: esses foram apagados)
+  registrar(req.atendente.id, "apagou_dados_contato", {
+    detalhe: `${resultado.atendimentos} atendimento(s), ${resultado.mensagens} mensagem(ns), ${resultado.pacientes} paciente(s)`,
+  });
+  emitir(req.atendente.setorId, "atualizou", {});
+  res.json(resultado);
 });
 
 // Registro de acesso: as últimas ações (padrão 200, máximo 1000)

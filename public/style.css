@@ -825,3 +825,22 @@ textarea.login__campo {
 .lateral__sair {
   white-space: nowrap; /* "Som: ligado" não quebra em duas linhas */
 }
+
+/* ---------- Drawer: LGPD ---------- */
+.drawer__ajuda {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+
+.drawer__botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Botão de ação perigosa (apagar): vermelho */
+.botao--perigo {
+  border-color: var(--cor-urgente);
+  color: var(--cor-urgente);
+}

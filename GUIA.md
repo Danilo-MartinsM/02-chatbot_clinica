@@ -263,3 +263,30 @@ docker compose -f docker-compose.producao.yml exec banco pg_dump -U clinica clin
 ```
 Guarde o arquivo **fora** do servidor, em lugar seguro (contém dados de saúde!).
 
+---
+
+## 7. Usando o painel no dia a dia
+
+### Contas (página **Conta**, botão no topo do painel)
+- Toda atendente troca a própria senha ali.
+- **Admin**: cria contas (com senha provisória, que a pessoa troca no 1º acesso), desativa quem saiu
+  (o login dela cai na hora), redefine senha de quem esqueceu e dá/tira acesso de admin.
+- 5 senhas erradas seguidas bloqueiam aquele usuário por 15 minutos.
+
+### Recursos do painel
+- **Histórico**: conversas encerradas, com busca por nome ou telefone do contato, ou nome do paciente.
+- **Respostas**: textos prontos (endereço, horários...) que o admin cadastra na página Conta.
+- **Som**: bipe quando alguém entra na fila (3 bipes se for urgente). O navegador só deixa tocar som
+  depois que a pessoa clicou em alguma coisa na página.
+- **Horário de funcionamento** (página Conta, admin): fora dele, a IA faz a triagem e avisa que a
+  equipe responde no próximo horário.
+
+### LGPD
+- **Registro de acesso** (página Conta, admin): quem entrou, abriu, assumiu, encerrou, exportou ou apagou.
+- **Pedido do titular** (drawer "Dados do paciente", só admin):
+  - **Exportar dados**: baixa um arquivo com tudo o que o sistema guarda sobre aquele contato.
+  - **Apagar dados do contato**: apaga para sempre conversas, dados e pacientes ligados só a ele.
+    Pede para digitar APAGAR. **Não tem como desfazer.**
+- **Prazo de guarda** (`DIAS_GUARDA` no `.env`): apaga sozinho as conversas encerradas mais antigas.
+  Vem **desligado**. Antes de ligar, a clínica deve definir o prazo com o jurídico.
+

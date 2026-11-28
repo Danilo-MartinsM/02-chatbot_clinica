@@ -216,6 +216,42 @@ document.querySelector("#form-horario").addEventListener("submit", async (evento
   }
 });
 
+// ---------- Registro de acesso (admin) ----------
+// Nomes das ações em português claro (o servidor grava com "_")
+const NOMES_ACOES = {
+  login: "Entrou no sistema",
+  abriu_conversa: "Abriu a conversa",
+  assumiu: "Assumiu o atendimento",
+  devolveu: "Devolveu para a fila",
+  encerrou: "Encerrou o atendimento",
+  buscou_historico: "Buscou no histórico",
+  criou_atendente: "Criou conta",
+  alterou_atendente: "Alterou conta",
+  redefiniu_senha: "Redefiniu senha de outra pessoa",
+  trocou_a_propria_senha: "Trocou a própria senha",
+  criou_resposta_rapida: "Criou resposta rápida",
+  apagou_resposta_rapida: "Apagou resposta rápida",
+  alterou_horario: "Alterou o horário",
+  exportou_dados_contato: "Exportou dados de um contato (LGPD)",
+  apagou_dados_contato: "Apagou dados de um contato (LGPD)",
+  limpeza_automatica: "Limpeza automática (prazo de guarda)",
+};
+
+async function carregarRegistros() {
+  const registros = await api("/api/admin/registros");
+  const corpo = document.querySelector("#tabela-registros");
+  corpo.innerHTML = "";
+  for (const r of registros) {
+    const linha = document.createElement("tr");
+    linha.appendChild(criarElemento("td", "", new Date(r.quando).toLocaleString("pt-BR")));
+    linha.appendChild(criarElemento("td", "", r.quem));
+    linha.appendChild(criarElemento("td", "", NOMES_ACOES[r.acao] ?? r.acao));
+    const detalhe = [r.atendimentoId && `atendimento ${r.atendimentoId}`, r.detalhe].filter(Boolean).join(" · ");
+    linha.appendChild(criarElemento("td", "", detalhe));
+    corpo.appendChild(linha);
+  }
+}
+
 // ---------- Começo ----------
 async function iniciar() {
   eu = await api("/api/eu");
@@ -225,10 +261,10 @@ async function iniciar() {
     document.querySelector("#link-voltar").hidden = true; // primeiro troca a senha
   }
   if (eu.admin && !eu.precisaTrocarSenha) {
-    for (const id of ["#secao-atendentes", "#secao-respostas", "#secao-horario"]) {
+    for (const id of ["#secao-atendentes", "#secao-respostas", "#secao-horario", "#secao-registros"]) {
       document.querySelector(id).hidden = false;
     }
-    await Promise.all([carregarAtendentes(), carregarRespostasAdmin(), carregarHorario()]);
+    await Promise.all([carregarAtendentes(), carregarRespostasAdmin(), carregarHorario(), carregarRegistros()]);
   }
 }
 

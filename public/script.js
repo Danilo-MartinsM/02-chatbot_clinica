@@ -15,6 +15,8 @@
 // ---------- Estado: o que o painel precisa "lembrar" ----------
 let statusAtual = "AGUARDANDO"; // aba escolhida (começa na fila)
 let atendimentoAberto = null; // id da conversa aberta na direita (ou null)
+let contatoAberto = null; // id do contato da conversa aberta (para os botões de LGPD)
+let eu = null; // quem está logada (nome, admin...)
 
 // ---------- Elementos da página (achados uma vez só) ----------
 const listaConversas = document.querySelector("#lista-conversas");
@@ -306,6 +308,10 @@ function preencherDrawer(atendimento) {
   );
   mostrarDado(dl, "Endereço", paciente.endereco ?? dados.endereco);
   if (!dl.children.length) dl.appendChild(criarElemento("dd", "", "Ainda sem dados."));
+
+  // LGPD: só administradores veem os botões de exportar/apagar
+  contatoAberto = atendimento.contato.id;
+  document.querySelector("#drawer-lgpd").hidden = !eu?.admin;
 }
 
 // Atualiza números das abas, a lista e (se tiver) a conversa aberta
@@ -369,6 +375,42 @@ document.querySelector("#botao-devolver").addEventListener("click", () => mudarS
 document.querySelector("#botao-encerrar").addEventListener("click", () => {
   // confirm() abre uma caixinha "OK / Cancelar"
   if (confirm("Encerrar este atendimento? Ele sai das abas.")) mudarStatus("fechar");
+});
+
+// ---------- LGPD: exportar e apagar os dados de um contato (só admin) ----------
+document.querySelector("#botao-exportar").addEventListener("click", async () => {
+  try {
+    const dados = await api(`/api/admin/contatos/${contatoAberto}/exportar`);
+    // Cria um arquivo .json no próprio navegador e "clica" num link para baixar
+    const arquivo = new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(arquivo);
+    link.download = `dados-contato-${contatoAberto}.json`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  } catch (erro) {
+    alert(erro.message);
+  }
+});
+
+document.querySelector("#botao-apagar-contato").addEventListener("click", async () => {
+  // Confirmação forte: precisa digitar APAGAR (não dá para desfazer)
+  const digitado = prompt(
+    "Isto APAGA para sempre todas as conversas e dados deste contato (e dos pacientes ligados só a ele).\n" +
+      "Não dá para desfazer. Para confirmar, digite APAGAR:"
+  );
+  if (digitado !== "APAGAR") return;
+  try {
+    const r = await api(`/api/admin/contatos/${contatoAberto}`, {
+      method: "DELETE",
+      corpo: { confirmacao: "APAGAR" },
+    });
+    fecharConversa();
+    await atualizarTudo();
+    alert(`Apagado: ${r.atendimentos} atendimento(s), ${r.mensagens} mensagem(ns), ${r.pacientes} paciente(s).`);
+  } catch (erro) {
+    alert(erro.message);
+  }
 });
 
 // Volta a direita para o "Escolha uma conversa"
@@ -517,7 +559,7 @@ function ouvirEventos() {
 // 6. Começo: quando a página abre
 // ============================================================
 async function iniciar() {
-  const eu = await api("/api/eu"); // se não tiver login, o api() manda para login.html
+  eu = await api("/api/eu"); // se não tiver login, o api() manda para login.html
   document.querySelector("#usuario-nome").textContent = `${eu.nome} · ${eu.setor}`;
   mostrarBotaoSom();
   await Promise.all([carregarContagem(), carregarLista(), carregarRespostas()]);

@@ -130,6 +130,18 @@
           <h3>Paciente</h3>
           <dl class="dados" id="drawer-paciente"></dl>
         </div>
+
+        <!-- Só para administradores (o servidor também confere) -->
+        <div class="drawer__secao" id="drawer-lgpd" hidden>
+          <h3>LGPD (pedido do titular)</h3>
+          <p class="drawer__ajuda">Use só quando a própria pessoa pedir.</p>
+          <div class="drawer__botoes">
+            <button class="botao" id="botao-exportar" type="button">Exportar dados</button>
+            <button class="botao botao--perigo" id="botao-apagar-contato" type="button">
+              Apagar dados do contato
+            </button>
+          </div>
+        </div>
       </aside>
     </main>
 
