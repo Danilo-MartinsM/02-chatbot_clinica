@@ -11,7 +11,14 @@ async function api(caminho) {
     window.location.href = "login.html";
     throw new Error("Sem login");
   }
-  const dados = await resposta.json();
+  // Servidor ligado ANTES desta página existir: ele responde uma página de erro (HTML),
+  // não JSON. Em vez de "Unexpected token '<'", explicamos o que fazer.
+  let dados;
+  try {
+    dados = await resposta.json();
+  } catch {
+    throw new Error("O servidor está desatualizado: reinicie o servidor (Ctrl+C e ligue de novo).");
+  }
   if (resposta.status === 403 && dados.trocarSenha) {
     window.location.href = "conta.html";
     throw new Error("Trocar senha");
