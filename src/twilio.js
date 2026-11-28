@@ -20,7 +20,10 @@ import { receberMensagemDoContato, atualizarStatusEntrega } from "./conversa.js"
 const SID = process.env.TWILIO_ACCOUNT_SID;
 const AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN;
 // Número do sandbox da Twilio (o "da clínica" no teste), ex.: +14155238886
-const NUMERO = process.env.TWILIO_WHATSAPP_NUMERO;
+// Aceita escrito de qualquer jeito ("+1 737 221 2163") e guarda só "+17372212163"
+const NUMERO = process.env.TWILIO_WHATSAPP_NUMERO
+  ? "+" + process.env.TWILIO_WHATSAPP_NUMERO.replace(/\D/g, "")
+  : "";
 // Endereço público do servidor (o do túnel), ex.: https://xxx.trycloudflare.com
 // Usado para pedir os avisos de status e para conferir a assinatura.
 const URL_PUBLICA = (process.env.TWILIO_URL_PUBLICA || "").replace(/\/$/, "");
