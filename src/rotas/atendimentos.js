@@ -19,6 +19,7 @@ import { Router } from "express";
 import { prisma } from "../db.js";
 import { emitir } from "../eventos.js";
 import { enviarMensagemDaAtendente } from "../conversa.js";
+import { registrar, registrarVisualizacao } from "../registro.js";
 
 export const rotasAtendimentos = Router();
 
@@ -90,6 +91,8 @@ rotasAtendimentos.get("/:id", async (req, res) => {
       })
     : null;
 
+  registrarVisualizacao(req.atendente.id, a.id); // LGPD: quem viu os dados
+
   res.json({
     ...paraLista(a),
     resumoIA: a.resumoIA,
@@ -147,7 +150,7 @@ rotasAtendimentos.post("/:id/mensagens", async (req, res) => {
 // ---------- Mudar o status ----------
 // Usamos updateMany com o status ANTIGO no "where": se duas atendentes clicarem
 // em "Assumir" ao mesmo tempo, só a primeira consegue (a segunda recebe 409).
-async function mudarStatus(req, res, { de, dados, soQuemAssumiu }) {
+async function mudarStatus(req, res, { acao, de, dados, soQuemAssumiu }) {
   const id = Number(req.params.id);
   const where = { id, setorId: req.atendente.setorId, status: { in: de } };
   if (soQuemAssumiu && !req.atendente.admin) where.atendenteId = req.atendente.id;
@@ -157,11 +160,13 @@ async function mudarStatus(req, res, { de, dados, soQuemAssumiu }) {
     return res.status(409).json({ erro: "Não foi possível: outra pessoa pode ter mudado este atendimento." });
   }
   emitir(req.atendente.setorId, "atualizou", { atendimentoId: id });
+  registrar(req.atendente.id, acao, { atendimentoId: id });
   res.json({ ok: true });
 }
 
 rotasAtendimentos.patch("/:id/assumir", (req, res) =>
   mudarStatus(req, res, {
+    acao: "assumiu",
     // Pode assumir da fila ou direto da IA (para interromper a IA)
     de: ["IA_ATENDENDO", "AGUARDANDO"],
     dados: { status: "EM_ATENDIMENTO", atendenteId: req.atendente.id },
@@ -170,6 +175,7 @@ rotasAtendimentos.patch("/:id/assumir", (req, res) =>
 
 rotasAtendimentos.patch("/:id/devolver", (req, res) =>
   mudarStatus(req, res, {
+    acao: "devolveu",
     de: ["EM_ATENDIMENTO"],
     soQuemAssumiu: true,
     dados: { status: "AGUARDANDO", atendenteId: null, aguardandoDesde: new Date() },
@@ -178,6 +184,7 @@ rotasAtendimentos.patch("/:id/devolver", (req, res) =>
 
 rotasAtendimentos.patch("/:id/fechar", (req, res) =>
   mudarStatus(req, res, {
+    acao: "encerrou",
     de: ["EM_ATENDIMENTO"],
     soQuemAssumiu: true,
     dados: { status: "FECHADO", fechadoEm: new Date() },

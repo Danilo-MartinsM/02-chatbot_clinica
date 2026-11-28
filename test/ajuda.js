@@ -5,6 +5,7 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/db.js";
 import { app } from "../src/app.js";
+import { zerarTentativas } from "../src/auth.js";
 
 export const SENHA = "senha-de-teste";
 
@@ -13,18 +14,19 @@ if (!process.env.DATABASE_URL?.includes("clinica_teste")) {
   throw new Error("Os testes só podem rodar no banco clinica_teste (use: npm test).");
 }
 
-// Apaga tudo e cria o básico: 1 setor e 2 atendentes (juliana e fernanda)
+// Apaga tudo e cria o básico: 1 setor e 2 atendentes (juliana = admin, fernanda = atendente)
 export async function prepararBanco() {
+  zerarTentativas(); // o limite de login erradas começa do zero em cada teste
   // TRUNCATE = esvazia as tabelas de uma vez; RESTART IDENTITY = os ids voltam para 1
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "Mensagem", "Atendimento", "Vinculo", "Paciente", "Contato", "Atendente", "Setor" RESTART IDENTITY CASCADE'
+    'TRUNCATE "RegistroAcesso", "RespostaRapida", "Mensagem", "Atendimento", "Vinculo", "Paciente", "Contato", "Atendente", "Setor" RESTART IDENTITY CASCADE'
   );
   const setor = await prisma.setor.create({
     data: { nome: "Setor de Teste", telefoneWhatsapp: "15550000000", whatsappPhoneNumberId: "999" },
   });
   const senhaHash = await bcrypt.hash(SENHA, 4); // custo baixo: teste mais rápido
-  for (const [nome, usuario] of [["Juliana", "juliana"], ["Fernanda", "fernanda"]]) {
-    await prisma.atendente.create({ data: { nome, usuario, senhaHash, setorId: setor.id } });
+  for (const [nome, usuario, admin] of [["Juliana", "juliana", true], ["Fernanda", "fernanda", false]]) {
+    await prisma.atendente.create({ data: { nome, usuario, admin, senhaHash, setorId: setor.id } });
   }
   return setor;
 }

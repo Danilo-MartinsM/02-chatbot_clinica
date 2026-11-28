@@ -47,6 +47,11 @@ async function api(caminho, opcoes = {}) {
   }
 
   const dados = await resposta.json();
+  // Senha provisória: o servidor só deixa trocar a senha → vai para a página da conta
+  if (resposta.status === 403 && dados.trocarSenha) {
+    window.location.href = "conta.html";
+    throw new Error("Trocar senha");
+  }
   if (!resposta.ok) {
     // O servidor manda { erro: "..." } explicando o problema
     throw new Error(dados.erro || "Erro no servidor");

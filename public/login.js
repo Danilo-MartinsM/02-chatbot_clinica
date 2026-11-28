@@ -20,7 +20,9 @@ formLogin.addEventListener("submit", async function (evento) {
   });
 
   if (resposta.ok) {
-    window.location.href = "index.html"; // entrou!
+    const dados = await resposta.json();
+    // Senha provisória (criada pelo admin)? Primeiro troca, depois usa o painel
+    window.location.href = dados.precisaTrocarSenha ? "conta.html" : "index.html";
   } else {
     const dados = await resposta.json();
     erro.textContent = dados.erro; // "Usuário ou senha incorretos."

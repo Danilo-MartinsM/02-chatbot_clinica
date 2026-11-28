@@ -61,8 +61,39 @@ model Setor {
   // A Meta identifica o número por um ID próprio (phone_number_id)
   whatsappPhoneNumberId   String? @unique
 
-  atendentes   Atendente[]
-  atendimentos Atendimento[]
+  // Horário de funcionamento. Fora dele, a IA faz a triagem normalmente, mas avisa
+  // que a equipe responde no próximo horário. Vazio = sem horário (atende sempre).
+  horarioInicio      String? // "08:00"
+  horarioFim         String? // "18:00"
+  diasAtendimento    String  @default("1,2,3,4,5") // 0=domingo ... 6=sábado
+  mensagemForaHorario String?
+
+  atendentes      Atendente[]
+  atendimentos    Atendimento[]
+  respostasRapidas RespostaRapida[]
+}
+
+// Textos prontos que a atendente insere com um clique (ex.: endereço, horários)
+model RespostaRapida {
+  id       Int      @id @default(autoincrement())
+  setorId  Int
+  setor    Setor    @relation(fields: [setorId], references: [id])
+  titulo   String // o que aparece no botão
+  texto    String // o que vai para o campo de mensagem
+  criadoEm DateTime @default(now())
+}
+
+// LGPD: quem fez o quê, e quando. Guardamos AÇÕES, não o conteúdo das conversas.
+model RegistroAcesso {
+  id            Int        @id @default(autoincrement())
+  atendenteId   Int?
+  atendente     Atendente? @relation(fields: [atendenteId], references: [id])
+  acao          String // ex.: "abriu_conversa", "apagou_dados_contato", "login"
+  atendimentoId Int? // sem ligação (relation) de propósito: o registro fica mesmo se o atendimento for apagado
+  detalhe       String?
+  criadoEm      DateTime   @default(now())
+
+  @@index([criadoEm])
 }
 
 model Atendente {
@@ -73,6 +104,11 @@ model Atendente {
   email     String?
   admin     Boolean @default(false)
   ativo     Boolean @default(true) // quem sai da clínica é desativada, não apagada
+  // Sobe 1 a cada troca de senha ou desativação: o login antigo (cookie) para de valer na hora
+  sessaoVersao       Int     @default(0)
+  // true = senha criada pelo admin; a atendente precisa trocar no 1º acesso
+  precisaTrocarSenha Boolean @default(false)
+  registros          RegistroAcesso[]
 
   setorId Int
   setor   Setor @relation(fields: [setorId], references: [id])

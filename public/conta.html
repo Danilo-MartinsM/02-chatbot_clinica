@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Conta e administração · Central de Atendimento</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <!-- ============================================================
+       Página de CONTA (todas as atendentes) e ADMINISTRAÇÃO (só admins).
+       As seções de admin começam escondidas (hidden); o conta.js mostra
+       se a pessoa logada for admin. Mesmo assim, quem PROTEGE de verdade
+       é o servidor (exigirAdmin): esconder na tela é só conforto.
+       ============================================================ -->
+  <body class="pagina-conta">
+    <header class="conta__topo">
+      <div>
+        <h1 class="lateral__titulo">Conta e administração</h1>
+        <p class="lateral__usuario" id="conta-quem">Carregando...</p>
+      </div>
+      <a class="lateral__sair" href="index.html" id="link-voltar">Voltar ao painel</a>
+    </header>
+
+    <main class="conta">
+      <!-- Aviso de troca obrigatória (senha provisória criada pelo admin) -->
+      <p class="aviso" id="aviso-trocar" hidden>
+        Sua senha é provisória. Crie uma senha nova para continuar.
+      </p>
+
+      <!-- ---------- Minha senha (todas) ---------- -->
+      <section class="cartao">
+        <h2>Minha senha</h2>
+        <form class="formulario" id="form-senha">
+          <label for="senha-atual">Senha atual</label>
+          <input class="login__campo" type="password" id="senha-atual" autocomplete="current-password" required />
+          <label for="senha-nova">Senha nova (mínimo 8 caracteres)</label>
+          <input class="login__campo" type="password" id="senha-nova" autocomplete="new-password" minlength="8" required />
+          <label for="senha-repetir">Repita a senha nova</label>
+          <input class="login__campo" type="password" id="senha-repetir" autocomplete="new-password" required />
+          <p class="formulario__msg" id="senha-msg" hidden></p>
+          <button class="botao botao--principal" type="submit">Trocar senha</button>
+        </form>
+      </section>
+
+      <!-- ---------- Atendentes (só admin) ---------- -->
+      <section class="cartao" id="secao-atendentes" hidden>
+        <h2>Atendentes</h2>
+        <table class="tabela">
+          <thead>
+            <tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>Situação</th><th>Ações</th></tr>
+          </thead>
+          <tbody id="tabela-atendentes"></tbody>
+        </table>
+
+        <h3>Nova atendente</h3>
+        <form class="formulario formulario--linha" id="form-nova">
+          <input class="login__campo" id="nova-nome" placeholder="Nome" required />
+          <input class="login__campo" id="nova-usuario" placeholder="usuário (ex.: maria.souza)" required />
+          <input class="login__campo" id="nova-senha" type="password" placeholder="Senha provisória" autocomplete="new-password" required />
+          <label class="formulario__check"><input type="checkbox" id="nova-admin" /> admin</label>
+          <button class="botao botao--principal" type="submit">Criar</button>
+        </form>
+        <p class="formulario__msg" id="nova-msg" hidden></p>
+      </section>
+    </main>
+
+    <script src="conta.js"></script>
+  </body>
+</html>

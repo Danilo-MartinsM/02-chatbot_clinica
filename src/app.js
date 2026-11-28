@@ -5,7 +5,8 @@
 // ============================================================
 import express from "express";
 import cookieParser from "cookie-parser";
-import { rotasAuth, exigirLogin } from "./auth.js";
+import { rotasAuth, exigirLogin, exigirAdmin } from "./auth.js";
+import { rotasAdmin } from "./rotas/admin.js";
 import { rotasAtendimentos } from "./rotas/atendimentos.js";
 import { rotasWhatsapp } from "./whatsapp.js";
 import { rotasTwilio } from "./twilio.js";
@@ -18,6 +19,29 @@ if (!process.env.JWT_SEGREDO) {
 }
 
 export const app = express();
+
+// Em produção o servidor fica atrás de um "proxy" (o HTTPS da hospedagem).
+// Com CONFIAR_PROXY="1", o Express usa o IP e o https que o proxy informa.
+if (process.env.CONFIAR_PROXY === "1") app.set("trust proxy", 1);
+app.disable("x-powered-by"); // não conta para estranhos que o servidor é Express
+
+// CABEÇALHOS DE SEGURANÇA: instruções que o navegador segue em todas as páginas
+app.use((_req, res, next) => {
+  res.set({
+    // Só carrega scripts, estilos e imagens do PRÓPRIO servidor (bloqueia código injetado)
+    "Content-Security-Policy":
+      "default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; " +
+      "connect-src 'self'; media-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "X-Content-Type-Options": "nosniff", // não "adivinha" o tipo dos arquivos
+    "X-Frame-Options": "DENY", // ninguém coloca o painel dentro de outro site (golpe do clique)
+    "Referrer-Policy": "no-referrer", // não vaza endereços para outros sites
+  });
+  if (process.env.NODE_ENV === "production") {
+    // Diz ao navegador: "use sempre HTTPS neste site" (por 1 ano)
+    res.set("Strict-Transport-Security", "max-age=31536000");
+  }
+  next();
+});
 
 // MIDDLEWARES = funções que rodam em TODO pedido, antes das rotas.
 // express.json lê o corpo em JSON e coloca em req.body.
@@ -42,7 +66,11 @@ app.use(express.static("public"));
 app.use("/api", rotasAuth); // /api/login, /api/logout, /api/eu
 app.use("/api/atendimentos", exigirLogin, rotasAtendimentos);
 app.get("/api/eventos", exigirLogin, rotaEventos);
-app.use("/api/simulador", exigirLogin, rotasSimulador);
+app.use("/api/admin", exigirLogin, exigirAdmin, rotasAdmin);
+// O simulador é só para testes: em produção fica desligado, a não ser que SIMULADOR="1"
+const simuladorLigado =
+  process.env.SIMULADOR === "1" || (process.env.NODE_ENV !== "production" && process.env.SIMULADOR !== "0");
+if (simuladorLigado) app.use("/api/simulador", exigirLogin, rotasSimulador);
 app.use("/webhook/whatsapp", rotasWhatsapp); // sem login: quem chama é a Meta
 app.use("/webhook/twilio", rotasTwilio); // sem login: quem chama é a Twilio
 
