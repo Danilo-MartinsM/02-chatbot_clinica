@@ -1,0 +1,219 @@
+// ============================================================
+// metricas.js — desenha a página de Métricas.
+// O servidor já manda os números prontos (GET /api/metricas); aqui só montamos
+// os quadros e os gráficos com HTML (div = barra), sem biblioteca de gráficos.
+// ============================================================
+
+// Mesmo api() das outras páginas
+async function api(caminho) {
+  const resposta = await fetch(caminho);
+  if (resposta.status === 401) {
+    window.location.href = "login.html";
+    throw new Error("Sem login");
+  }
+  const dados = await resposta.json();
+  if (resposta.status === 403 && dados.trocarSenha) {
+    window.location.href = "conta.html";
+    throw new Error("Trocar senha");
+  }
+  if (!resposta.ok) throw new Error(dados.erro || "Erro no servidor");
+  return dados;
+}
+
+function criarElemento(tag, classe, texto) {
+  const elemento = document.createElement(tag);
+  if (classe) elemento.className = classe;
+  if (texto !== undefined) elemento.textContent = texto;
+  return elemento;
+}
+
+// "8,5 min" / "1 h 20 min" / "—" (sem dados)
+function formatarMinutos(minutos) {
+  if (minutos == null) return "—";
+  if (minutos < 60) return `${minutos.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} min`;
+  const horas = Math.floor(minutos / 60);
+  return `${horas} h ${Math.round(minutos % 60)} min`;
+}
+
+// "2026-11-28" → "28/11" (a data já vem no dia certo do Brasil: não passar por new Date)
+const diaMes = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+// ---------- Quadros com um número grande ("stat tiles") ----------
+// itens: [{ rotulo, valor, detalhe }]
+function mostrarNumeros(caixa, itens) {
+  caixa.innerHTML = "";
+  for (const { rotulo, valor, detalhe } of itens) {
+    const quadro = criarElemento("div", "numero");
+    quadro.appendChild(criarElemento("span", "numero__valor", valor));
+    quadro.appendChild(criarElemento("span", "numero__rotulo", rotulo));
+    if (detalhe) quadro.appendChild(criarElemento("span", "numero__detalhe", detalhe));
+    caixa.appendChild(quadro);
+  }
+}
+
+// ---------- Dica ao passar o mouse (tooltip) ----------
+const dica = document.querySelector("#dica");
+function ligarDica(elemento, texto) {
+  // aria-label: leitores de tela leem o mesmo texto da dica
+  elemento.setAttribute("aria-label", texto);
+  elemento.tabIndex = 0; // dá para chegar com Tab e ver a dica pelo teclado
+  const mostrar = () => {
+    dica.textContent = texto;
+    dica.hidden = false;
+    const caixa = elemento.getBoundingClientRect();
+    // Em cima da barra, centralizada (window.scrollY: a página pode estar rolada)
+    dica.style.left = `${caixa.left + caixa.width / 2 + window.scrollX}px`;
+    dica.style.top = `${caixa.top + window.scrollY - 8}px`;
+  };
+  const esconder = () => (dica.hidden = true);
+  elemento.addEventListener("mouseenter", mostrar);
+  elemento.addEventListener("focus", mostrar);
+  elemento.addEventListener("mouseleave", esconder);
+  elemento.addEventListener("blur", esconder);
+}
+
+// ---------- Gráfico de barras: conversas por dia ----------
+function desenharDias(porDia, total) {
+  const grafico = document.querySelector("#grafico-dias");
+  grafico.innerHTML = "";
+  grafico.setAttribute("aria-label", `Conversas por dia: ${total} no período`);
+  const maior = Math.max(...porDia.map((d) => d.total), 1); // 1 evita dividir por zero
+  // Com muitos dias, só alguns rótulos de data (senão eles se atropelam)
+  const passoRotulo = porDia.length > 10 ? 5 : 1;
+
+  porDia.forEach((d, i) => {
+    const coluna = criarElemento("div", "grafico-barras__coluna");
+    const area = criarElemento("div", "grafico-barras__area");
+    const barra = criarElemento("div", "grafico-barras__barra");
+    // Altura proporcional ao maior dia. element.style (pelo JS) é permitido pela CSP.
+    barra.style.height = `${(d.total / maior) * 100}%`;
+    if (d.total === 0) barra.classList.add("grafico-barras__barra--zero");
+    area.appendChild(barra);
+    // Número em cima da barra só quando cabem (poucos dias) e não é zero
+    if (porDia.length <= 7 && d.total > 0) {
+      area.insertBefore(criarElemento("span", "grafico-barras__valor", String(d.total)), barra);
+    }
+    coluna.appendChild(area);
+    const ultimo = i === porDia.length - 1;
+    coluna.appendChild(
+      criarElemento("span", "grafico-barras__dia", i % passoRotulo === 0 || ultimo ? diaMes(d.dia) : "")
+    );
+    ligarDica(coluna, `${diaMes(d.dia)}: ${d.total} conversa${d.total === 1 ? "" : "s"}`);
+    grafico.appendChild(coluna);
+  });
+
+  // A mesma informação em tabela (para quem não enxerga bem as barras ou quer copiar)
+  const corpo = document.querySelector("#tabela-dias");
+  corpo.innerHTML = "";
+  for (const d of porDia) {
+    const linha = document.createElement("tr");
+    linha.appendChild(criarElemento("td", "", diaMes(d.dia)));
+    linha.appendChild(criarElemento("td", "", String(d.total)));
+    corpo.appendChild(linha);
+  }
+}
+
+// ---------- Barras horizontais: como terminou a triagem ----------
+// Ordem FIXA (não muda conforme o tamanho), para a pessoa se acostumar com o lugar de cada uma
+const NOMES_TRIAGEM = [
+  ["CONCLUIDA", "Triagem concluída pela IA"],
+  ["PEDIU_HUMANO", "Pediu atendente"],
+  ["URGENTE", "Urgência"],
+  ["INTERROMPIDA", "Atendente assumiu antes"],
+  ["ERRO_IA", "Erro da IA"],
+  ["COM_A_IA", "Ainda com a IA"],
+];
+
+function desenharTriagem(triagem) {
+  const grafico = document.querySelector("#grafico-triagem");
+  grafico.innerHTML = "";
+  const total = Object.values(triagem).reduce((s, n) => s + n, 0);
+  if (total === 0) {
+    grafico.appendChild(criarElemento("p", "cartao__ajuda", "Nenhuma conversa no período."));
+    return;
+  }
+  const maior = Math.max(...Object.values(triagem), 1);
+  for (const [chave, nome] of NOMES_TRIAGEM) {
+    const quantas = triagem[chave] ?? 0;
+    const porcento = Math.round((quantas / total) * 100);
+    const linha = criarElemento("div", "barras-horizontais__linha");
+    linha.appendChild(criarElemento("span", "barras-horizontais__nome", nome));
+    const trilho = criarElemento("div", "barras-horizontais__trilho");
+    const barra = criarElemento("div", "barras-horizontais__barra");
+    barra.style.width = `${(quantas / maior) * 100}%`;
+    if (quantas === 0) barra.classList.add("barras-horizontais__barra--zero");
+    trilho.appendChild(barra);
+    linha.appendChild(trilho);
+    linha.appendChild(criarElemento("span", "barras-horizontais__valor", `${quantas} (${porcento}%)`));
+    ligarDica(linha, `${nome}: ${quantas} de ${total} (${porcento}%)`);
+    grafico.appendChild(linha);
+  }
+}
+
+// ---------- Carregar e desenhar tudo ----------
+const filtroDias = document.querySelector("#filtro-dias");
+const filtroSetor = document.querySelector("#filtro-setor");
+
+async function carregar() {
+  // Os gráficos vão ser redesenhados: a barra embaixo do mouse some sem avisar
+  // ("mouseleave" não acontece), então escondemos a dica aqui
+  dica.hidden = true;
+  const consulta = new URLSearchParams({ dias: filtroDias.value });
+  if (!filtroSetor.closest("label").hidden) consulta.set("setorId", filtroSetor.value);
+  let m;
+  try {
+    m = await api(`/api/metricas?${consulta}`);
+  } catch (erro) {
+    if (typeof mostrarToast === "function") mostrarToast(erro.message, "erro");
+    return;
+  }
+
+  const nomePeriodo = filtroDias.selectedOptions[0].textContent.toLowerCase();
+  document.querySelector("#metricas-setor").textContent = `${m.setor.nome} · ${nomePeriodo}`;
+
+  mostrarNumeros(document.querySelector("#numeros-agora"), [
+    { rotulo: "Com a IA", valor: String(m.agora.IA_ATENDENDO) },
+    { rotulo: "Na fila", valor: String(m.agora.AGUARDANDO) },
+    { rotulo: "Em atendimento", valor: String(m.agora.EM_ATENDIMENTO) },
+    {
+      rotulo: "Esperando há mais tempo",
+      valor: formatarMinutos(m.agora.esperandoHaMaisTempoMin),
+      detalhe: m.agora.AGUARDANDO ? "na fila agora" : "ninguém na fila",
+    },
+  ]);
+
+  const conversas = (n) => `${n} conversa${n === 1 ? "" : "s"}`;
+  mostrarNumeros(document.querySelector("#numeros-periodo"), [
+    { rotulo: "Conversas", valor: String(m.volume.total), detalhe: `${m.volume.urgentes} urgente${m.volume.urgentes === 1 ? "" : "s"}` },
+    { rotulo: "Encerradas", valor: String(m.volume.encerradas) },
+    { rotulo: "Espera média", valor: formatarMinutos(m.espera.mediaMin), detalhe: conversas(m.espera.quantas) },
+    { rotulo: "Maior espera", valor: formatarMinutos(m.espera.maiorMin) },
+    { rotulo: "Duração média", valor: formatarMinutos(m.duracao.mediaMin), detalhe: conversas(m.duracao.quantas) },
+  ]);
+
+  desenharDias(m.volume.porDia, m.volume.total);
+  desenharTriagem(m.triagem);
+}
+
+filtroDias.addEventListener("change", carregar);
+filtroSetor.addEventListener("change", carregar);
+
+async function iniciar() {
+  const eu = await api("/api/eu");
+  // Admin: mostra o menu de setores, começando pelo setor dele
+  if (eu.admin) {
+    const setores = await api("/api/atendimentos/setores");
+    for (const s of setores) {
+      const opcao = criarElemento("option", "", s.nome);
+      opcao.value = s.id;
+      filtroSetor.appendChild(opcao);
+    }
+    filtroSetor.value = eu.setorId;
+    document.querySelector("#filtro-setor-rotulo").hidden = false;
+  }
+  await carregar();
+  // Atualiza sozinha a cada minuto (o "Agora" muda o tempo todo)
+  setInterval(carregar, 60000);
+}
+
+iniciar().catch((erro) => console.warn(erro.message));

@@ -133,9 +133,11 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
   const sinais = detectarSinais(ultimaDoContato?.texto ?? "");
 
   let ia;
+  let iaFalhou = false; // para as métricas (triagem = ERRO_IA)
   try {
     ia = await perguntarIA(atendimento.mensagens, atendimento.dadosColetados);
   } catch (erro) {
+    iaFalhou = true;
     // Se a IA falhar (sem internet, chave errada...), NÃO deixamos a pessoa sem resposta:
     // passamos direto para uma atendente.
     console.error("Erro na IA:", erro.message);
@@ -154,6 +156,8 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
   const urgente = ia.urgente || sinais.urgente;
   const pediuHumano = ia.pediuHumano || sinais.pediuHumano;
   const finalizado = ia.finalizado || urgente || pediuHumano;
+  // Como a triagem terminou (métricas). A ordem importa: urgência vale mais que tudo.
+  const triagem = urgente ? "URGENTE" : iaFalhou ? "ERRO_IA" : pediuHumano ? "PEDIU_HUMANO" : "CONCLUIDA";
 
   let resposta = ia.resposta;
   if (urgente && !resposta.includes("192")) resposta = ORIENTACAO_URGENCIA + "\n\n" + resposta;
@@ -178,6 +182,7 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
       // Terminou a triagem? Vai para a sala de espera (aba "Aguardando")
       ...(finalizado && {
         status: "AGUARDANDO",
+        triagem,
         aguardandoDesde: new Date(),
         resumoIA: ia.resumo || dados.motivo || "Sem resumo.",
       }),

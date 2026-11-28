@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Métricas · Atendimento da clínica</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <!-- ============================================================
+       MÉTRICAS: os números do atendimento do setor (sem dados de pacientes).
+       Todos veem o próprio setor; o admin pode escolher outro.
+       Os números vêm prontos do servidor (GET /api/metricas); o metricas.js
+       só desenha os quadros e os gráficos.
+       ============================================================ -->
+  <body class="pagina-conta">
+    <header class="conta__topo">
+      <div>
+        <h1 class="lateral__titulo">Métricas</h1>
+        <p class="lateral__usuario" id="metricas-setor">Carregando...</p>
+      </div>
+      <a class="lateral__sair" href="index.html">Voltar ao painel</a>
+    </header>
+
+    <main class="conta">
+      <!-- Filtros: todos numa linha, acima dos gráficos -->
+      <div class="filtros">
+        <label>Período
+          <select class="login__campo" id="filtro-dias">
+            <option value="1">Hoje</option>
+            <option value="7" selected>Últimos 7 dias</option>
+            <option value="30">Últimos 30 dias</option>
+          </select>
+        </label>
+        <!-- Só aparece para admin -->
+        <label id="filtro-setor-rotulo" hidden>Setor
+          <select class="login__campo" id="filtro-setor"></select>
+        </label>
+      </div>
+
+      <section class="cartao">
+        <h2>Agora</h2>
+        <div class="numeros" id="numeros-agora"></div>
+      </section>
+
+      <section class="cartao">
+        <h2>No período</h2>
+        <div class="numeros" id="numeros-periodo"></div>
+        <p class="cartao__ajuda">
+          <strong>Espera</strong>: de entrar na fila até uma atendente assumir.
+          <strong>Duração</strong>: de assumir até encerrar. Só contam as conversas a partir de
+          28/11/2026, quando o sistema passou a guardar a hora em que a atendente assume.
+        </p>
+      </section>
+
+      <section class="cartao">
+        <h2>Conversas por dia</h2>
+        <div class="grafico-barras" id="grafico-dias" role="img"></div>
+        <details class="tabela-dados">
+          <summary>Ver como tabela</summary>
+          <table class="tabela">
+            <thead><tr><th>Dia</th><th>Conversas</th></tr></thead>
+            <tbody id="tabela-dias"></tbody>
+          </table>
+        </details>
+      </section>
+
+      <section class="cartao">
+        <h2>Como terminou a triagem da IA</h2>
+        <p class="cartao__ajuda">Das conversas que começaram no período.</p>
+        <div class="barras-horizontais" id="grafico-triagem"></div>
+      </section>
+    </main>
+
+    <!-- Caixinha que aparece ao passar o mouse numa barra -->
+    <div class="dica-grafico" id="dica" role="tooltip" hidden></div>
+
+    <script src="ui.js"></script>
+    <script src="metricas.js"></script>
+  </body>
+</html>

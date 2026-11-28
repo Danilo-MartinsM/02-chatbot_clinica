@@ -46,6 +46,15 @@ enum Canal {
   SIMULADOR
 }
 
+// Como a triagem da IA terminou (para as MÉTRICAS). Vazio = ainda com a IA.
+enum ResultadoTriagem {
+  CONCLUIDA // a IA coletou os dados e passou para a fila
+  PEDIU_HUMANO // o contato pediu uma atendente
+  URGENTE // a IA (ou a lista de palavras) viu urgência
+  ERRO_IA // a IA falhou e o sistema passou direto para a fila
+  INTERROMPIDA // uma atendente assumiu antes de a IA terminar
+}
+
 enum TipoContato {
   FAMILIAR
   MEDICO
@@ -186,12 +195,16 @@ model Atendimento {
   dadosColetados  Json?
   criadoEm        DateTime  @default(now())
   aguardandoDesde DateTime? // o "tempo de espera" é calculado a partir daqui
+  // Quando uma atendente assumiu (a última vez). Espera = assumidoEm - aguardandoDesde.
+  assumidoEm      DateTime?
   fechadoEm       DateTime?
+  triagem         ResultadoTriagem? // como a triagem da IA terminou (métricas)
 
   mensagens Mensagem[]
 
   @@index([setorId, status]) // deixa rápida a busca "atendimentos do setor X na aba Y"
   @@index([contatoId, setorEntradaId, status]) // "este contato tem conversa aberta neste número?"
+  @@index([setorId, criadoEm]) // métricas: "conversas do setor X criadas no período"
 }
 
 model Mensagem {

@@ -219,14 +219,33 @@ async function mudarStatus(req, res, { acao, de, dados, soQuemAssumiu }) {
   res.json({ ok: true });
 }
 
-rotasAtendimentos.patch("/:id/assumir", (req, res) =>
-  mudarStatus(req, res, {
-    acao: "assumiu",
-    // Pode assumir da fila ou direto da IA (para interromper a IA)
-    de: ["IA_ATENDENDO", "AGUARDANDO"],
-    dados: { status: "EM_ATENDIMENTO", atendenteId: req.atendente.id },
-  })
-);
+// Assumir: da fila (AGUARDANDO) ou direto da IA (para interromper a IA).
+// Guarda a HORA em que assumiu (assumidoEm) para as métricas de espera.
+rotasAtendimentos.patch("/:id/assumir", async (req, res) => {
+  const id = Number(req.params.id);
+  const doMeuSetor = { id, setorId: req.atendente.setorId };
+  const dados = { status: "EM_ATENDIMENTO", atendenteId: req.atendente.id, assumidoEm: new Date() };
+
+  // 1º tenta "ainda com a IA": aí a triagem foi INTERROMPIDA pela atendente.
+  // 2º tenta "na fila". Cada updateMany só muda se o status ainda for aquele
+  // (o mesmo truque contra duas atendentes clicando ao mesmo tempo).
+  let { count } = await prisma.atendimento.updateMany({
+    where: { ...doMeuSetor, status: "IA_ATENDENDO" },
+    data: { ...dados, triagem: "INTERROMPIDA" },
+  });
+  if (count === 0) {
+    ({ count } = await prisma.atendimento.updateMany({
+      where: { ...doMeuSetor, status: "AGUARDANDO" },
+      data: dados,
+    }));
+  }
+  if (count === 0) {
+    return res.status(409).json({ erro: "Não foi possível: outra pessoa pode ter mudado este atendimento." });
+  }
+  emitir(req.atendente.setorId, "atualizou", { atendimentoId: id });
+  registrar(req.atendente.id, "assumiu", { atendimentoId: id });
+  res.json({ ok: true });
+});
 
 rotasAtendimentos.patch("/:id/devolver", (req, res) =>
   mudarStatus(req, res, {

@@ -1105,3 +1105,209 @@ textarea.login__campo {
   font-size: 13px;
   color: var(--texto-suave);
 }
+
+/* ============================================================
+   MÉTRICAS (metricas.html)
+   Cor das barras: um verde um pouco mais vivo que o --verde do painel
+   (#1f8a5a), conferido no validador de cores de gráfico: contraste de
+   pelo menos 3:1 com o fundo branco e saturação suficiente para não parecer cinza.
+   ============================================================ */
+:root {
+  --cor-grafico: #1f8a5a;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.filtros label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--texto-suave);
+}
+
+.filtros .login__campo {
+  width: auto;
+  margin: 0;
+}
+
+/* --- Quadros com um número grande --- */
+.numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.numero {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+}
+
+.numero__valor {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.numero__rotulo {
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+
+.numero__detalhe {
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+
+/* --- Barras verticais (conversas por dia) --- */
+.grafico-barras {
+  display: flex;
+  align-items: stretch;
+  gap: 2px; /* 2px de espaço entre as barras */
+  height: 200px;
+  padding-top: 8px;
+}
+
+.grafico-barras__coluna {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  cursor: default;
+  outline-offset: 2px;
+}
+
+/* A área onde a barra cresce; a linha de baixo é a "linha de base" (o zero) */
+.grafico-barras__area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  border-bottom: 1px solid var(--borda);
+}
+
+.grafico-barras__barra {
+  width: 100%;
+  max-width: 48px;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0; /* só a ponta de cima arredondada; a base fica reta na linha */
+  background: var(--cor-grafico);
+}
+
+.grafico-barras__barra--zero {
+  min-height: 0;
+}
+
+/* Passar o mouse: as outras barras ficam mais apagadas */
+.grafico-barras:hover .grafico-barras__barra {
+  opacity: 0.45;
+}
+.grafico-barras__coluna:hover .grafico-barras__barra,
+.grafico-barras__coluna:focus .grafico-barras__barra {
+  opacity: 1;
+}
+
+.grafico-barras__valor {
+  margin-bottom: 2px;
+  font-size: 12px;
+  color: var(--texto);
+}
+
+.grafico-barras__dia {
+  height: 18px;
+  margin-top: 4px;
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--texto-suave);
+}
+
+/* --- Barras horizontais (triagem) --- */
+.barras-horizontais {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.barras-horizontais__linha {
+  display: grid;
+  grid-template-columns: 190px 1fr 90px;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  outline-offset: 2px;
+}
+
+.barras-horizontais__nome {
+  color: var(--texto);
+}
+
+.barras-horizontais__trilho {
+  height: 14px;
+}
+
+.barras-horizontais__barra {
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0; /* base reta no início, ponta arredondada */
+  background: var(--cor-grafico);
+}
+
+.barras-horizontais__barra--zero {
+  min-width: 0;
+}
+
+.barras-horizontais__valor {
+  text-align: right;
+  font-variant-numeric: tabular-nums; /* números alinhados */
+  color: var(--texto-suave);
+}
+
+.tabela-dados {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.tabela-dados summary {
+  cursor: pointer;
+  color: var(--texto-suave);
+}
+
+/* --- Dica ao passar o mouse --- */
+.dica-grafico {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--texto);
+  color: var(--branco);
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none; /* a dica não "rouba" o mouse da barra */
+  z-index: 10;
+}
+
+@media (max-width: 600px) {
+  .barras-horizontais__linha {
+    grid-template-columns: 1fr 70px;
+  }
+  .barras-horizontais__trilho {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}
+
+/* Texto de ajuda logo abaixo dos quadros de números: um respiro */
+.numeros + .cartao__ajuda {
+  margin-top: 12px;
+}

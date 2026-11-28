@@ -311,6 +311,17 @@ Guarde o arquivo **fora** do servidor, em lugar seguro (contém dados de saúde!
 - **Horário de funcionamento** (página Conta, admin): fora dele, a IA faz a triagem e avisa que a
   equipe responde no próximo horário.
 
+### Métricas (botão **Métricas** no topo do painel)
+- Cada atendente vê o **próprio setor**; o admin escolhe o setor no menu. Período: hoje, 7 ou 30 dias.
+- **Agora**: quantas com a IA, na fila e em atendimento, e há quanto tempo espera quem está na fila há mais tempo.
+- **No período**: conversas, encerradas, urgentes, **espera** (da fila até assumir: média e maior) e
+  **duração** (de assumir até encerrar).
+- **Conversas por dia** (barras; passe o mouse para ver o número; "Ver como tabela" embaixo) e
+  **como terminou a triagem** (concluída pela IA, pediu atendente, urgência, atendente assumiu antes,
+  erro da IA, ainda com a IA).
+- Espera, duração e triagem só existem a partir de 28/11/2026 (antes o sistema não guardava esses horários).
+- Só números: nenhum dado de paciente aparece nas métricas.
+
 ### Setores e transferência
 - Cada atendente trabalha em **um setor** e só vê as conversas dele (Central, Enfermagem, Financeiro).
 - **Transferir** (botão no topo da conversa): escolha o setor e, se quiser, o motivo.
