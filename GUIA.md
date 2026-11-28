@@ -257,9 +257,10 @@ docker compose -f docker-compose.producao.yml exec app npm run criar-admin -- se
 Ele mostra uma **senha provisória** (só uma vez). Entre em `https://SEU-DOMINIO` e troque a senha.
 As outras contas você cria pela página **Conta** do painel. (O `db:seed` **não** roda em produção, de propósito.)
 
-⚠️ **Ainda falta (próximo item da versão 2, "menu de administrador"):** em produção só existe o
-1º setor (Central), e o admin só cria contas no próprio setor. Enfermagem e Financeiro, os números
-deles e as contas desses setores ainda precisam ser cadastrados por uma tela de admin.
+⚠️ **Ainda falta (setores na página Conta):** em produção só existe o 1º setor (Central), e o
+admin só cria contas no próprio setor. Falta poder cadastrar Enfermagem e Financeiro (com os
+números deles) e criar a primeira conta de cada um. Depois disso, cada setor cuida das próprias
+contas, respostas e horário pela página Conta, como já funciona hoje.
 
 ### 6.4 WhatsApp em produção
 Webhook: `https://SEU-DOMINIO/webhook/whatsapp` (Meta) ou `https://SEU-DOMINIO/webhook/twilio` (Twilio).
