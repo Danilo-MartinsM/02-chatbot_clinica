@@ -844,3 +844,169 @@ textarea.login__campo {
   border-color: var(--cor-urgente);
   color: var(--cor-urgente);
 }
+
+
+/* ================================================================
+   8. TOASTS (avisos no canto) E MODAIS (caixinhas de confirmação)
+   ================================================================ */
+
+/* Pilha de avisos no canto de baixo, à direita, por cima de tudo */
+.toasts {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 1000;
+  max-width: min(380px, calc(100vw - 40px));
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border-left: 5px solid var(--verde);
+  background: var(--branco);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  animation: toast-entra 0.25s ease-out;
+}
+
+.toast--erro {
+  border-left-color: var(--cor-urgente);
+}
+
+.toast--info {
+  border-left-color: #2b7bd6;
+}
+
+.toast__icone {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--branco);
+  background: var(--verde);
+}
+
+.toast--erro .toast__icone {
+  background: var(--cor-urgente);
+}
+
+.toast--info .toast__icone {
+  background: #2b7bd6;
+}
+
+.toast__texto {
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.toast__fechar {
+  border: none;
+  background: none;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--texto-suave);
+  cursor: pointer;
+}
+
+.toast--saindo {
+  opacity: 0;
+  transform: translateX(20px);
+  transition: opacity 0.25s, transform 0.25s;
+}
+
+/* @keyframes = os "quadros" de uma animação: começa invisível e deslizada, termina no lugar */
+@keyframes toast-entra {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* ---------- Modal ---------- */
+.modal {
+  width: min(440px, calc(100vw - 32px));
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+
+/* ::backdrop = o fundo escuro atrás do modal */
+.modal::backdrop {
+  background: rgba(20, 30, 25, 0.45);
+}
+
+.modal[open] {
+  animation: modal-entra 0.18s ease-out;
+}
+
+@keyframes modal-entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.modal__caixa {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+}
+
+.modal__titulo {
+  margin: 0;
+  font-size: 18px;
+  color: var(--verde-escuro);
+}
+
+.modal__mensagem {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--texto);
+  white-space: pre-wrap;
+}
+
+.modal__erro {
+  margin: 0;
+  font-size: 13px;
+  color: var(--cor-urgente);
+}
+
+.modal__botoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Botão de confirmar em ação perigosa: vermelho cheio */
+.botao--perigo-cheio {
+  border-color: var(--cor-urgente);
+  background: var(--cor-urgente);
+  color: var(--branco);
+}
+
+.botao--perigo-cheio:hover {
+  background: #93281f;
+  color: var(--branco);
+}

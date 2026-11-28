@@ -26,7 +26,8 @@ function criarElemento(tag, classe, texto) {
   return elemento;
 }
 
-// Mostra uma mensagem de sucesso (verde) ou erro (vermelho) embaixo de um formulário
+// Mostra um ERRO embaixo do formulário (perto de onde a pessoa está olhando).
+// Os SUCESSOS aparecem como toast no canto (mostrarToast, do ui.js).
 function mostrarMsg(elemento, texto, ehErro) {
   elemento.textContent = texto;
   elemento.classList.toggle("formulario__msg--erro", Boolean(ehErro)); // toggle(classe, sim/não)
@@ -50,7 +51,10 @@ document.querySelector("#form-senha").addEventListener("submit", async (evento) 
     });
     evento.target.reset(); // limpa os campos
     document.querySelector("#aviso-trocar").hidden = true;
-    mostrarMsg(msg, "Senha trocada! Os logins em outros computadores foram encerrados.");
+    msg.hidden = true;
+    mostrarToast("Senha trocada! Os logins em outros computadores foram encerrados.");
+    // Era senha provisória? Agora pode usar o painel e (se admin) o resto da página
+    if (eu.precisaTrocarSenha) setTimeout(() => window.location.reload(), 1200);
   } catch (erro) {
     mostrarMsg(msg, erro.message, true);
   }
@@ -77,25 +81,58 @@ async function carregarAtendentes() {
       // Ativar / desativar
       const botaoAtivo = criarElemento("button", "botao", pessoa.ativo ? "Desativar" : "Reativar");
       botaoAtivo.addEventListener("click", async () => {
-        if (pessoa.ativo && !confirm(`Desativar ${pessoa.nome}? Ela não conseguirá mais entrar.`)) return;
-        await acao(() => api(`/api/admin/atendentes/${pessoa.id}`, { method: "PATCH", corpo: { ativo: !pessoa.ativo } }));
+        if (pessoa.ativo) {
+          const ok = await confirmar({
+            titulo: `Desativar ${pessoa.nome}?`,
+            mensagem: "Ela não conseguirá mais entrar, e o login aberto agora é encerrado na hora. " +
+              "As conversas que ela atendeu continuam no histórico. Dá para reativar depois.",
+            textoBotao: "Desativar",
+            perigo: true,
+          });
+          if (!ok) return;
+        }
+        await acao(
+          () => api(`/api/admin/atendentes/${pessoa.id}`, { method: "PATCH", corpo: { ativo: !pessoa.ativo } }),
+          pessoa.ativo ? `${pessoa.nome} foi desativada.` : `${pessoa.nome} foi reativada.`
+        );
       });
       acoes.appendChild(botaoAtivo);
 
       // Tornar admin / tirar admin
       const botaoAdmin = criarElemento("button", "botao", pessoa.admin ? "Tirar admin" : "Tornar admin");
-      botaoAdmin.addEventListener("click", () =>
-        acao(() => api(`/api/admin/atendentes/${pessoa.id}`, { method: "PATCH", corpo: { admin: !pessoa.admin } }))
-      );
+      botaoAdmin.addEventListener("click", async () => {
+        const ok = await confirmar({
+          titulo: pessoa.admin ? `Tirar o acesso de admin de ${pessoa.nome}?` : `Tornar ${pessoa.nome} admin?`,
+          mensagem: pessoa.admin
+            ? "Ela continua atendendo, mas não gerencia mais contas, respostas, horário e LGPD."
+            : "Ela poderá criar e desativar contas, redefinir senhas, ver o registro de acesso e apagar dados de contatos.",
+          textoBotao: pessoa.admin ? "Tirar admin" : "Tornar admin",
+        });
+        if (!ok) return;
+        await acao(
+          () => api(`/api/admin/atendentes/${pessoa.id}`, { method: "PATCH", corpo: { admin: !pessoa.admin } }),
+          pessoa.admin ? `${pessoa.nome} não é mais admin.` : `${pessoa.nome} agora é admin.`
+        );
+      });
       acoes.appendChild(botaoAdmin);
     }
     // Nova senha provisória (para quem esqueceu)
     const botaoSenha = criarElemento("button", "botao", "Nova senha");
     botaoSenha.addEventListener("click", async () => {
-      const senha = prompt(`Senha provisória para ${pessoa.nome} (mínimo 8 caracteres):`);
+      const senha = await pedirTexto({
+        titulo: `Nova senha provisória para ${pessoa.nome}`,
+        mensagem: "Passe esta senha para ela. No próximo acesso, ela vai precisar criar uma senha própria. " +
+          "O login aberto agora é encerrado.",
+        tipo: "password",
+        placeholder: "Mínimo 8 caracteres",
+        minimo: 8,
+        textoBotao: "Definir senha",
+      });
       if (!senha) return;
-      await acao(() => api(`/api/admin/atendentes/${pessoa.id}/senha`, { method: "POST", corpo: { senha } }));
-      alert("Senha definida. No próximo acesso ela vai precisar criar uma senha própria.");
+      await acao(
+        () => api(`/api/admin/atendentes/${pessoa.id}/senha`, { method: "POST", corpo: { senha } }),
+        `Senha provisória definida para ${pessoa.nome}.`
+      );
     });
     acoes.appendChild(botaoSenha);
 
@@ -104,12 +141,13 @@ async function carregarAtendentes() {
   }
 }
 
-// Roda uma ação; se der erro, mostra; depois recarrega a tabela
-async function acao(funcao) {
+// Roda uma ação, mostra um toast de sucesso ou de erro, e recarrega a tabela
+async function acao(funcao, textoSucesso) {
   try {
     await funcao();
+    mostrarToast(textoSucesso);
   } catch (erro) {
-    alert(erro.message);
+    mostrarToast(erro.message, "erro");
   }
   await carregarAtendentes();
 }
@@ -128,7 +166,8 @@ document.querySelector("#form-nova").addEventListener("submit", async (evento) =
       },
     });
     evento.target.reset();
-    mostrarMsg(msg, "Conta criada. Passe o usuário e a senha provisória para a pessoa.");
+    msg.hidden = true;
+    mostrarToast("Conta criada. Passe o usuário e a senha provisória para a pessoa.");
     await carregarAtendentes();
   } catch (erro) {
     mostrarMsg(msg, erro.message, true);
@@ -149,11 +188,18 @@ async function carregarRespostasAdmin() {
     li.appendChild(textos);
     const apagar = criarElemento("button", "botao", "Apagar");
     apagar.addEventListener("click", async () => {
-      if (!confirm(`Apagar a resposta "${resposta.titulo}"?`)) return;
+      const ok = await confirmar({
+        titulo: "Apagar resposta rápida?",
+        mensagem: `"${resposta.titulo}" deixa de aparecer no botão Respostas do painel.`,
+        textoBotao: "Apagar",
+        perigo: true,
+      });
+      if (!ok) return;
       try {
         await api(`/api/admin/respostas-rapidas/${resposta.id}`, { method: "DELETE" });
+        mostrarToast("Resposta apagada.");
       } catch (erro) {
-        alert(erro.message);
+        mostrarToast(erro.message, "erro");
       }
       await carregarRespostasAdmin();
     });
@@ -175,6 +221,7 @@ document.querySelector("#form-resposta").addEventListener("submit", async (event
     });
     evento.target.reset();
     msg.hidden = true;
+    mostrarToast("Resposta rápida adicionada.");
     await carregarRespostasAdmin();
   } catch (erro) {
     mostrarMsg(msg, erro.message, true);
@@ -210,7 +257,8 @@ document.querySelector("#form-horario").addEventListener("submit", async (evento
         mensagemForaHorario: document.querySelector("#horario-mensagem").value,
       },
     });
-    mostrarMsg(msg, "Horário salvo.");
+    msg.hidden = true;
+    mostrarToast("Horário de funcionamento salvo.");
   } catch (erro) {
     mostrarMsg(msg, erro.message, true);
   }

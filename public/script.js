@@ -357,6 +357,13 @@ document.querySelector("#drawer_fechar").addEventListener("click", function () {
 });
 
 // Assumir / Devolver / Encerrar: todos chamam uma rota PATCH
+// (mostrarToast, confirmar e pedirTexto vêm do ui.js)
+const AVISO_DA_ACAO = {
+  assumir: "Atendimento assumido. Agora você pode responder.",
+  devolver: "Atendimento devolvido para a fila.",
+  fechar: "Atendimento encerrado. Ele fica no Histórico.",
+};
+
 async function mudarStatus(acao) {
   try {
     await api(`/api/atendimentos/${atendimentoAberto}/${acao}`, { method: "PATCH" });
@@ -365,16 +372,31 @@ async function mudarStatus(acao) {
     if (proximaAba) document.querySelector(`.aba[data-status="${proximaAba}"]`).click();
     if (acao === "fechar") fecharConversa();
     await atualizarTudo();
+    mostrarToast(AVISO_DA_ACAO[acao]);
   } catch (erro) {
-    alert(erro.message);
+    mostrarToast(erro.message, "erro"); // ex.: outra atendente assumiu antes
+    await atualizarTudo().catch(() => {});
   }
 }
 
 document.querySelector("#botao-assumir").addEventListener("click", () => mudarStatus("assumir"));
-document.querySelector("#botao-devolver").addEventListener("click", () => mudarStatus("devolver"));
-document.querySelector("#botao-encerrar").addEventListener("click", () => {
-  // confirm() abre uma caixinha "OK / Cancelar"
-  if (confirm("Encerrar este atendimento? Ele sai das abas.")) mudarStatus("fechar");
+
+document.querySelector("#botao-devolver").addEventListener("click", async () => {
+  const ok = await confirmar({
+    titulo: "Devolver para a fila?",
+    mensagem: "A conversa volta para \"Aguardando\" e outra atendente poderá assumir.",
+    textoBotao: "Devolver",
+  });
+  if (ok) mudarStatus("devolver");
+});
+
+document.querySelector("#botao-encerrar").addEventListener("click", async () => {
+  const ok = await confirmar({
+    titulo: "Encerrar atendimento?",
+    mensagem: "A conversa sai das abas e vai para o Histórico. Se a pessoa escrever de novo, abre um atendimento novo.",
+    textoBotao: "Encerrar",
+  });
+  if (ok) mudarStatus("fechar");
 });
 
 // ---------- LGPD: exportar e apagar os dados de um contato (só admin) ----------
@@ -388,17 +410,24 @@ document.querySelector("#botao-exportar").addEventListener("click", async () => 
     link.download = `dados-contato-${contatoAberto}.json`;
     link.click();
     URL.revokeObjectURL(link.href);
+    mostrarToast("Arquivo com os dados do contato baixado.");
   } catch (erro) {
-    alert(erro.message);
+    mostrarToast(erro.message, "erro");
   }
 });
 
 document.querySelector("#botao-apagar-contato").addEventListener("click", async () => {
   // Confirmação forte: precisa digitar APAGAR (não dá para desfazer)
-  const digitado = prompt(
-    "Isto APAGA para sempre todas as conversas e dados deste contato (e dos pacientes ligados só a ele).\n" +
-      "Não dá para desfazer. Para confirmar, digite APAGAR:"
-  );
+  const digitado = await pedirTexto({
+    titulo: "Apagar todos os dados deste contato?",
+    mensagem:
+      "Isto apaga PARA SEMPRE as conversas e os dados deste contato, e dos pacientes ligados só a ele. " +
+      "Não dá para desfazer.\n\nPara confirmar, digite APAGAR:",
+    placeholder: "APAGAR",
+    exigir: "APAGAR", // o modal só deixa confirmar com a palavra certa
+    textoBotao: "Apagar para sempre",
+    perigo: true,
+  });
   if (digitado !== "APAGAR") return;
   try {
     const r = await api(`/api/admin/contatos/${contatoAberto}`, {
@@ -407,9 +436,11 @@ document.querySelector("#botao-apagar-contato").addEventListener("click", async 
     });
     fecharConversa();
     await atualizarTudo();
-    alert(`Apagado: ${r.atendimentos} atendimento(s), ${r.mensagens} mensagem(ns), ${r.pacientes} paciente(s).`);
+    mostrarToast(
+      `Dados apagados: ${r.atendimentos} atendimento(s), ${r.mensagens} mensagem(ns), ${r.pacientes} paciente(s).`
+    );
   } catch (erro) {
-    alert(erro.message);
+    mostrarToast(erro.message, "erro");
   }
 });
 
@@ -438,8 +469,9 @@ formEnvio.addEventListener("submit", async function (evento) {
     });
     campoEnvio.value = "";
     await carregarConversa({ rolarAteOFim: true });
+    // Sem toast de sucesso aqui: o balão novo na conversa já mostra que foi enviado
   } catch (erro) {
-    alert(erro.message); // ex.: "Assuma o atendimento para responder."
+    mostrarToast(erro.message, "erro"); // ex.: "Assuma o atendimento para responder."
   }
 });
 
