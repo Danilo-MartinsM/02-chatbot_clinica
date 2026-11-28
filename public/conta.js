@@ -35,7 +35,7 @@ function mostrarMsg(elemento, texto, ehErro) {
 }
 
 let eu = null;
-let setores = []; // lista de setores (usada na tabela de setores, no "Nova atendente" e no "Mudar setor")
+let setores = []; // lista de setores (usada na tabela de setores, no "Novo atendente" e no "Mudar setor")
 
 // ---------- Minha senha ----------
 document.querySelector("#form-senha").addEventListener("submit", async (evento) => {
@@ -62,8 +62,16 @@ document.querySelector("#form-senha").addEventListener("submit", async (evento) 
 });
 
 // ---------- Atendentes (admin) ----------
+let paginaAtendentes = 1; // em qual página da lista estamos (o servidor manda 10 por vez)
+
 async function carregarAtendentes() {
-  const lista = await api("/api/admin/atendentes");
+  const { itens: lista, pagina, totalPaginas, total } = await api(
+    `/api/admin/atendentes?pagina=${paginaAtendentes}`
+  );
+  // O servidor pode corrigir a página (ex.: pedi a 3, mas agora só existem 2)
+  paginaAtendentes = pagina;
+  mostrarPaginacao(pagina, totalPaginas, total);
+
   const corpo = document.querySelector("#tabela-atendentes");
   corpo.innerHTML = "";
 
@@ -170,7 +178,27 @@ async function carregarAtendentes() {
   }
 }
 
+// "Página 2 de 3 · 23 contas" + botões Anterior/Próxima (desligados nas pontas)
+function mostrarPaginacao(pagina, totalPaginas, total) {
+  document.querySelector("#atendentes-pagina").textContent =
+    `Página ${pagina} de ${totalPaginas} · ${total} conta${total === 1 ? "" : "s"}`;
+  document.querySelector("#atendentes-anterior").disabled = pagina <= 1;
+  document.querySelector("#atendentes-proxima").disabled = pagina >= totalPaginas;
+  // Uma página só? Esconde os botões (só ocupariam espaço)
+  document.querySelector("#paginacao-atendentes").hidden = totalPaginas <= 1;
+}
+
+document.querySelector("#atendentes-anterior").addEventListener("click", () => {
+  paginaAtendentes -= 1;
+  carregarAtendentes();
+});
+document.querySelector("#atendentes-proxima").addEventListener("click", () => {
+  paginaAtendentes += 1;
+  carregarAtendentes();
+});
+
 // Roda uma ação, mostra um toast de sucesso ou de erro, e recarrega a tabela
+// (na MESMA página: a pessoa continua onde estava)
 async function acao(funcao, textoSucesso) {
   try {
     await funcao();
@@ -230,7 +258,7 @@ async function carregarSetores() {
     corpo.appendChild(linha);
   }
 
-  // Menu "Setor" do formulário Nova atendente (mantém o que estava escolhido)
+  // Menu "Setor" do formulário Novo atendente (mantém o que estava escolhido)
   const menu = document.querySelector("#nova-setor");
   const escolhido = menu.value || String(eu.setorId);
   menu.innerHTML = "";

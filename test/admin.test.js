@@ -27,8 +27,8 @@ test("ADMIN: a lista de contas nunca mostra o hash da senha", async () => {
   const juliana = await entrar(url, "juliana");
   const r = await pedido(url, "/api/admin/atendentes", { cookie: juliana });
   assert.equal(r.status, 200);
-  assert.equal(r.dados.length, 2);
-  assert.ok(r.dados.every((a) => !("senhaHash" in a)));
+  assert.equal(r.dados.itens.length, 2);
+  assert.ok(r.dados.itens.every((a) => !("senhaHash" in a)));
 });
 
 test("ADMIN: valida usuário, senha fraca e usuário repetido", async () => {

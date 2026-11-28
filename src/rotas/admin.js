@@ -1,7 +1,7 @@
 // ============================================================
 // rotas/admin.js — ADMINISTRAÇÃO (só para atendentes com admin = true).
 //
-//   GET   /api/admin/atendentes             → lista as contas de TODOS os setores
+//   GET   /api/admin/atendentes?pagina=1    → contas de TODOS os setores, 10 por página
 //   POST  /api/admin/atendentes             → cria uma conta (senha provisória) no setor escolhido
 //   PATCH /api/admin/atendentes/:id         → muda nome, e-mail, admin, setor, ativa/desativa
 //   POST  /api/admin/atendentes/:id/senha   → define uma senha provisória nova
@@ -59,13 +59,28 @@ async function setorValido(valor, res) {
   return setor;
 }
 
-rotasAdmin.get("/atendentes", async (_req, res) => {
+// Uma página de cada vez: o banco não traz todas as contas de uma vez,
+// e a tabela não fica comprida demais na tela.
+const ATENDENTES_POR_PAGINA = 10;
+
+rotasAdmin.get("/atendentes", async (req, res) => {
+  // count = "quantas existem no total" (para saber quantas páginas são)
+  const total = await prisma.atendente.count();
+  const totalPaginas = Math.max(Math.ceil(total / ATENDENTES_POR_PAGINA), 1);
+  // Página pedida, mas nunca menor que 1 nem maior que a última
+  // (ex.: estava na página 3 e uma conta sumiu da lista: mostra a última que existe)
+  const pagina = Math.min(Math.max(Number(req.query.pagina) || 1, 1), totalPaginas);
+
   const lista = await prisma.atendente.findMany({
     include: { setor: true },
-    // Agrupadas por setor; dentro do setor, ativas primeiro e em ordem alfabética
-    orderBy: [{ setorId: "asc" }, { ativo: "desc" }, { nome: "asc" }],
+    // Agrupadas por setor; dentro do setor, ativas primeiro e em ordem alfabética.
+    // O id no fim desempata nomes iguais: sem isso, a mesma pessoa poderia
+    // aparecer em duas páginas (ou em nenhuma).
+    orderBy: [{ setorId: "asc" }, { ativo: "desc" }, { nome: "asc" }, { id: "asc" }],
+    skip: (pagina - 1) * ATENDENTES_POR_PAGINA, // pula as páginas anteriores
+    take: ATENDENTES_POR_PAGINA, // e pega só uma página
   });
-  res.json(lista.map(semSenha));
+  res.json({ itens: lista.map(semSenha), pagina, totalPaginas, total });
 });
 
 rotasAdmin.post("/atendentes", async (req, res) => {

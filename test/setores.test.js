@@ -247,7 +247,7 @@ test("ADMIN CONTAS: cria conta em outro setor e a lista mostra todos os setores"
 
   const lista = await pedido(url, "/api/admin/atendentes", { cookie: juliana });
   assert.deepEqual(
-    lista.dados.map((a) => [a.usuario, a.setor]),
+    lista.dados.itens.map((a) => [a.usuario, a.setor]),
     [["fernanda", "Setor de Teste"], ["juliana", "Setor de Teste"], ["bia", "Financeiro"], ["roberto", "Financeiro"]]
   );
 
@@ -287,4 +287,35 @@ test("ADMIN CONTAS: mudar de setor derruba o login; bloqueado se ela está atend
   const nova = await entrar(url, "fernanda");
   assert.equal((await pedido(url, "/api/eu", { cookie: nova })).dados.setor, "Financeiro");
   assert.equal((await pedido(url, `/api/atendimentos/${a.id}`, { cookie: nova })).status, 404);
+});
+
+test("ADMIN CONTAS: a lista vem em páginas de 10, sem repetir nem pular ninguém", async () => {
+  const juliana = await entrar(url, "juliana");
+  // Já existem 3 (juliana, fernanda, roberto): criamos mais 20 = 23 no total = 3 páginas
+  const senhaHash = await bcrypt.hash(SENHA, 4);
+  await prisma.atendente.createMany({
+    data: Array.from({ length: 20 }, (_, i) => ({
+      nome: "Pessoa", // nomes IGUAIS de propósito: testa o desempate pelo id
+      usuario: `pessoa${i}`,
+      senhaHash,
+      setorId: central.id,
+    })),
+  });
+
+  const pagina = (n) => pedido(url, `/api/admin/atendentes?pagina=${n}`, { cookie: juliana });
+  const p1 = await pagina(1);
+  assert.equal(p1.dados.itens.length, 10);
+  assert.equal(p1.dados.total, 23);
+  assert.equal(p1.dados.totalPaginas, 3);
+  const p3 = await pagina(3);
+  assert.equal(p3.dados.itens.length, 3);
+
+  // Juntando as 3 páginas: 23 pessoas diferentes (ninguém repetido, ninguém faltando)
+  const todos = [...p1.dados.itens, ...(await pagina(2)).dados.itens, ...p3.dados.itens];
+  assert.equal(new Set(todos.map((a) => a.id)).size, 23);
+
+  // Página que não existe (99, -1, "abc"): volta para a última ou a primeira, sem erro
+  assert.equal((await pagina(99)).dados.pagina, 3);
+  assert.equal((await pagina(-1)).dados.pagina, 1);
+  assert.equal((await pagina("abc")).dados.pagina, 1);
 });

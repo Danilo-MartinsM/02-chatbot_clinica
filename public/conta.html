@@ -49,13 +49,7 @@
         <p class="cartao__ajuda">
           Contas de todos os setores. Cada atendente só vê as conversas do próprio setor.
         </p>
-        <table class="tabela">
-          <thead>
-            <tr><th>Nome</th><th>Usuário</th><th>Setor</th><th>Perfil</th><th>Situação</th><th>Ações</th></tr>
-          </thead>
-          <tbody id="tabela-atendentes"></tbody>
-        </table>
-
+        <!-- Primeiro CRIAR (ação mais usada), depois a LISTA (que pode ser longa) -->
         <h3>Novo atendente</h3>
         <form class="formulario formulario--linha" id="form-nova">
           <input class="login__campo" id="nova-nome" placeholder="Nome" required />
@@ -67,6 +61,20 @@
           <button class="botao botao--principal" type="submit">Criar</button>
         </form>
         <p class="formulario__msg" id="nova-msg" hidden></p>
+
+        <h3>Contas</h3>
+        <table class="tabela">
+          <thead>
+            <tr><th>Nome</th><th>Usuário</th><th>Setor</th><th>Perfil</th><th>Situação</th><th>Ações</th></tr>
+          </thead>
+          <tbody id="tabela-atendentes"></tbody>
+        </table>
+        <!-- Páginas: o servidor manda 10 contas por vez -->
+        <nav class="paginacao" id="paginacao-atendentes" aria-label="Páginas da lista de contas">
+          <button class="botao" type="button" id="atendentes-anterior">‹ Anterior</button>
+          <span class="paginacao__texto" id="atendentes-pagina"></span>
+          <button class="botao" type="button" id="atendentes-proxima">Próxima ›</button>
+        </nav>
       </section>
 
       <!-- ---------- Setores (só admin) ---------- -->

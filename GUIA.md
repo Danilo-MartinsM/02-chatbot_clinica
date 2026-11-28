@@ -286,6 +286,8 @@ Guarde o arquivo **fora** do servidor, em lugar seguro (contém dados de saúde!
 - **Admin**: cria contas (com senha provisória, que a pessoa troca no 1º acesso), desativa quem saiu
   (o login dela cai na hora), redefine senha de quem esqueceu e dá/tira acesso de admin.
 - O admin vê e gerencia as contas de **todos os setores** (coluna Setor) e escolhe o setor ao criar.
+  O formulário **Novo atendente** fica em cima; a lista de **Contas** vem embaixo, **10 por página**
+  (botões Anterior / Próxima, que só aparecem quando há mais de uma página).
   **Mudar setor** derruba o login da pessoa (ela entra de novo); se ela estiver atendendo alguém,
   precisa devolver ou encerrar antes. As **conversas** continuam visíveis só para o próprio setor.
 - **Setores** (admin): cadastrar e editar setores (nome, número, ID da Meta). Não dá para apagar

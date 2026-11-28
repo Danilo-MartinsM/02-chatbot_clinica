@@ -1090,3 +1090,18 @@ textarea.login__campo {
   border-color: var(--verde);
   background: var(--verde-claro);
 }
+
+/* --- Páginas de uma lista longa (ex.: contas na página Conta) ---
+   "‹ Anterior   Página 2 de 3 · 23 contas   Próxima ›" embaixo da tabela */
+.paginacao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.paginacao__texto {
+  font-size: 13px;
+  color: var(--texto-suave);
+}
