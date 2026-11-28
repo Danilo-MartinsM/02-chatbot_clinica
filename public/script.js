@@ -23,6 +23,11 @@ const areaMensagens = document.querySelector("#area_mensagens");
 const formEnvio = document.querySelector("#form_enviar");
 const campoEnvio = document.querySelector("#campo_enviar");
 const drawer = document.querySelector(".drawer");
+const formBusca = document.querySelector("#form-busca");
+const campoBusca = document.querySelector("#campo-busca");
+const botaoEnviar = formEnvio.querySelector('button[type="submit"]');
+const botaoRespostas = document.querySelector("#botao-respostas");
+const listaRespostas = document.querySelector("#lista-respostas");
 
 const NOMES_PERFIL = { FAMILIAR: "Familiar", MEDICO: "Médico", PACIENTE: "Paciente" };
 
@@ -79,6 +84,16 @@ function formatarEspera(desde) {
   return `${horas}h ${String(minutos % 60).padStart(2, "0")}min`;
 }
 
+// Data → "28/11 14:05" (usado no Histórico)
+function formatarDataHora(data) {
+  return new Date(data).toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 // Data → "14:05"
 function formatarHora(data) {
   return new Date(data).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -91,15 +106,19 @@ function montarItem(atendimento) {
 
   const linha1 = criarElemento("div", "conversa-item__linha", "");
   linha1.appendChild(criarElemento("span", "conversa-item__nome", atendimento.nome));
-  linha1.appendChild(
-    criarElemento("span", "conversa-item__tempo", formatarEspera(atendimento.desde))
-  );
+  // Na fila: "há quanto tempo". No histórico: "quando foi encerrado".
+  const tempo =
+    atendimento.status === "FECHADO" ? formatarDataHora(atendimento.desde) : formatarEspera(atendimento.desde);
+  linha1.appendChild(criarElemento("span", "conversa-item__tempo", tempo));
 
   // "Familiar · com Juliana" / "Médico · na fila" / "Perfil ainda desconhecido · com a IA"
   const perfil = NOMES_PERFIL[atendimento.perfil] ?? "Perfil a definir";
   let quem = "na fila";
   if (atendimento.status === "IA_ATENDENDO") quem = "com a IA";
   if (atendimento.atendente) quem = `com ${atendimento.atendente}`;
+  if (atendimento.status === "FECHADO") {
+    quem = atendimento.paciente ? `paciente ${atendimento.paciente}` : "encerrado";
+  }
 
   const linha2 = criarElemento("div", "conversa-item__linha", "");
   linha2.classList.add("conversa-item__detalhe");
@@ -168,6 +187,18 @@ function mostrarDado(lista, rotulo, valor) {
 // ============================================================
 
 async function carregarLista() {
+  if (statusAtual === "HISTORICO") {
+    // encodeURIComponent: deixa o texto da busca seguro dentro do endereço (espaços, acentos...)
+    const busca = encodeURIComponent(campoBusca.value.trim());
+    const { itens, temMais } = await api(`/api/atendimentos/historico?busca=${busca}`);
+    mostrarLista(itens);
+    if (temMais) {
+      listaConversas.appendChild(
+        criarElemento("li", "lista__vazia", "Mostrando os 30 mais recentes. Use a busca para achar outros.")
+      );
+    }
+    return;
+  }
   const lista = await api(`/api/atendimentos?status=${statusAtual}`);
   mostrarLista(lista);
 }
@@ -176,7 +207,8 @@ async function carregarContagem() {
   const contagem = await api("/api/atendimentos/contagem");
   // Cada aba tem data-status; o número vai no <span class="aba__contagem"> dela
   for (const aba of abas) {
-    aba.querySelector(".aba__contagem").textContent = contagem[aba.dataset.status];
+    const numero = aba.querySelector(".aba__contagem");
+    if (numero) numero.textContent = contagem[aba.dataset.status]; // o Histórico não tem número
   }
 }
 
@@ -206,8 +238,10 @@ async function carregarConversa({ rolarAteOFim = false } = {}) {
   document.querySelector("#conversa-nome").textContent = atendimento.nome;
   const perfil = NOMES_PERFIL[atendimento.perfil] ?? "Perfil a definir";
   const paciente = atendimento.paciente?.nome ?? atendimento.dados.nomePaciente;
+  const encerrado = atendimento.status === "FECHADO";
   document.querySelector("#conversa-info").textContent =
-    `${perfil}${paciente ? " de " + paciente : ""} · ${atendimento.contato.telefone}`;
+    `${perfil}${paciente ? " de " + paciente : ""} · ${atendimento.contato.telefone}` +
+    (encerrado ? " · ENCERRADO" : "");
 
   // --- Botões: cada um aparece só quando faz sentido ---
   const comigo = atendimento.status === "EM_ATENDIMENTO" && atendimento.souEu;
@@ -220,12 +254,14 @@ async function carregarConversa({ rolarAteOFim = false } = {}) {
 
   // --- Campo de envio: liberado só para quem assumiu (trava de atendimento) ---
   campoEnvio.disabled = !comigo;
-  formEnvio.querySelector("button").disabled = !comigo;
-  campoEnvio.placeholder = comigo
-    ? "Escreva uma mensagem"
-    : atendimento.status === "EM_ATENDIMENTO"
-      ? `Em atendimento com ${atendimento.atendente}: você só pode ler`
-      : "Clique em Assumir para responder";
+  botaoEnviar.disabled = !comigo;
+  botaoRespostas.disabled = !comigo;
+  if (!comigo) listaRespostas.hidden = true;
+  if (comigo) campoEnvio.placeholder = "Escreva uma mensagem (Enter envia, Shift+Enter pula linha)";
+  else if (encerrado) campoEnvio.placeholder = "Atendimento encerrado: só leitura";
+  else if (atendimento.status === "EM_ATENDIMENTO") {
+    campoEnvio.placeholder = `Em atendimento com ${atendimento.atendente}: você só pode ler`;
+  } else campoEnvio.placeholder = "Clique em Assumir para responder";
 
   // --- Mensagens ---
   // Só rola até o fim se for a 1ª vez ou se a pessoa já estava lá embaixo
@@ -289,9 +325,22 @@ for (const aba of abas) {
     }
     aba.classList.add("aba--ativa");
     statusAtual = aba.dataset.status; // data-status="AGUARDANDO" → dataset.status
+    formBusca.hidden = statusAtual !== "HISTORICO"; // a busca só aparece no Histórico
     carregarLista();
   });
 }
+
+// Busca do Histórico: espera a pessoa parar de digitar (300 ms) antes de buscar.
+// Isso se chama "debounce": evita um pedido ao servidor a cada letra.
+let esperaBusca;
+campoBusca.addEventListener("input", () => {
+  clearTimeout(esperaBusca);
+  esperaBusca = setTimeout(() => carregarLista().catch(console.error), 300);
+});
+formBusca.addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  carregarLista().catch(console.error);
+});
 
 // Drawer (tarefa 2.2)
 document.querySelector("#drawer_abrir").addEventListener("click", function () {
@@ -352,6 +401,94 @@ formEnvio.addEventListener("submit", async function (evento) {
   }
 });
 
+// Enter envia; Shift+Enter pula linha (a caixa de texto aceita várias linhas)
+campoEnvio.addEventListener("keydown", (evento) => {
+  if (evento.key === "Enter" && !evento.shiftKey) {
+    evento.preventDefault(); // não pula linha
+    formEnvio.requestSubmit(); // dispara o "submit" do formulário
+  }
+});
+
+// ---------- Respostas rápidas ----------
+async function carregarRespostas() {
+  const respostas = await api("/api/respostas-rapidas");
+  listaRespostas.innerHTML = "";
+  if (respostas.length === 0) {
+    listaRespostas.appendChild(
+      criarElemento("li", "respostas__vazia", "Nenhuma resposta cadastrada (o admin cadastra na página Conta).")
+    );
+  }
+  for (const resposta of respostas) {
+    const item = criarElemento("li", "respostas__item", resposta.titulo);
+    item.title = resposta.texto; // mostra o texto inteiro ao parar o mouse
+    item.addEventListener("click", () => {
+      // Coloca o texto no campo (sem enviar: a atendente pode ajustar antes)
+      campoEnvio.value = campoEnvio.value ? `${campoEnvio.value} ${resposta.texto}` : resposta.texto;
+      listaRespostas.hidden = true;
+      campoEnvio.focus();
+    });
+    listaRespostas.appendChild(item);
+  }
+}
+
+botaoRespostas.addEventListener("click", () => {
+  listaRespostas.hidden = !listaRespostas.hidden; // abre/fecha
+});
+
+// ---------- Aviso sonoro de conversa nova na fila ----------
+// A escolha (ligado/desligado) fica guardada no navegador (localStorage).
+const botaoSom = document.querySelector("#botao-som");
+let somLigado = lerPreferenciaSom();
+let contexto; // o "aparelho de som" do navegador (Web Audio)
+
+function lerPreferenciaSom() {
+  try {
+    return localStorage.getItem("somLigado") !== "nao";
+  } catch {
+    return true; // navegador bloqueou o localStorage: fica ligado
+  }
+}
+
+function mostrarBotaoSom() {
+  botaoSom.textContent = somLigado ? "Som: ligado" : "Som: desligado";
+}
+
+botaoSom.addEventListener("click", () => {
+  somLigado = !somLigado;
+  try {
+    localStorage.setItem("somLigado", somLigado ? "sim" : "nao");
+  } catch {
+    // sem localStorage: vale só até fechar a aba
+  }
+  mostrarBotaoSom();
+  if (somLigado) tocarAviso(false); // toca um bipe para a pessoa saber como é
+});
+
+// Gera um bipe (sem precisar de arquivo de áudio). Urgente = 3 bipes mais agudos.
+function tocarAviso(urgente) {
+  if (!somLigado) return;
+  contexto ??= new AudioContext(); // ??= cria só na primeira vez
+  const quantos = urgente ? 3 : 1;
+  for (let i = 0; i < quantos; i++) {
+    const oscilador = contexto.createOscillator();
+    const volume = contexto.createGain();
+    oscilador.frequency.value = urgente ? 1046 : 784; // notas Dó e Sol
+    volume.gain.value = 0.15;
+    oscilador.connect(volume).connect(contexto.destination);
+    const inicio = contexto.currentTime + i * 0.3;
+    oscilador.start(inicio);
+    oscilador.stop(inicio + 0.18);
+  }
+}
+
+// Título da aba com "(●)" até a atendente voltar para a janela
+const tituloOriginal = document.title;
+function avisarNoTitulo() {
+  if (document.hasFocus()) return;
+  document.title = `(●) ${tituloOriginal}`;
+}
+window.addEventListener("focus", () => (document.title = tituloOriginal));
+
 // Sair
 document.querySelector("#botao-sair").addEventListener("click", async () => {
   await api("/api/logout", { method: "POST" });
@@ -367,6 +504,12 @@ function ouvirEventos() {
   fonte.addEventListener("atualizou", () => {
     atualizarTudo().catch(console.error);
   });
+  // Alguém entrou na sala de espera: bipe (3 bipes se for urgente)
+  fonte.addEventListener("nova_na_fila", (evento) => {
+    const { urgente } = JSON.parse(evento.data);
+    tocarAviso(urgente);
+    avisarNoTitulo();
+  });
   // Se a conexão cair, o navegador tenta reconectar sozinho.
 }
 
@@ -376,7 +519,8 @@ function ouvirEventos() {
 async function iniciar() {
   const eu = await api("/api/eu"); // se não tiver login, o api() manda para login.html
   document.querySelector("#usuario-nome").textContent = `${eu.nome} · ${eu.setor}`;
-  await Promise.all([carregarContagem(), carregarLista()]);
+  mostrarBotaoSom();
+  await Promise.all([carregarContagem(), carregarLista(), carregarRespostas()]);
   ouvirEventos();
   // A cada 30 s, atualiza a lista para o "tempo de espera" não ficar parado
   setInterval(() => carregarLista().catch(console.error), 30000);

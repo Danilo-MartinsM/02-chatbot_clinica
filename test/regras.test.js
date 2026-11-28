@@ -9,7 +9,14 @@
 // ============================================================
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { detectarSinais, juntarDados, converterData, normalizar } from "../src/regras.js";
+import {
+  detectarSinais,
+  juntarDados,
+  converterData,
+  normalizar,
+  dentroDoHorario,
+  horaLocal,
+} from "../src/regras.js";
 
 test("normalizar tira acentos e deixa minúsculo", () => {
   assert.equal(normalizar("Convulsão NÃO"), "convulsao nao");
@@ -70,4 +77,30 @@ test("converterData: formato errado ou data impossível vira null", () => {
   assert.equal(converterData("sei lá"), null);
   assert.equal(converterData(""), null);
   assert.equal(converterData("31/02/2020"), null); // 31 de fevereiro não existe
+});
+
+// ---------- Horário de funcionamento ----------
+const comercial = { horarioInicio: "08:00", horarioFim: "18:00", diasAtendimento: "1,2,3,4,5" };
+const SP = "America/Sao_Paulo";
+// Datas em UTC; o fuso da clínica (São Paulo) é UTC-3
+const segunda9h = new Date("2026-11-30T12:00:00Z"); // segunda, 09:00 em SP
+const domingo9h = new Date("2026-11-29T12:00:00Z"); // domingo, 09:00 em SP
+
+test("HORÁRIO: converte para o fuso da clínica (UTC-3)", () => {
+  assert.deepEqual(horaLocal(segunda9h, SP), { dia: 1, hora: "09:00" });
+});
+
+test("HORÁRIO: sem horário configurado, está sempre aberto", () => {
+  assert.equal(dentroDoHorario({ diasAtendimento: "1" }, domingo9h, SP), true);
+});
+
+test("HORÁRIO: dia útil no meio do expediente está aberto; domingo está fechado", () => {
+  assert.equal(dentroDoHorario(comercial, segunda9h, SP), true);
+  assert.equal(dentroDoHorario(comercial, domingo9h, SP), false);
+});
+
+test("HORÁRIO: o início vale, o fim não (18:00 já está fechado)", () => {
+  assert.equal(dentroDoHorario(comercial, new Date("2026-11-30T11:00:00Z"), SP), true); // 08:00
+  assert.equal(dentroDoHorario(comercial, new Date("2026-11-30T21:00:00Z"), SP), false); // 18:00
+  assert.equal(dentroDoHorario(comercial, new Date("2026-11-30T10:59:00Z"), SP), false); // 07:59
 });

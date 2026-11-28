@@ -14,7 +14,13 @@ import { prisma } from "./db.js";
 import { emitir } from "./eventos.js";
 import { perguntarIA } from "./ia.js";
 import { enviarTexto } from "./envio.js"; // Meta ou Twilio, conforme o .env
-import { detectarSinais, juntarDados, converterData } from "./regras.js";
+import {
+  detectarSinais,
+  juntarDados,
+  converterData,
+  dentroDoHorario,
+  MENSAGEM_FORA_HORARIO_PADRAO,
+} from "./regras.js";
 
 // Mandado UMA vez, no começo de cada atendimento (LGPD + como pedir humano)
 const AVISO_PRIVACIDADE =
@@ -134,6 +140,11 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
   let resposta = ia.resposta;
   if (urgente && !resposta.includes("192")) resposta = ORIENTACAO_URGENCIA + "\n\n" + resposta;
   if (ehPrimeiraMensagem) resposta = AVISO_PRIVACIDADE + "\n\n" + resposta;
+  // Passou para a fila FORA do horário? Avisa que a equipe responde depois
+  // (na urgência a orientação do 192 já veio antes, e continua valendo).
+  if (finalizado && !dentroDoHorario(atendimento.setor)) {
+    resposta += "\n\n" + (atendimento.setor.mensagemForaHorario || MENSAGEM_FORA_HORARIO_PADRAO);
+  }
 
   const dados = juntarDados(atendimento.dadosColetados, ia.dados);
 
@@ -168,6 +179,10 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
 
   await enviarERegistrar(atendimento, mensagemIA, resposta);
   emitir(atendimento.setorId, "atualizou", { atendimentoId });
+  // Chegou alguém na sala de espera: o painel toca um aviso sonoro
+  if (finalizado) {
+    emitir(atendimento.setorId, "nova_na_fila", { atendimentoId, urgente: atendimento.urgente || urgente });
+  }
 }
 
 // ============================================================

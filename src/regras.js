@@ -49,3 +49,37 @@ export function converterData(texto) {
     data.getUTCDate() === Number(dia) && data.getUTCMonth() === Number(mes) - 1;
   return mesmaData ? data : null;
 }
+
+// ---------- Horário de funcionamento ----------
+// Fuso da clínica (todo o Brasil "comercial" usa -03:00 hoje). Configurável no .env.
+const FUSO = process.env.FUSO_HORARIO || "America/Sao_Paulo";
+
+// Descobre dia da semana (0=domingo) e "HH:MM" de uma data, NO FUSO DA CLÍNICA
+// (o servidor pode estar em outro fuso, por exemplo nos EUA).
+export function horaLocal(data = new Date(), fuso = FUSO) {
+  const partes = new Intl.DateTimeFormat("en-US", {
+    timeZone: fuso,
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(data);
+  const pegar = (tipo) => partes.find((p) => p.type === tipo).value;
+  const dias = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  return { dia: dias[pegar("weekday")], hora: `${pegar("hour")}:${pegar("minute")}` };
+}
+
+// true = a clínica está aberta agora. Sem horário configurado = sempre aberta.
+export function dentroDoHorario(setor, data = new Date(), fuso = FUSO) {
+  if (!setor?.horarioInicio || !setor?.horarioFim) return true;
+  const { dia, hora } = horaLocal(data, fuso);
+  const dias = String(setor.diasAtendimento ?? "")
+    .split(",")
+    .map((d) => Number(d.trim()));
+  // "08:00" <= "14:30" < "18:00" funciona comparando texto, porque o formato é sempre HH:MM
+  return dias.includes(dia) && hora >= setor.horarioInicio && hora < setor.horarioFim;
+}
+
+export const MENSAGEM_FORA_HORARIO_PADRAO =
+  "Nossa equipe está fora do horário de atendimento agora. Sua mensagem ficou registrada e " +
+  "vamos responder assim que possível. Em caso de emergência, ligue para o SAMU (192).";

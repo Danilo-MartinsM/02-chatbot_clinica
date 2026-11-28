@@ -79,6 +79,45 @@ rotasAtendimentos.get("/contagem", async (req, res) => {
   res.json(contagem);
 });
 
+// ---------- Histórico: atendimentos encerrados, com busca ----------
+// GET /api/atendimentos/historico?busca=maria&pagina=1
+// Busca por nome ou telefone do contato, ou nome do paciente. 30 por página.
+// (Esta rota vem ANTES da "/:id", senão o Express acharia que "historico" é um id.)
+rotasAtendimentos.get("/historico", async (req, res) => {
+  const busca = String(req.query.busca ?? "").trim();
+  const pagina = Math.max(Number(req.query.pagina) || 1, 1);
+  const POR_PAGINA = 30;
+
+  // "contains" + "insensitive" = contém o texto, sem diferenciar maiúscula/minúscula
+  const filtroBusca = busca
+    ? {
+        OR: [
+          { contato: { nome: { contains: busca, mode: "insensitive" } } },
+          { contato: { telefone: { contains: busca.replace(/\D/g, "") || busca } } },
+          { paciente: { nome: { contains: busca, mode: "insensitive" } } },
+        ],
+      }
+    : {};
+
+  const lista = await prisma.atendimento.findMany({
+    where: { setorId: req.atendente.setorId, status: "FECHADO", ...filtroBusca },
+    include: { contato: true, atendente: true, paciente: true },
+    orderBy: { fechadoEm: "desc" },
+    skip: (pagina - 1) * POR_PAGINA, // pula as páginas anteriores
+    take: POR_PAGINA + 1, // pega 1 a mais só para saber se existe próxima página
+  });
+  if (busca) registrar(req.atendente.id, "buscou_historico", { detalhe: `${lista.length} resultado(s)` });
+
+  res.json({
+    itens: lista.slice(0, POR_PAGINA).map((a) => ({
+      ...paraLista(a),
+      desde: a.fechadoEm, // no histórico, o tempo mostrado é "quando foi encerrado"
+      paciente: a.paciente?.nome ?? a.dadosColetados?.nomePaciente ?? null,
+    })),
+    temMais: lista.length > POR_PAGINA,
+  });
+});
+
 // ---------- Dados de um atendimento (cabeçalho + drawer) ----------
 rotasAtendimentos.get("/:id", async (req, res) => {
   const a = await buscarDoMeuSetor(req, res);

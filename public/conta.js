@@ -135,6 +135,87 @@ document.querySelector("#form-nova").addEventListener("submit", async (evento) =
   }
 });
 
+// ---------- Respostas rápidas (admin) ----------
+async function carregarRespostasAdmin() {
+  const lista = await api("/api/respostas-rapidas");
+  const ul = document.querySelector("#lista-respostas-admin");
+  ul.innerHTML = "";
+  if (!lista.length) ul.appendChild(criarElemento("li", "", "Nenhuma ainda."));
+  for (const resposta of lista) {
+    const li = criarElemento("li", "lista-simples__item", "");
+    const textos = criarElemento("div", "", "");
+    textos.appendChild(criarElemento("strong", "", resposta.titulo));
+    textos.appendChild(criarElemento("p", "lista-simples__texto", resposta.texto));
+    li.appendChild(textos);
+    const apagar = criarElemento("button", "botao", "Apagar");
+    apagar.addEventListener("click", async () => {
+      if (!confirm(`Apagar a resposta "${resposta.titulo}"?`)) return;
+      try {
+        await api(`/api/admin/respostas-rapidas/${resposta.id}`, { method: "DELETE" });
+      } catch (erro) {
+        alert(erro.message);
+      }
+      await carregarRespostasAdmin();
+    });
+    li.appendChild(apagar);
+    ul.appendChild(li);
+  }
+}
+
+document.querySelector("#form-resposta").addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const msg = document.querySelector("#resposta-msg");
+  try {
+    await api("/api/admin/respostas-rapidas", {
+      method: "POST",
+      corpo: {
+        titulo: document.querySelector("#resposta-titulo").value,
+        texto: document.querySelector("#resposta-texto").value,
+      },
+    });
+    evento.target.reset();
+    msg.hidden = true;
+    await carregarRespostasAdmin();
+  } catch (erro) {
+    mostrarMsg(msg, erro.message, true);
+  }
+});
+
+// ---------- Horário de funcionamento (admin) ----------
+const caixasDias = document.querySelectorAll('input[name="dia"]');
+
+async function carregarHorario() {
+  const h = await api("/api/admin/horario");
+  document.querySelector("#horario-inicio").value = h.horarioInicio ?? "";
+  document.querySelector("#horario-fim").value = h.horarioFim ?? "";
+  const dias = h.diasAtendimento.split(",");
+  for (const caixa of caixasDias) caixa.checked = dias.includes(caixa.value);
+  const mensagem = document.querySelector("#horario-mensagem");
+  mensagem.value = h.mensagemForaHorario ?? "";
+  mensagem.placeholder = h.mensagemPadrao; // mostra a padrão como exemplo
+}
+
+document.querySelector("#form-horario").addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const msg = document.querySelector("#horario-msg");
+  // Junta os dias marcados: ["1","2","3"] → "1,2,3"
+  const dias = [...caixasDias].filter((c) => c.checked).map((c) => c.value).join(",");
+  try {
+    await api("/api/admin/horario", {
+      method: "PUT",
+      corpo: {
+        horarioInicio: document.querySelector("#horario-inicio").value,
+        horarioFim: document.querySelector("#horario-fim").value,
+        diasAtendimento: dias,
+        mensagemForaHorario: document.querySelector("#horario-mensagem").value,
+      },
+    });
+    mostrarMsg(msg, "Horário salvo.");
+  } catch (erro) {
+    mostrarMsg(msg, erro.message, true);
+  }
+});
+
 // ---------- Começo ----------
 async function iniciar() {
   eu = await api("/api/eu");
@@ -143,9 +224,11 @@ async function iniciar() {
     document.querySelector("#aviso-trocar").hidden = false;
     document.querySelector("#link-voltar").hidden = true; // primeiro troca a senha
   }
-  if (eu.admin) {
-    document.querySelector("#secao-atendentes").hidden = false;
-    await carregarAtendentes();
+  if (eu.admin && !eu.precisaTrocarSenha) {
+    for (const id of ["#secao-atendentes", "#secao-respostas", "#secao-horario"]) {
+      document.querySelector(id).hidden = false;
+    }
+    await Promise.all([carregarAtendentes(), carregarRespostasAdmin(), carregarHorario()]);
   }
 }
 

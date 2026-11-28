@@ -23,6 +23,10 @@
           <p class="lateral__usuario" id="usuario-nome">Carregando...</p>
         </div>
         <div class="lateral__links">
+          <!-- Liga/desliga o aviso sonoro de conversa nova na fila -->
+          <button class="lateral__sair" id="botao-som" type="button" title="Aviso sonoro de conversa nova">
+            Som: ligado
+          </button>
           <a class="lateral__sair" href="conta.html">Conta</a>
           <button class="lateral__sair" id="botao-sair" type="button">Sair</button>
         </div>
@@ -39,7 +43,20 @@
         <button class="aba" data-status="EM_ATENDIMENTO">
           Em atendimento (<span class="aba__contagem">0</span>)
         </button>
+        <!-- Conversas encerradas (com busca). Não tem contagem. -->
+        <button class="aba" data-status="HISTORICO">Histórico</button>
       </nav>
+
+      <!-- Busca: só aparece na aba Histórico -->
+      <form class="busca" id="form-busca" hidden>
+        <input
+          class="envio__campo"
+          id="campo-busca"
+          type="search"
+          placeholder="Nome ou telefone do contato, ou nome do paciente"
+          autocomplete="off"
+        />
+      </form>
 
       <!-- Os <li> são criados pelo JS (montarItem) -->
       <ul class="lista" id="lista-conversas"></ul>
@@ -73,13 +90,22 @@
 
       <!-- Campo de envio: só fica liberado para quem assumiu o atendimento -->
       <form class="envio" id="form_enviar" hidden>
-        <input
+        <!-- Respostas rápidas: o botão abre a lista; clicar numa coloca o texto no campo -->
+        <div class="respostas">
+          <button class="botao" id="botao-respostas" type="button" title="Respostas rápidas">
+            Respostas
+          </button>
+          <ul class="respostas__lista" id="lista-respostas" hidden></ul>
+        </div>
+        <!-- textarea (e não input) para aceitar várias linhas.
+             Enter envia; Shift+Enter pula linha (como no WhatsApp Web). -->
+        <textarea
           class="envio__campo"
           id="campo_enviar"
-          type="text"
+          rows="1"
           placeholder="Escreva uma mensagem"
           autocomplete="off"
-        />
+        ></textarea>
         <button class="botao botao--principal" type="submit">Enviar</button>
       </form>
 

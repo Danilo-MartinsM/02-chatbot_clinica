@@ -675,3 +675,153 @@ a.lateral__sair {
 .tabela__linha--inativa {
   color: var(--texto-suave);
 }
+
+
+/* ================================================================
+   7. HISTÓRICO, RESPOSTAS RÁPIDAS E CAMPO DE VÁRIAS LINHAS
+   ================================================================ */
+
+/* Caixa de busca do Histórico, logo abaixo das abas */
+.busca {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--borda);
+}
+
+.busca .envio__campo {
+  width: 100%;
+}
+
+/* A caixa de texto de envio cresce até 5 linhas e depois rola */
+textarea.envio__campo {
+  resize: none;
+  max-height: 120px;
+  line-height: 1.4;
+  font-family: inherit;
+}
+
+.envio {
+  align-items: flex-end; /* botões alinhados embaixo quando a caixa cresce */
+}
+
+/* Respostas rápidas: a lista abre para CIMA do botão */
+.respostas {
+  position: relative;
+}
+
+.respostas__lista {
+  position: absolute;
+  bottom: calc(100% + 6px); /* logo acima do botão */
+  left: 0;
+  width: 280px;
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: var(--branco);
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  z-index: 5; /* fica por cima das mensagens */
+}
+
+.respostas__item {
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.respostas__item:hover {
+  background: var(--verde-claro);
+}
+
+.respostas__vazia {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+
+/* A coluna das abas agora tem 4 abas: letra um pouco menor */
+.aba {
+  font-size: 12px;
+}
+
+/* ---------- Conta: respostas rápidas e horário ---------- */
+.cartao__ajuda {
+  margin: -8px 0 16px;
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+
+.lista-simples {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-simples__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--borda);
+}
+
+.lista-simples__texto {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--texto-suave);
+  white-space: pre-wrap;
+}
+
+.formulario__linha-dupla {
+  display: flex;
+  gap: 12px;
+}
+
+.formulario__linha-dupla label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 4px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+}
+
+.dias legend {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dias label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: normal;
+}
+
+textarea.login__campo {
+  font-family: inherit;
+  resize: vertical;
+}
+
+/* Topo da coluna: título em cima, botões (Som, Conta, Sair) numa linha embaixo */
+.lateral__topo {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.lateral__links {
+  margin-top: 10px;
+}
+
+.lateral__sair {
+  white-space: nowrap; /* "Som: ligado" não quebra em duas linhas */
+}

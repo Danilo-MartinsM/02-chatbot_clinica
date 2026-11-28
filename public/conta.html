@@ -63,6 +63,51 @@
         </form>
         <p class="formulario__msg" id="nova-msg" hidden></p>
       </section>
+
+      <!-- ---------- Respostas rápidas (só admin) ---------- -->
+      <section class="cartao" id="secao-respostas" hidden>
+        <h2>Respostas rápidas</h2>
+        <p class="cartao__ajuda">Textos prontos que as atendentes inserem com um clique no botão "Respostas" do painel.</p>
+        <ul class="lista-simples" id="lista-respostas-admin"></ul>
+        <form class="formulario" id="form-resposta">
+          <label for="resposta-titulo">Título (aparece no botão)</label>
+          <input class="login__campo" id="resposta-titulo" maxlength="40" placeholder="Ex.: Endereço da clínica" required />
+          <label for="resposta-texto">Texto</label>
+          <textarea class="login__campo" id="resposta-texto" rows="3" maxlength="2000" required></textarea>
+          <button class="botao botao--principal" type="submit">Adicionar</button>
+        </form>
+        <p class="formulario__msg" id="resposta-msg" hidden></p>
+      </section>
+
+      <!-- ---------- Horário de funcionamento (só admin) ---------- -->
+      <section class="cartao" id="secao-horario" hidden>
+        <h2>Horário de funcionamento</h2>
+        <p class="cartao__ajuda">
+          Fora deste horário a IA faz a triagem normalmente e, ao passar para a fila, avisa que a equipe
+          responde no próximo horário. Deixe início e fim vazios para "sem horário" (atende sempre).
+        </p>
+        <form class="formulario" id="form-horario">
+          <div class="formulario__linha-dupla">
+            <label>Início <input class="login__campo" id="horario-inicio" type="time" /></label>
+            <label>Fim <input class="login__campo" id="horario-fim" type="time" /></label>
+          </div>
+          <fieldset class="dias">
+            <legend>Dias</legend>
+            <!-- value: 0 = domingo ... 6 = sábado (o mesmo jeito do JavaScript) -->
+            <label><input type="checkbox" name="dia" value="1" /> Seg</label>
+            <label><input type="checkbox" name="dia" value="2" /> Ter</label>
+            <label><input type="checkbox" name="dia" value="3" /> Qua</label>
+            <label><input type="checkbox" name="dia" value="4" /> Qui</label>
+            <label><input type="checkbox" name="dia" value="5" /> Sex</label>
+            <label><input type="checkbox" name="dia" value="6" /> Sáb</label>
+            <label><input type="checkbox" name="dia" value="0" /> Dom</label>
+          </fieldset>
+          <label for="horario-mensagem">Mensagem fora do horário (vazio = mensagem padrão)</label>
+          <textarea class="login__campo" id="horario-mensagem" rows="3"></textarea>
+          <button class="botao botao--principal" type="submit">Salvar horário</button>
+        </form>
+        <p class="formulario__msg" id="horario-msg" hidden></p>
+      </section>
     </main>
 
     <script src="conta.js"></script>
