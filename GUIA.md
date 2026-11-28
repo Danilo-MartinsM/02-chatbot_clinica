@@ -177,6 +177,7 @@ A IA responde no seu WhatsApp, a conversa aparece no painel e os ✓✓ mostram 
 | `Erro ao enviar pela Twilio: 401 ... 20003` | Account SID ou Auth Token errados |
 | `63015` / `63016` ao enviar | Seu número saiu do sandbox (mande o `join` de novo) ou passou a janela de 24 h |
 | Nada chega no painel | Túnel fechado / endereço mudou / URL sem `/webhook/twilio` |
+| Não existe a tela "Sandbox settings" | Visto em 28/11/2026: no plano **Limited trial** (sem cartão) o WhatsApp só funciona dentro do painel da Twilio, sem webhook. É preciso o **Full access** (cartão + recarga) para o sandbox clássico |
 
 Para voltar para a Meta: `WHATSAPP_PROVEDOR="meta"` e reinicie o servidor.
 
