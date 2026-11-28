@@ -13,7 +13,7 @@
 import { prisma } from "./db.js";
 import { emitir } from "./eventos.js";
 import { perguntarIA } from "./ia.js";
-import { enviarTexto } from "./whatsapp.js";
+import { enviarTexto } from "./envio.js"; // Meta ou Twilio, conforme o .env
 
 // Mandado UMA vez, no começo de cada atendimento (LGPD + como pedir humano)
 const AVISO_PRIVACIDADE =

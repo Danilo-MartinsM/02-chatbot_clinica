@@ -5,6 +5,8 @@
 //   auth.js                → login, logout, "quem sou eu"
 //   rotas/atendimentos.js  → as rotas do painel
 //   whatsapp.js            → webhook da Meta + envio
+//   twilio.js              → webhook da Twilio + envio (alternativa à Meta)
+//   envio.js               → escolhe Meta ou Twilio (WHATSAPP_PROVEDOR no .env)
 //   simulador.js           → WhatsApp de mentira para testes
 //   conversa.js            → o fluxo de cada mensagem
 //   ia.js                  → a triagem com o Gemini
@@ -16,7 +18,9 @@ import express from "express";
 import cookieParser from "cookie-parser";
 import { rotasAuth, exigirLogin } from "./auth.js";
 import { rotasAtendimentos } from "./rotas/atendimentos.js";
-import { rotasWhatsapp, whatsappLigado } from "./whatsapp.js";
+import { rotasWhatsapp } from "./whatsapp.js";
+import { rotasTwilio } from "./twilio.js";
+import { provedor, envioLigado } from "./envio.js";
 import { rotasSimulador } from "./simulador.js";
 import { rotaEventos } from "./eventos.js";
 import { iaLigada } from "./ia.js";
@@ -40,6 +44,8 @@ app.use(
     },
   })
 );
+// A Twilio manda os avisos como FORMULÁRIO (não JSON): isto lê e coloca em req.body
+app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser()); // lê os cookies e coloca em req.cookies
 
 // Arquivos do painel (HTML, CSS, JS do navegador) ficam na pasta public/
@@ -51,6 +57,7 @@ app.use("/api/atendimentos", exigirLogin, rotasAtendimentos);
 app.get("/api/eventos", exigirLogin, rotaEventos);
 app.use("/api/simulador", exigirLogin, rotasSimulador);
 app.use("/webhook/whatsapp", rotasWhatsapp); // sem login: quem chama é a Meta
+app.use("/webhook/twilio", rotasTwilio); // sem login: quem chama é a Twilio
 
 // Se alguma rota der erro inesperado, respondemos 500 sem derrubar o servidor
 app.use((erro, _req, res, _next) => {
@@ -63,5 +70,5 @@ app.listen(porta, () => {
   console.log(`Painel: http://localhost:${porta}`);
   console.log(`Simulador de WhatsApp: http://localhost:${porta}/simulador.html`);
   console.log(`IA (Gemini): ${iaLigada ? "ligada" : "MODO FALSO (sem GEMINI_API_KEY)"}`);
-  console.log(`WhatsApp: ${whatsappLigado ? "ligado" : "desligado (só simulador)"}`);
+  console.log(`WhatsApp (${provedor}): ${envioLigado ? "ligado" : "desligado (só simulador)"}`);
 });

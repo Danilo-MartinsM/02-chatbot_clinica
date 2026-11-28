@@ -1,0 +1,147 @@
+// ============================================================
+// twilio.js — WhatsApp pela TWILIO (alternativa à Meta direta).
+//
+// A Twilio revende a API OFICIAL do WhatsApp. Para testes, ela tem um
+// "sandbox": um número dela, já verificado, onde você entra mandando
+// um código ("join palavra-palavra") do seu celular. Assim dá para testar
+// sem CNPJ e sem a verificação da empresa na Meta.
+//
+// Mesmo fluxo da Meta, só muda o "formato" dos avisos:
+//   CHEGANDO: a Twilio chama POST /webhook/twilio (formulário, não JSON)
+//   STATUS:   a Twilio chama POST /webhook/twilio/status (entregue, lida, falhou)
+//   SAINDO:   nós chamamos a API REST da Twilio
+//
+// Ligar: no .env, WHATSAPP_PROVEDOR="twilio" + as variáveis TWILIO_* (veja o GUIA.md).
+// ============================================================
+import { Router } from "express";
+import crypto from "node:crypto";
+import { receberMensagemDoContato, atualizarStatusEntrega } from "./conversa.js";
+
+const SID = process.env.TWILIO_ACCOUNT_SID;
+const AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN;
+// Número do sandbox da Twilio (o "da clínica" no teste), ex.: +14155238886
+const NUMERO = process.env.TWILIO_WHATSAPP_NUMERO;
+// Endereço público do servidor (o do túnel), ex.: https://xxx.trycloudflare.com
+// Usado para pedir os avisos de status e para conferir a assinatura.
+const URL_PUBLICA = (process.env.TWILIO_URL_PUBLICA || "").replace(/\/$/, "");
+
+export const twilioLigado = Boolean(SID && AUTH_TOKEN && NUMERO);
+
+export const rotasTwilio = Router();
+
+// A Twilio escreve os números como "whatsapp:+558599999999".
+// No banco guardamos só os dígitos, igual à Meta: "558599999999".
+const soDigitos = (numero) => String(numero ?? "").replace(/\D/g, "");
+
+// ---------- 1. Mensagem chegando ----------
+rotasTwilio.post("/", (req, res) => {
+  if (!assinaturaValida(req)) return res.sendStatus(403);
+
+  // Resposta vazia em "TwiML" (o XML da Twilio) = "recebi, não responda nada agora".
+  // A resposta de verdade vai depois, pela API, quando a IA terminar.
+  res.type("text/xml").send("<Response></Response>");
+
+  const dados = req.body; // o express.urlencoded (server.js) transforma o formulário em objeto
+  const temMidia = Number(dados.NumMedia ?? 0) > 0;
+  const texto = dados.Body?.trim()
+    ? dados.Body
+    : temMidia
+      ? "[O contato enviou uma mídia; o sistema ainda só lê texto]"
+      : "[mensagem vazia]";
+
+  receberMensagemDoContato({
+    telefone: soDigitos(dados.WaId || dados.From),
+    texto,
+    nomePerfil: dados.ProfileName,
+    idExterno: dados.MessageSid, // evita processar a mesma mensagem duas vezes
+  }).catch((erro) => console.error("Erro ao processar mensagem da Twilio:", erro));
+});
+
+// ---------- 2. Avisos de status (enviada, entregue, lida, falhou) ----------
+// Mesmo nome de status do nosso sistema, só que no "idioma" da Twilio
+const STATUS_TWILIO = {
+  sent: "sent",
+  delivered: "delivered",
+  read: "read",
+  failed: "failed",
+  undelivered: "failed",
+};
+
+rotasTwilio.post("/status", (req, res) => {
+  if (!assinaturaValida(req)) return res.sendStatus(403);
+  res.sendStatus(204); // 204 = "ok, sem conteúdo"
+
+  const { MessageSid, MessageStatus, ErrorCode, ErrorMessage } = req.body;
+  const status = STATUS_TWILIO[MessageStatus];
+  if (!status) return; // "queued", "sending"... ignoramos
+  if (status === "failed") {
+    console.error(`[Twilio] Falha ao entregar ${MessageSid}: ${ErrorCode} ${ErrorMessage ?? ""}`);
+  }
+  // Reaproveita a MESMA função usada pela Meta (conversa.js)
+  atualizarStatusEntrega(
+    MessageSid,
+    status,
+    ErrorCode && `${ErrorCode} ${ErrorMessage ?? "(veja o código em twilio.com/docs/api/errors)"}`
+  ).catch((erro) => console.error("Erro ao atualizar status (Twilio):", erro));
+});
+
+// ---------- 3. Conferir que o aviso veio mesmo da Twilio ----------
+// A Twilio assina cada aviso: HMAC-SHA1 (com o Auth Token) de
+// "URL completa + cada campo do formulário em ordem alfabética (nome+valor)".
+function assinaturaValida(req) {
+  const recebida = req.get("x-twilio-signature") ?? "";
+  const texto = Object.keys(req.body ?? {})
+    .sort()
+    .reduce((acumulado, campo) => acumulado + campo + req.body[campo], urlCompleta(req));
+  const calculada = crypto.createHmac("sha1", AUTH_TOKEN ?? "").update(texto, "utf8").digest("base64");
+  return (
+    recebida.length === calculada.length &&
+    crypto.timingSafeEqual(Buffer.from(recebida), Buffer.from(calculada))
+  );
+}
+
+// A URL exatamente como a Twilio chamou. Atrás do túnel, o servidor recebe http,
+// mas a Twilio chamou https: por isso usamos o cabeçalho X-Forwarded-Proto.
+function urlCompleta(req) {
+  const base =
+    URL_PUBLICA || `${req.get("x-forwarded-proto") ?? req.protocol}://${req.get("host")}`;
+  return base + req.originalUrl;
+}
+
+// ---------- 4. Enviar uma mensagem ----------
+// Devolve no mesmo formato do whatsapp.js (Meta), para o conversa.js não
+// precisar saber qual dos dois está ligado.
+export async function enviarTextoTwilio(telefone, texto) {
+  if (!twilioLigado) {
+    console.log(`[Twilio desligada] Para ${telefone}: ${texto}`);
+    return null;
+  }
+
+  const formulario = new URLSearchParams({
+    From: `whatsapp:${NUMERO}`,
+    To: `whatsapp:+${telefone}`,
+    Body: texto,
+  });
+  // Pede à Twilio para avisar entregue/lida/falhou (só se soubermos o endereço público)
+  if (URL_PUBLICA) formulario.set("StatusCallback", `${URL_PUBLICA}/webhook/twilio/status`);
+
+  const resposta = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${SID}/Messages.json`, {
+    method: "POST",
+    headers: {
+      // "Basic" = usuário:senha em base64 (aqui: Account SID : Auth Token)
+      Authorization: "Basic " + Buffer.from(`${SID}:${AUTH_TOKEN}`).toString("base64"),
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: formulario,
+  });
+
+  const corpo = await resposta.json().catch(() => ({}));
+  if (!resposta.ok) {
+    console.error("Erro ao enviar pela Twilio:", resposta.status, JSON.stringify(corpo));
+    return {
+      statusEntrega: "FALHOU",
+      erroEntrega: `${corpo.code ?? resposta.status} ${corpo.message ?? ""}`.trim(),
+    };
+  }
+  return { idExterno: corpo.sid ?? null, statusEntrega: "ENVIADA" };
+}

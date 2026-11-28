@@ -15,10 +15,10 @@
 import { GoogleGenAI } from "@google/genai";
 
 const chave = process.env.GEMINI_API_KEY;
-const modelo = process.env.GEMINI_MODELO || "gemini-2.5-flash";
+const modelo = process.env.GEMINI_MODELO || "gemini-3.5-flash";
 // Modelo RESERVA: se o principal estourar o limite de pedidos por minuto (erro 429,
 // comum no plano gratuito), tentamos este, que tem uma cota separada.
-const modeloReserva = process.env.GEMINI_MODELO_RESERVA || "gemini-2.5-flash-lite";
+const modeloReserva = process.env.GEMINI_MODELO_RESERVA || "gemini-3.5-flash-lite";
 
 // Só cria o cliente se tiver chave. Sem chave = "modo falso" (veja lá embaixo).
 // apiVersion "v1beta": as instruções de sistema e o formato JSON só existem nessa versão da API

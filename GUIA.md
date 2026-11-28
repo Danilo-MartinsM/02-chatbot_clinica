@@ -133,7 +133,56 @@ crie um usuário do sistema, dê acesso ao app e gere um token com as permissõe
 
 ---
 
-## 4. Antes de usar de verdade (não é para o teste)
+## 4. WhatsApp pela Twilio (sandbox) — testar sem CNPJ, ~20 minutos
+
+A Twilio revende a API **oficial** do WhatsApp e tem um número de teste já verificado (o "sandbox").
+Você entra nele pelo seu celular e testa o sistema de ponta a ponta.
+
+### 4.1 Criar a conta
+1. Crie uma conta em **https://www.twilio.com/try-twilio** (conta de teste, com crédito grátis).
+   Ela pede para confirmar e-mail e um celular.
+2. No **Console**, em **Account Info**, copie o **Account SID** e o **Auth Token**.
+
+### 4.2 Entrar no sandbox pelo seu celular
+1. No Console: **Messaging → Try it out → Send a WhatsApp message**.
+2. A tela mostra o **número do sandbox** (ex.: +1 415 523 8886) e um código `join palavra-palavra`.
+3. Do seu WhatsApp, mande esse `join ...` para o número do sandbox. Deve chegar uma confirmação.
+   (A "entrada" vale por 72 h sem conversar; depois é só mandar o `join` de novo.)
+
+### 4.3 Preencher o `.env`
+```
+WHATSAPP_PROVEDOR="twilio"
+TWILIO_ACCOUNT_SID="(Account SID)"
+TWILIO_AUTH_TOKEN="(Auth Token)"
+TWILIO_WHATSAPP_NUMERO="+14155238886"   (o número do sandbox, com +)
+TWILIO_URL_PUBLICA="https://SEU-ENDERECO.trycloudflare.com"
+```
+Reinicie o `npm run dev`. No terminal deve aparecer `WhatsApp (twilio): ligado`.
+
+### 4.4 Túnel e webhook
+1. Rode o túnel (seção 3.3) e copie o endereço `https://...trycloudflare.com`
+   (coloque também no `TWILIO_URL_PUBLICA` e reinicie o servidor se ele mudou).
+2. No Console da Twilio: **Messaging → Try it out → Send a WhatsApp message → Sandbox settings**.
+3. Em **"When a message comes in"**: `https://SEU-ENDERECO.trycloudflare.com/webhook/twilio`, método **POST**.
+4. Em **"Status callback URL"** (se aparecer): `https://SEU-ENDERECO.trycloudflare.com/webhook/twilio/status`.
+5. **Save**.
+
+### 4.5 Testar
+Do seu celular, mande uma mensagem **inventada** para o número do sandbox.
+A IA responde no seu WhatsApp, a conversa aparece no painel e os ✓✓ mostram a entrega.
+
+| Problema | Causa provável |
+|---|---|
+| `403` no terminal ao chegar mensagem | `TWILIO_AUTH_TOKEN` errado, ou `TWILIO_URL_PUBLICA` diferente do endereço cadastrado na Twilio |
+| `Erro ao enviar pela Twilio: 401 ... 20003` | Account SID ou Auth Token errados |
+| `63015` / `63016` ao enviar | Seu número saiu do sandbox (mande o `join` de novo) ou passou a janela de 24 h |
+| Nada chega no painel | Túnel fechado / endereço mudou / URL sem `/webhook/twilio` |
+
+Para voltar para a Meta: `WHATSAPP_PROVEDOR="meta"` e reinicie o servidor.
+
+---
+
+## 5. Antes de usar de verdade (não é para o teste)
 - Hospedar num servidor com HTTPS (Bloco 8: Docker + deploy) em vez do túnel.
 - Gemini no plano pago e contrato/termos revisados para dados de saúde (LGPD).
 - Trocar as senhas do seed, guardar o banco com backup e criptografia.
