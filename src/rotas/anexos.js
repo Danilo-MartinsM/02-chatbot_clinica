@@ -1,0 +1,41 @@
+// ============================================================
+// rotas/anexos.js — abrir o ARQUIVO de uma mensagem (foto, áudio, PDF...).
+//
+//   GET /api/anexos/:mensagemId            → mostra no navegador (foto, áudio, vídeo, PDF)
+//   GET /api/anexos/:mensagemId?baixar=1   → baixa como arquivo
+//
+// Exige login (o app.js coloca o exigirLogin antes) e só abre arquivos de
+// conversas do MEU setor. É a única porta para a pasta de anexos (LGPD).
+// ============================================================
+import { Router } from "express";
+import { prisma } from "../db.js";
+import { caminhoDoAnexo } from "../anexos.js";
+
+export const rotasAnexos = Router();
+
+// Tipos que o navegador mostra com segurança. Os outros (Word, planilha, texto)
+// sempre BAIXAM: assim um arquivo nunca "roda" dentro do painel.
+const MOSTRAR_NA_TELA = /^(image\/(jpeg|png|webp)|audio\/|video\/|application\/pdf)/;
+
+rotasAnexos.get("/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  const mensagem = Number.isInteger(id)
+    ? await prisma.mensagem.findFirst({
+        // O setor vem do atendimento: conversa de outro setor = "não existe"
+        where: { id, anexoArquivo: { not: null }, atendimento: { setorId: req.atendente.setorId } },
+      })
+    : null;
+  if (!mensagem) return res.status(404).json({ erro: "Arquivo não encontrado." });
+
+  const baixar = req.query.baixar === "1" || !MOSTRAR_NA_TELA.test(mensagem.anexoMime);
+  // filename*=UTF-8''... = jeito certo de mandar nome com acento ("exame de sangue.pdf")
+  res.set({
+    "Content-Type": mensagem.anexoMime,
+    "Content-Disposition": `${baixar ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(mensagem.anexoNome ?? "arquivo")}`,
+    "Cache-Control": "private, max-age=3600", // "private": só o navegador de quem pediu guarda
+  });
+  // sendFile já entende "pedaços" (Range): dá para pular para o meio de um áudio ou vídeo
+  res.sendFile(caminhoDoAnexo(mensagem.anexoArquivo), (erro) => {
+    if (erro && !res.headersSent) res.status(404).json({ erro: "Arquivo não encontrado na pasta." });
+  });
+});

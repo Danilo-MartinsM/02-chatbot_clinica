@@ -20,10 +20,12 @@
 // Regra de ouro: quem é a atendente vem do COOKIE (req.atendente),
 // nunca do que o navegador manda.
 // ============================================================
-import { Router } from "express";
+import express, { Router } from "express";
 import { prisma } from "../db.js";
 import { emitir } from "../eventos.js";
-import { enviarMensagemDaAtendente, transferirAtendimento } from "../conversa.js";
+import { enviarMensagemDaAtendente, enviarAnexoDaAtendente, transferirAtendimento } from "../conversa.js";
+import { TAMANHO_MAXIMO } from "../anexos.js";
+import { recursos } from "../envio.js";
 import { registrar, registrarVisualizacao } from "../registro.js";
 
 export const rotasAtendimentos = Router();
@@ -213,6 +215,11 @@ rotasAtendimentos.get("/:id/mensagens", async (req, res) => {
       enviadaEm: m.enviadaEm,
       statusEntrega: m.statusEntrega, // ENVIADA / ENTREGUE / LIDA / FALHOU / null
       erroEntrega: m.erroEntrega,
+      tipo: m.tipo, // TEXTO / IMAGEM / AUDIO / VIDEO / DOCUMENTO / FIGURINHA
+      // O painel abre o arquivo por esta rota (com login), nunca pela pasta direto
+      anexo: m.anexoArquivo
+        ? { url: `/api/anexos/${m.id}`, mime: m.anexoMime, nome: m.anexoNome, tamanho: m.anexoTamanho }
+        : null,
     }))
   );
 });
@@ -231,6 +238,47 @@ rotasAtendimentos.post("/:id/mensagens", async (req, res) => {
 
   const mensagem = await enviarMensagemDaAtendente(a, req.atendente, texto);
   res.status(201).json({ id: mensagem.id });
+});
+
+// ---------- Enviar um ARQUIVO (foto, áudio gravado, PDF...) ----------
+// O navegador manda o arquivo "cru" no corpo (sem formulário), e os detalhes nos cabeçalhos:
+//   Content-Type: o tipo do arquivo (image/jpeg, audio/webm...)
+//   X-Nome-Arquivo: o nome original   X-Legenda: o texto embaixo (opcional)
+// (cabeçalho não aceita acento: o navegador manda com encodeURIComponent, e aqui desfazemos)
+// express.raw = "guarde o corpo como bytes" — só nesta rota, com o limite de 16 MB
+const lerArquivo = express.raw({ type: () => true, limit: TAMANHO_MAXIMO + 1024 });
+
+function decodificar(valor) {
+  try {
+    return decodeURIComponent(valor ?? "");
+  } catch {
+    return ""; // texto malformado: ignora
+  }
+}
+
+rotasAtendimentos.post("/:id/anexos", lerArquivo, async (req, res) => {
+  const a = await buscarDoMeuSetor(req, res);
+  if (!a) return;
+  if (!recursos.anexos) return res.status(400).json({ erro: "O WhatsApp ligado não envia arquivos." });
+  if (a.status !== "EM_ATENDIMENTO" || a.atendenteId !== req.atendente.id) {
+    return res.status(403).json({ erro: "Assuma o atendimento para responder." });
+  }
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ erro: "Arquivo vazio." });
+
+  const legenda = decodificar(req.get("x-legenda")).trim().slice(0, 1000);
+  try {
+    const mensagem = await enviarAnexoDaAtendente(
+      a,
+      req.atendente,
+      { buffer: req.body, mime: req.get("content-type"), nome: decodificar(req.get("x-nome-arquivo")) },
+      legenda
+    );
+    res.status(201).json({ id: mensagem.id });
+  } catch (erro) {
+    // Erros "esperados" (tipo não aceito, grande demais, áudio inválido) têm .status
+    if (erro.status) return res.status(erro.status).json({ erro: erro.message });
+    throw erro;
+  }
 });
 
 // ---------- Mudar o status ----------

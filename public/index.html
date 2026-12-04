@@ -123,6 +123,21 @@
       <section class="mensagens" id="area_mensagens" hidden></section>
 
       <!-- Campo de envio: só fica liberado para quem assumiu o atendimento -->
+      <!-- Arquivo escolhido, esperando o "Enviar" (com uma prévia; o texto do campo vira a legenda) -->
+      <div class="anexo-pendente" id="anexo-pendente" hidden>
+        <img class="anexo-pendente__previa" id="anexo-previa" alt="" hidden />
+        <span class="anexo-pendente__nome" id="anexo-nome"></span>
+        <button class="botao botao--icone" id="anexo-cancelar" type="button" title="Tirar o arquivo" aria-label="Tirar o arquivo">✕</button>
+      </div>
+
+      <!-- Gravando áudio: tempo + cancelar / enviar -->
+      <div class="gravacao" id="gravacao" hidden>
+        <span class="gravacao__ponto" aria-hidden="true"></span>
+        Gravando <span id="gravacao-tempo">0:00</span>
+        <button class="botao" id="gravacao-cancelar" type="button">Cancelar</button>
+        <button class="botao botao--principal" id="gravacao-enviar" type="button">Enviar áudio</button>
+      </div>
+
       <form class="envio" id="form_enviar" hidden>
         <!-- Respostas rápidas: o botão abre a lista; clicar numa coloca o texto no campo -->
         <div class="respostas">
@@ -131,6 +146,12 @@
           </button>
           <ul class="respostas__lista" id="lista-respostas" hidden></ul>
         </div>
+        <!-- 📎 Anexar: abre a janela de escolher arquivo (o <input type="file"> fica escondido) -->
+        <input type="file" id="arquivo-anexo" hidden
+          accept="image/jpeg,image/png,image/webp,audio/*,video/mp4,video/3gpp,application/pdf,.doc,.docx,.xls,.xlsx,.txt" />
+        <button class="botao botao--icone" id="botao-anexar" type="button" title="Anexar foto ou arquivo" aria-label="Anexar foto ou arquivo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z"/></svg>
+        </button>
         <!-- textarea (e não input) para aceitar várias linhas.
              Enter envia; Shift+Enter pula linha (como no WhatsApp Web). -->
         <textarea
@@ -140,6 +161,10 @@
           placeholder="Escreva uma mensagem"
           autocomplete="off"
         ></textarea>
+        <!-- 🎤 Gravar áudio (sai no WhatsApp como mensagem de voz) -->
+        <button class="botao botao--icone" id="botao-gravar" type="button" title="Gravar áudio" aria-label="Gravar áudio">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5.3-3a5.3 5.3 0 0 1-10.6 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-1.7z"/></svg>
+        </button>
         <button class="botao botao--principal" type="submit">Enviar</button>
       </form>
 
@@ -191,6 +216,7 @@
 
     <!-- ui.js primeiro: modais e toasts usados pelo script.js -->
     <script src="ui.js"></script>
+    <script src="midia.js"></script>
     <script src="script.js"></script>
   </body>
 </html>

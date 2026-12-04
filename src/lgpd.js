@@ -11,6 +11,7 @@
 // ============================================================
 import { prisma } from "./db.js";
 import { registrar } from "./registro.js";
+import { apagarAnexo } from "./anexos.js";
 
 // Junta TUDO o que o sistema guarda sobre um contato, num objeto só
 export async function exportarDadosDoContato(contatoId) {
@@ -51,7 +52,8 @@ export async function exportarDadosDoContato(contatoId) {
 // sem nenhum contato e sem nenhum atendimento também são apagados.
 // $transaction = tudo ou nada: se der erro no meio, nada é apagado.
 export async function apagarDadosDoContato(contatoId) {
-  return prisma.$transaction(async (tx) => {
+  const arquivos = []; // anexos a apagar da pasta depois que o banco confirmar
+  const resultado = await prisma.$transaction(async (tx) => {
     const contato = await tx.contato.findUnique({
       where: { id: contatoId },
       include: { vinculos: true, atendimentos: { select: { id: true, pacienteId: true } } },
@@ -64,6 +66,7 @@ export async function apagarDadosDoContato(contatoId) {
       ...contato.atendimentos.map((a) => a.pacienteId).filter(Boolean),
     ]);
 
+    arquivos.push(...(await arquivosDasConversas(tx, idsAtendimentos)));
     const { count: mensagens } = await tx.mensagem.deleteMany({
       where: { atendimentoId: { in: idsAtendimentos } },
     });
@@ -74,6 +77,23 @@ export async function apagarDadosDoContato(contatoId) {
 
     return { atendimentos: idsAtendimentos.length, mensagens, pacientes: pacientesApagados };
   });
+  await apagarArquivos(arquivos);
+  return resultado;
+}
+
+// Fotos, áudios e documentos das conversas (os arquivos ficam numa pasta, fora do banco)
+async function arquivosDasConversas(tx, idsAtendimentos) {
+  const comAnexo = await tx.mensagem.findMany({
+    where: { atendimentoId: { in: idsAtendimentos }, anexoArquivo: { not: null } },
+    select: { anexoArquivo: true },
+  });
+  return comAnexo.map((m) => m.anexoArquivo);
+}
+
+// Os arquivos só são apagados DEPOIS que o banco confirmou (se algo der errado
+// no banco, nada foi apagado e os arquivos continuam lá)
+async function apagarArquivos(arquivos) {
+  for (const arquivo of arquivos) await apagarAnexo(arquivo);
 }
 
 // Apaga, da lista, os pacientes que não têm mais vínculo nem atendimento
@@ -90,6 +110,7 @@ async function apagarPacientesSemLigacao(tx, idsPacientes) {
 export async function limparAntigos(dias) {
   const limite = new Date(Date.now() - dias * 24 * 60 * 60 * 1000);
 
+  const arquivos = [];
   const resultado = await prisma.$transaction(async (tx) => {
     const antigos = await tx.atendimento.findMany({
       where: { status: "FECHADO", fechadoEm: { lt: limite } }, // lt = "menor que" (antes de)
@@ -98,6 +119,7 @@ export async function limparAntigos(dias) {
     if (!antigos.length) return { atendimentos: 0, contatos: 0 };
 
     const ids = antigos.map((a) => a.id);
+    arquivos.push(...(await arquivosDasConversas(tx, ids)));
     await tx.mensagem.deleteMany({ where: { atendimentoId: { in: ids } } });
     await tx.atendimento.deleteMany({ where: { id: { in: ids } } });
 
@@ -116,6 +138,7 @@ export async function limparAntigos(dias) {
     await apagarPacientesSemLigacao(tx, [...idsPacientes]);
     return { atendimentos: ids.length, contatos: semAtendimento.length };
   });
+  await apagarArquivos(arquivos);
 
   if (resultado.atendimentos) {
     registrar(null, "limpeza_automatica", {

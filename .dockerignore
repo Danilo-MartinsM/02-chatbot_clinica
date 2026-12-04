@@ -12,3 +12,6 @@ MENTORIA.md
 .wwebjs_auth/
 .wwebjs_cache/
 .env.whatsapp-web.local
+
+uploads/
+uploads-teste/

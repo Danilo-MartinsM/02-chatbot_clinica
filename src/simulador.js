@@ -5,9 +5,10 @@
 // caminho de uma mensagem real (receberMensagemDoContato).
 // Exige login, para ninguém de fora usar.
 // ============================================================
-import { Router } from "express";
+import express, { Router } from "express";
 import { prisma } from "./db.js";
 import { receberMensagemDoContato } from "./conversa.js";
+import { TAMANHO_MAXIMO } from "./anexos.js";
 
 export const rotasSimulador = Router();
 
@@ -58,8 +59,40 @@ rotasSimulador.get("/conversa", async (req, res) => {
   res.json(
     (atendimento?.mensagens ?? []).map((m) => ({
       remetente: m.remetente,
-      texto: m.remetente === "ATENDENTE" ? `*${m.atendente?.nome}:* ${m.texto}` : m.texto,
+      texto: m.remetente === "ATENDENTE" && m.texto ? `*${m.atendente?.nome}:* ${m.texto}` : m.texto,
       enviadaEm: m.enviadaEm,
+      tipo: m.tipo,
+      anexo: m.anexoArquivo ? { url: `/api/anexos/${m.id}`, mime: m.anexoMime, nome: m.anexoNome } : null,
     }))
   );
 });
+
+// POST /api/simulador/anexo?telefone=...&setorId=...  (corpo = o arquivo, "cru")
+// O "contato" do simulador manda uma foto, áudio ou documento.
+// Cabeçalhos: Content-Type (tipo do arquivo), X-Nome-Arquivo e X-Legenda (com encodeURIComponent)
+rotasSimulador.post(
+  "/anexo",
+  express.raw({ type: () => true, limit: TAMANHO_MAXIMO + 1024 }),
+  async (req, res) => {
+    const telefone = String(req.query.telefone ?? "").replace(/\D/g, "");
+    if (!telefone || !Buffer.isBuffer(req.body) || !req.body.length) {
+      return res.status(400).json({ erro: "Informe telefone e arquivo." });
+    }
+    const ler = (cabecalho) => {
+      try {
+        return decodeURIComponent(req.get(cabecalho) ?? "");
+      } catch {
+        return "";
+      }
+    };
+    await receberMensagemDoContato({
+      telefone,
+      texto: ler("x-legenda").trim(),
+      anexo: { buffer: req.body, mime: req.get("content-type"), nome: ler("x-nome-arquivo") },
+      setorId: Number(req.query.setorId) || undefined,
+      nomePerfil: ler("x-nome-perfil") || undefined,
+      canal: "SIMULADOR",
+    });
+    res.json({ ok: true });
+  }
+);

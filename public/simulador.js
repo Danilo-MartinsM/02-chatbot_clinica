@@ -41,10 +41,18 @@ async function carregar() {
     balao.classList.add("balao");
     // Do ponto de vista do celular: as minhas (CONTATO) à direita
     if (mensagem.remetente === "CONTATO") balao.classList.add("balao--atendente");
-    const texto = document.createElement("p");
-    texto.classList.add("balao__texto");
-    texto.textContent = mensagem.texto;
-    balao.appendChild(texto);
+    // Foto, áudio, documento (o mesmo desenho do painel: midia.js)
+    const anexo = montarAnexo(mensagem);
+    if (anexo) {
+      balao.appendChild(anexo);
+      balao.classList.add("balao--com-anexo");
+    }
+    if (mensagem.texto || !anexo) {
+      const texto = document.createElement("p");
+      texto.classList.add("balao__texto");
+      texto.textContent = mensagem.texto;
+      balao.appendChild(texto);
+    }
     area.appendChild(balao);
   }
   if (estavaNoFim) area.scrollTop = area.scrollHeight;
@@ -78,6 +86,29 @@ form.addEventListener("submit", async function (evento) {
 });
 
 campoTelefone.addEventListener("change", carregar);
+
+// 📎 O "familiar" manda um arquivo: vai "cru" no corpo; o texto do campo vira a legenda
+const entradaArquivo = document.querySelector("#sim-arquivo");
+document.querySelector("#sim-anexar").addEventListener("click", () => entradaArquivo.click());
+entradaArquivo.addEventListener("change", async () => {
+  const arquivo = entradaArquivo.files[0];
+  entradaArquivo.value = "";
+  if (!arquivo) return;
+  const consulta = new URLSearchParams({ telefone: campoTelefone.value, setorId: campoNumero.value });
+  await fetch(`/api/simulador/anexo?${consulta}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": arquivo.type || "application/octet-stream",
+      "X-Nome-Arquivo": encodeURIComponent(arquivo.name),
+      "X-Legenda": encodeURIComponent(campoTexto.value.trim()),
+      "X-Nome-Perfil": encodeURIComponent(document.querySelector("#sim-nome").value),
+    },
+    body: arquivo,
+  });
+  campoTexto.value = "";
+  await carregar();
+  area.scrollTop = area.scrollHeight;
+});
 campoNumero.addEventListener("change", carregar);
 
 // Primeiro os números (o carregar precisa saber qual está escolhido), depois a conversa.

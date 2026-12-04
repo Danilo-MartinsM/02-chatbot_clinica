@@ -11,6 +11,7 @@ import { rotasRespostas, rotasConfiguracoesAdmin } from "./rotas/configuracoes.j
 import { rotasAtendimentos } from "./rotas/atendimentos.js";
 import { rotasSetoresAdmin } from "./rotas/setores.js";
 import { rotasMetricas } from "./rotas/metricas.js";
+import { rotasAnexos } from "./rotas/anexos.js";
 import { rotasWhatsapp } from "./whatsapp.js";
 import { rotasTwilio } from "./twilio.js";
 import { rotasSimulador } from "./simulador.js";
@@ -29,7 +30,7 @@ app.use((_req, res, next) => {
   res.set({
     // Só carrega scripts, estilos e imagens do PRÓPRIO servidor (bloqueia código injetado)
     "Content-Security-Policy":
-      "default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; " +
+      "default-src 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self'; " +
       "connect-src 'self'; media-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
     "X-Content-Type-Options": "nosniff", // não "adivinha" o tipo dos arquivos
     "X-Frame-Options": "DENY", // ninguém coloca o painel dentro de outro site (golpe do clique)
@@ -77,6 +78,7 @@ app.use("/api/atendimentos", exigirLogin, rotasAtendimentos);
 app.get("/api/eventos", exigirLogin, rotaEventos);
 app.use("/api/admin", exigirLogin, exigirAdmin, rotasAdmin, rotasConfiguracoesAdmin, rotasSetoresAdmin);
 app.use("/api/respostas-rapidas", exigirLogin, rotasRespostas);
+app.use("/api/anexos", exigirLogin, rotasAnexos); // fotos, áudios e documentos das conversas
 app.use("/api/metricas", exigirLogin, rotasMetricas); // cada setor vê o seu; admin escolhe
 // O simulador é só para testes: em produção fica desligado, a não ser que SIMULADOR="1"
 export const simuladorLigado =
@@ -86,7 +88,12 @@ if (process.env.WHATSAPP_PROVEDOR !== "web") app.use("/webhook/whatsapp", rotasW
 if (process.env.WHATSAPP_PROVEDOR !== "web") app.use("/webhook/twilio", rotasTwilio); // sem login: quem chama é a Twilio
 
 // Se alguma rota der erro inesperado, respondemos 500 sem derrubar o servidor
+// (Erros "do pedido", como arquivo grande demais (413), voltam com o código e uma mensagem clara)
 app.use((erro, _req, res, _next) => {
+  if (erro.status >= 400 && erro.status < 500) {
+    const mensagem = erro.status === 413 ? "Arquivo grande demais (máximo 16 MB)." : "Pedido inválido.";
+    return res.status(erro.status).json({ erro: mensagem });
+  }
   console.error(erro);
   res.status(500).json({ erro: "Erro interno." });
 });

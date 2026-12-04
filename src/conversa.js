@@ -13,7 +13,9 @@
 import { prisma } from "./db.js";
 import { emitir } from "./eventos.js";
 import { perguntarIA } from "./ia.js";
-import { enviarTexto } from "./envio.js"; // Meta ou Twilio, conforme o .env
+import { enviarTexto, enviarAnexo } from "./envio.js"; // Meta, Twilio ou WhatsApp Web, conforme o .env
+import { salvarAnexo, lerAnexo, mimeLimpo } from "./anexos.js";
+import { webmParaOgg } from "./audio-ogg.js";
 import {
   detectarSinais,
   juntarDados,
@@ -59,9 +61,11 @@ export function receberMensagemDoContato(dados) {
 
 // canal: "WHATSAPP" (mensagem real) ou "SIMULADOR" (página de testes)
 // setorId: só o simulador usa, para escolher "para qual número" o contato escreveu
+// anexo (opcional): { buffer, mime, nome } — foto, áudio, documento... (o texto vira a legenda)
 async function processarMensagem({
   telefone,
-  texto,
+  texto = "",
+  anexo,
   nomePerfil,
   phoneNumberId,
   setorId,
@@ -102,8 +106,18 @@ async function processarMensagem({
     });
   }
 
+  // Com anexo: guarda o arquivo na pasta e os dados dele na mensagem.
+  // Tipo não aceito (ex.: um .exe): vira um aviso em texto, para a atendente saber.
+  let camposAnexo = {};
+  if (anexo) {
+    try {
+      camposAnexo = await salvarAnexo(anexo.buffer, anexo.mime, anexo.nome);
+    } catch (erro) {
+      texto = `[O contato enviou um arquivo que o sistema não aceita: ${erro.message}]` + (texto ? ` ${texto}` : "");
+    }
+  }
   await prisma.mensagem.create({
-    data: { atendimentoId: atendimento.id, remetente: "CONTATO", texto, idExterno },
+    data: { atendimentoId: atendimento.id, remetente: "CONTATO", texto, idExterno, ...camposAnexo },
   });
   // Avisa o setor que CUIDA da conversa (pode não ser o do número)
   emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
@@ -227,6 +241,40 @@ export async function enviarMensagemDaAtendente(atendimento, atendente, texto) {
 }
 
 // ============================================================
+// A atendente envia um ARQUIVO (foto, áudio gravado, PDF...) pelo painel
+// ============================================================
+// anexo: { buffer, mime, nome }  legenda: texto opcional embaixo da foto/documento
+export async function enviarAnexoDaAtendente(atendimento, atendente, anexo, legenda = "") {
+  let { buffer, mime, nome } = anexo;
+  // Áudio gravado no Chrome vem em WebM, que o WhatsApp não aceita: troca a "caixa" para Ogg
+  if (mimeLimpo(mime) === "audio/webm") {
+    try {
+      buffer = webmParaOgg(buffer);
+    } catch (erro) {
+      // Áudio estragado é erro do PEDIDO (400), não do servidor (500)
+      throw Object.assign(new Error(`Não foi possível ler o áudio gravado: ${erro.message}`), { status: 400 });
+    }
+    mime = "audio/ogg";
+    nome = String(nome || "audio").replace(/\.webm$/i, "") + ".ogg";
+  }
+  const campos = await salvarAnexo(buffer, mime, nome); // lança erro se o tipo não for aceito
+
+  const mensagem = await prisma.mensagem.create({
+    data: {
+      atendimentoId: atendimento.id,
+      remetente: "ATENDENTE",
+      atendenteId: atendente.id,
+      texto: legenda,
+      ...campos,
+    },
+  });
+  // A legenda sai com o nome da atendente, como nas mensagens de texto
+  await enviarERegistrar(atendimento, mensagem, legenda ? `*${atendente.nome}:* ${legenda}` : "");
+  emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
+  return mensagem;
+}
+
+// ============================================================
 // Transferir a conversa para outro setor
 // ============================================================
 // Quem chama é a rota PATCH /api/atendimentos/:id/transferir, que já conferiu
@@ -289,11 +337,17 @@ async function enviarERegistrar(atendimento, mensagem, texto) {
   const numero =
     atendimento.setorEntrada ??
     (await prisma.setor.findUnique({ where: { id: atendimento.setorEntradaId } }));
-  const resultado = await enviarTexto(
-    numero.whatsappPhoneNumberId,
-    atendimento.contato.telefone,
-    texto
-  );
+  // Com anexo: manda o arquivo (o texto vai como legenda); sem anexo: só o texto
+  const resultado =
+    mensagem.tipo && mensagem.tipo !== "TEXTO"
+      ? await enviarAnexo(numero.whatsappPhoneNumberId, atendimento.contato.telefone, {
+          buffer: await lerAnexo(mensagem.anexoArquivo),
+          mime: mensagem.anexoMime,
+          nome: mensagem.anexoNome,
+          tipo: mensagem.tipo,
+          legenda: texto,
+        })
+      : await enviarTexto(numero.whatsappPhoneNumberId, atendimento.contato.telefone, texto);
   if (!resultado) return; // WhatsApp desligado no .env
   await prisma.mensagem.update({ where: { id: mensagem.id }, data: resultado });
 }

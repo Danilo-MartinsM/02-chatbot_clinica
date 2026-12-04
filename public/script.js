@@ -36,6 +36,9 @@ const formBusca = document.querySelector("#form-busca");
 const campoBusca = document.querySelector("#campo-busca");
 const botaoEnviar = formEnvio.querySelector('button[type="submit"]');
 const botaoRespostas = document.querySelector("#botao-respostas");
+const botaoAnexar = document.querySelector("#botao-anexar");
+const botaoGravar = document.querySelector("#botao-gravar");
+const entradaArquivo = document.querySelector("#arquivo-anexo");
 const listaRespostas = document.querySelector("#lista-respostas");
 
 const NOMES_PERFIL = { FAMILIAR: "Familiar", MEDICO: "Médico", PACIENTE: "Paciente" };
@@ -168,7 +171,13 @@ function montarBalao(mensagem) {
   if (mensagem.remetente === "SISTEMA") balao.classList.add("balao--sistema");
 
   balao.appendChild(criarElemento("span", "balao__autor", mensagem.autor));
-  balao.appendChild(criarElemento("p", "balao__texto", mensagem.texto));
+  // Foto, áudio, vídeo ou documento (midia.js); o texto embaixo vira a legenda
+  const anexo = montarAnexo(mensagem);
+  if (anexo) {
+    balao.appendChild(anexo);
+    balao.classList.add("balao--com-anexo");
+  }
+  if (mensagem.texto || !anexo) balao.appendChild(criarElemento("p", "balao__texto", mensagem.texto));
 
   // Hora + situação da entrega no WhatsApp (só nas mensagens que nós enviamos)
   const marca = MARCAS_ENTREGA[mensagem.statusEntrega] ?? "";
@@ -270,6 +279,8 @@ async function carregarContagem() {
 }
 
 function abrirAtendimento(id) {
+  // Trocou de conversa: o arquivo escolhido e a gravação eram para a ANTERIOR
+  if (id !== atendimentoAberto) limparEnvioPendente();
   atendimentoAberto = id;
   // Marca o item aberto na lista ("apaga todas, acende a clicada")
   carregarLista();
@@ -342,6 +353,9 @@ async function carregarConversa({ rolarAteOFim = false } = {}) {
   campoEnvio.disabled = !comigo;
   botaoEnviar.disabled = !comigo;
   botaoRespostas.disabled = !comigo;
+  botaoAnexar.disabled = !comigo || gravando();
+  botaoGravar.disabled = !comigo || gravando();
+  if (!comigo) tirarAnexoPendente();
   if (!comigo) listaRespostas.hidden = true;
   if (comigo) campoEnvio.placeholder = "Escreva uma mensagem (Enter envia, Shift+Enter pula linha)";
   else if (encerrado) campoEnvio.placeholder = "Atendimento encerrado: só leitura";
@@ -668,6 +682,7 @@ document.querySelector("#botao-apagar-contato").addEventListener("click", async 
 // Volta a direita para o "Escolha uma conversa"
 function fecharConversa() {
   atendimentoAberto = null;
+  limparEnvioPendente();
   document.querySelector("#conversa-vazia").hidden = false;
   document.querySelector("#conversa-cabecalho").hidden = true;
   areaMensagens.hidden = true;
@@ -679,6 +694,14 @@ function fecharConversa() {
 formEnvio.addEventListener("submit", async function (evento) {
   evento.preventDefault();
   const texto = campoEnvio.value.trim();
+  // Tem arquivo escolhido? Manda o arquivo, e o texto vai como legenda
+  if (arquivoPendente) {
+    const arquivo = arquivoPendente;
+    tirarAnexoPendente();
+    campoEnvio.value = "";
+    await enviarArquivo(arquivo, arquivo.name, texto);
+    return;
+  }
   if (texto === "") {
     campoEnvio.value = "";
     return;
@@ -702,6 +725,164 @@ campoEnvio.addEventListener("keydown", (evento) => {
     evento.preventDefault(); // não pula linha
     formEnvio.requestSubmit(); // dispara o "submit" do formulário
   }
+});
+
+// ============================================================
+// ANEXOS: escolher arquivo (📎), colar foto (Ctrl+V), arrastar e soltar, gravar áudio (🎤)
+// ============================================================
+const TAMANHO_MAXIMO = 16 * 1024 * 1024; // o mesmo limite do servidor
+let arquivoPendente = null; // arquivo escolhido, esperando o "Enviar"
+let urlPrevia = null; // endereço temporário da prévia da foto (blob:...)
+
+// Manda o arquivo "cru" ao servidor; os detalhes vão nos cabeçalhos
+// (encodeURIComponent: cabeçalho não aceita acento)
+async function enviarArquivo(blob, nome, legenda = "") {
+  if (blob.size > TAMANHO_MAXIMO) return mostrarToast("Arquivo maior que 16 MB.", "erro");
+  mostrarToast("Enviando arquivo...", "info", 2000);
+  try {
+    const resposta = await fetch(`/api/atendimentos/${atendimentoAberto}/anexos`, {
+      method: "POST",
+      headers: {
+        "Content-Type": blob.type || "application/octet-stream",
+        "X-Nome-Arquivo": encodeURIComponent(nome || "arquivo"),
+        "X-Legenda": encodeURIComponent(legenda),
+      },
+      body: blob,
+    });
+    const dados = await resposta.json().catch(() => ({}));
+    if (!resposta.ok) throw new Error(dados.erro || "Não foi possível enviar o arquivo.");
+    await carregarConversa({ rolarAteOFim: true });
+  } catch (erro) {
+    mostrarToast(erro.message, "erro");
+  }
+}
+
+// Guarda o arquivo escolhido e mostra a prévia em cima do campo
+function escolherArquivo(arquivo) {
+  if (!arquivo || botaoAnexar.disabled) return;
+  if (arquivo.size > TAMANHO_MAXIMO) return mostrarToast("Arquivo maior que 16 MB.", "erro");
+  tirarAnexoPendente();
+  arquivoPendente = arquivo;
+  const previa = document.querySelector("#anexo-previa");
+  if (arquivo.type.startsWith("image/")) {
+    urlPrevia = URL.createObjectURL(arquivo); // endereço temporário só deste navegador
+    previa.src = urlPrevia;
+    previa.hidden = false;
+  }
+  document.querySelector("#anexo-nome").textContent = `${arquivo.name} (${formatarTamanho(arquivo.size)})`;
+  document.querySelector("#anexo-pendente").hidden = false;
+  campoEnvio.placeholder = "Legenda (opcional) — Enter envia";
+  campoEnvio.focus();
+}
+
+function tirarAnexoPendente() {
+  arquivoPendente = null;
+  if (urlPrevia) URL.revokeObjectURL(urlPrevia); // libera a memória da prévia
+  urlPrevia = null;
+  const previa = document.querySelector("#anexo-previa");
+  previa.hidden = true;
+  previa.removeAttribute("src");
+  document.querySelector("#anexo-pendente").hidden = true;
+  entradaArquivo.value = ""; // permite escolher o mesmo arquivo de novo
+}
+
+botaoAnexar.addEventListener("click", () => entradaArquivo.click());
+entradaArquivo.addEventListener("change", () => escolherArquivo(entradaArquivo.files[0]));
+document.querySelector("#anexo-cancelar").addEventListener("click", () => {
+  tirarAnexoPendente();
+  campoEnvio.placeholder = "Escreva uma mensagem (Enter envia, Shift+Enter pula linha)";
+});
+
+// Colar uma foto copiada (print da tela, foto de outro programa): Ctrl+V no campo
+campoEnvio.addEventListener("paste", (evento) => {
+  const arquivo = evento.clipboardData?.files?.[0];
+  if (arquivo) {
+    evento.preventDefault();
+    escolherArquivo(arquivo);
+  }
+});
+
+// Arrastar um arquivo do computador e soltar na conversa
+areaMensagens.addEventListener("dragover", (evento) => {
+  if (!botaoAnexar.disabled && evento.dataTransfer?.types.includes("Files")) evento.preventDefault();
+});
+areaMensagens.addEventListener("drop", (evento) => {
+  evento.preventDefault();
+  escolherArquivo(evento.dataTransfer?.files?.[0]);
+});
+
+// Descarta arquivo escolhido e gravação em andamento (ao fechar ou trocar de conversa)
+function limparEnvioPendente() {
+  tirarAnexoPendente();
+  if (gravando()) pararGravacao(false);
+}
+
+// ---------- Gravar áudio ----------
+// MediaRecorder = o "gravador" do navegador. O Chrome grava em WebM (o servidor
+// troca para Ogg, que o WhatsApp aceita); o Firefox já grava em Ogg.
+let gravador = null;
+let pedacos = [];
+let relogioGravacao = null;
+const gravando = () => gravador?.state === "recording";
+
+function formatoDeAudio() {
+  for (const tipo of ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm"]) {
+    if (window.MediaRecorder?.isTypeSupported(tipo)) return tipo;
+  }
+  return "";
+}
+
+botaoGravar.addEventListener("click", async () => {
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    return mostrarToast("Este navegador não grava áudio.", "erro");
+  }
+  let microfone;
+  try {
+    // O navegador pergunta à atendente se pode usar o microfone (só na 1ª vez)
+    microfone = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    return mostrarToast("Sem permissão para usar o microfone.", "erro");
+  }
+  pedacos = [];
+  gravador = new MediaRecorder(microfone, { mimeType: formatoDeAudio() });
+  gravador.addEventListener("dataavailable", (e) => e.data.size && pedacos.push(e.data));
+  gravador.start();
+
+  // Mostra a barra "Gravando 0:12" e esconde o formulário enquanto grava
+  const inicio = Date.now();
+  const tempo = document.querySelector("#gravacao-tempo");
+  tempo.textContent = "0:00";
+  relogioGravacao = setInterval(() => {
+    const s = Math.floor((Date.now() - inicio) / 1000);
+    tempo.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  }, 500);
+  document.querySelector("#gravacao").hidden = false;
+  formEnvio.hidden = true;
+});
+
+// Para o gravador e devolve o áudio (ou null se cancelou)
+function pararGravacao(enviar) {
+  return new Promise((resolver) => {
+    if (!gravador) return resolver(null);
+    const g = gravador;
+    g.addEventListener("stop", () => {
+      g.stream.getTracks().forEach((faixa) => faixa.stop()); // desliga o microfone (some o ícone do navegador)
+      resolver(enviar ? new Blob(pedacos, { type: g.mimeType }) : null);
+    });
+    g.stop();
+    gravador = null;
+    clearInterval(relogioGravacao);
+    document.querySelector("#gravacao").hidden = true;
+    formEnvio.hidden = false;
+  });
+}
+
+document.querySelector("#gravacao-cancelar").addEventListener("click", () => pararGravacao(false));
+document.querySelector("#gravacao-enviar").addEventListener("click", async () => {
+  const audio = await pararGravacao(true);
+  if (!audio?.size) return mostrarToast("Gravação vazia.", "erro");
+  const extensao = audio.type.includes("ogg") ? "ogg" : "webm";
+  await enviarArquivo(audio, `audio.${extensao}`);
 });
 
 // ---------- Respostas rápidas ----------
@@ -863,6 +1044,8 @@ function ouvirEventos() {
 // ============================================================
 async function iniciar() {
   eu = await api("/api/eu"); // se não tiver login, o api() manda para login.html
+  // Só mostra 📎 e 🎤 se o WhatsApp ligado consegue enviar arquivos
+  botaoAnexar.hidden = botaoGravar.hidden = !eu.recursos?.anexos;
   const rotuloProvedor = { web: "WhatsApp: teste por QR Code", meta: "WhatsApp: API da Meta", twilio: "WhatsApp: Twilio" };
   document.querySelector("#whatsapp-provedor").textContent = rotuloProvedor[eu.whatsappProvedor] || "WhatsApp: reinicie o servidor para identificar o provedor";
   document.querySelector("#usuario-nome").textContent = `${eu.nome} · ${eu.setor}`;

@@ -58,19 +58,9 @@ rotasWhatsapp.post("/", (req, res) => {
       const nomePerfil = valor.contacts?.[0]?.profile?.name;
 
       for (const msg of valor.messages ?? []) {
-        // Por enquanto só lemos TEXTO. Áudio, foto etc. viram um aviso.
-        const texto =
-          msg.type === "text"
-            ? msg.text.body
-            : `[O contato enviou ${msg.type}; o sistema ainda só lê texto]`;
-
-        receberMensagemDoContato({
-          telefone: msg.from,
-          texto,
-          nomePerfil,
-          phoneNumberId,
-          idExterno: msg.id,
-        }).catch((erro) => console.error("Erro ao processar mensagem do WhatsApp:", erro));
+        receberDaMeta(msg, { nomePerfil, phoneNumberId }).catch((erro) =>
+          console.error("Erro ao processar mensagem do WhatsApp:", erro)
+        );
       }
       // valor.statuses = avisos sobre as mensagens que NÓS enviamos.
       // A Meta aceita o envio na hora, mas "entregue", "lida" ou "falhou" só chegam
@@ -89,6 +79,46 @@ rotasWhatsapp.post("/", (req, res) => {
     }
   }
 });
+
+// Tipos de mídia que a Meta manda (o nome do campo é o próprio tipo: msg.image, msg.audio...)
+const TIPOS_MIDIA = ["image", "audio", "video", "document", "sticker"];
+
+// Uma mensagem que chegou: texto ou mídia
+async function receberDaMeta(msg, { nomePerfil, phoneNumberId }) {
+  const base = { telefone: msg.from, nomePerfil, phoneNumberId, idExterno: msg.id };
+
+  if (msg.type === "text") {
+    return receberMensagemDoContato({ ...base, texto: msg.text.body });
+  }
+  if (TIPOS_MIDIA.includes(msg.type)) {
+    const midia = msg[msg.type]; // { id, mime_type, caption?, filename? }
+    try {
+      const buffer = await baixarMidiaMeta(midia.id);
+      return receberMensagemDoContato({
+        ...base,
+        texto: midia.caption ?? "",
+        anexo: { buffer, mime: midia.mime_type, nome: midia.filename },
+      });
+    } catch (erro) {
+      console.error("Não foi possível baixar a mídia da Meta:", erro.message);
+      return receberMensagemDoContato({ ...base, texto: `[O contato enviou ${msg.type}, mas o arquivo não pôde ser baixado]` });
+    }
+  }
+  // Localização, contato, botão... ainda não: vira um aviso para a atendente
+  return receberMensagemDoContato({ ...base, texto: `[O contato enviou ${msg.type}; o sistema ainda não mostra esse tipo]` });
+}
+
+// A Meta não manda o arquivo no aviso: manda só um ID. Com ele, pedimos o
+// endereço (válido por 5 minutos) e baixamos — sempre com o token.
+export async function baixarMidiaMeta(idMidia) {
+  const cabecalho = { Authorization: `Bearer ${TOKEN}` };
+  const info = await fetch(`https://graph.facebook.com/${VERSAO}/${idMidia}`, { headers: cabecalho });
+  if (!info.ok) throw new Error(`Meta respondeu ${info.status} ao pedir a mídia.`);
+  const { url } = await info.json();
+  const arquivo = await fetch(url, { headers: cabecalho });
+  if (!arquivo.ok) throw new Error(`Meta respondeu ${arquivo.status} ao baixar a mídia.`);
+  return Buffer.from(await arquivo.arrayBuffer());
+}
 
 // Compara a assinatura enviada pela Meta com a que nós calculamos.
 function assinaturaValida(req) {
@@ -118,18 +148,18 @@ export async function enviarTexto(phoneNumberIdDoSetor, telefone, texto) {
     return null;
   }
 
+  return mandarParaMeta(phoneNumberId, { to: telefone, type: "text", text: { body: texto } });
+}
+
+// Manda qualquer tipo de mensagem (texto, imagem, áudio...) e traduz a resposta
+async function mandarParaMeta(phoneNumberId, mensagem) {
   const resposta = await fetch(`https://graph.facebook.com/${VERSAO}/${phoneNumberId}/messages`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${TOKEN}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      to: telefone,
-      type: "text",
-      text: { body: texto },
-    }),
+    body: JSON.stringify({ messaging_product: "whatsapp", ...mensagem }),
   });
 
   const corpo = await resposta.json().catch(() => ({}));
@@ -140,4 +170,40 @@ export async function enviarTexto(phoneNumberIdDoSetor, telefone, texto) {
     return { statusEntrega: "FALHOU", erroEntrega: `${erro.code ?? resposta.status} ${erro.message ?? ""}`.trim() };
   }
   return { idExterno: corpo.messages?.[0]?.id ?? null, statusEntrega: "ENVIADA" };
+}
+
+// ---------- 4. Enviar um ARQUIVO (foto, áudio, documento...) ----------
+// Dois passos: (1) sobe o arquivo para a Meta e recebe um ID; (2) manda a mensagem com esse ID.
+const TIPO_NA_META = { IMAGEM: "image", AUDIO: "audio", VIDEO: "video", DOCUMENTO: "document", FIGURINHA: "sticker" };
+
+export async function enviarAnexoMeta(phoneNumberIdDoSetor, telefone, { buffer, mime, nome, tipo, legenda }) {
+  const phoneNumberId = phoneNumberIdDoSetor || process.env.WHATSAPP_PHONE_NUMBER_ID;
+  if (!whatsappLigado || !phoneNumberId) {
+    console.log(`[WhatsApp desligado] Para ${telefone}: arquivo ${nome}`);
+    return null;
+  }
+
+  // (1) Upload: um "formulário com arquivo" (multipart). FormData e Blob já vêm no Node.
+  const formulario = new FormData();
+  formulario.set("messaging_product", "whatsapp");
+  formulario.set("type", mime);
+  formulario.set("file", new Blob([buffer], { type: mime }), nome);
+  const envio = await fetch(`https://graph.facebook.com/${VERSAO}/${phoneNumberId}/media`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${TOKEN}` },
+    body: formulario,
+  });
+  const subiu = await envio.json().catch(() => ({}));
+  if (!envio.ok || !subiu.id) {
+    const erro = subiu.error ?? {};
+    console.error("Erro ao subir arquivo para a Meta:", envio.status, JSON.stringify(subiu));
+    return { statusEntrega: "FALHOU", erroEntrega: `${erro.code ?? envio.status} ${erro.message ?? "falha no upload"}`.trim() };
+  }
+
+  // (2) A mensagem. Áudio e figurinha não aceitam legenda; documento leva o nome do arquivo.
+  const tipoMeta = TIPO_NA_META[tipo] ?? "document";
+  const conteudo = { id: subiu.id };
+  if (legenda && !["audio", "sticker"].includes(tipoMeta)) conteudo.caption = legenda;
+  if (tipoMeta === "document") conteudo.filename = nome;
+  return mandarParaMeta(phoneNumberId, { to: telefone, type: tipoMeta, [tipoMeta]: conteudo });
 }

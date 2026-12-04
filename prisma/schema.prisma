@@ -41,6 +41,16 @@ enum StatusEntrega {
   FALHOU
 }
 
+// O que a mensagem carrega (o "texto" vira a legenda quando tem anexo)
+enum TipoMensagem {
+  TEXTO
+  IMAGEM
+  AUDIO
+  VIDEO
+  DOCUMENTO // PDF, Word, planilha...
+  FIGURINHA // sticker
+}
+
 enum Canal {
   WHATSAPP
   SIMULADOR
@@ -214,7 +224,14 @@ model Mensagem {
   remetente     Remetente
   atendenteId   Int? // quem escreveu, se remetente = ATENDENTE
   atendente     Atendente?  @relation(fields: [atendenteId], references: [id])
-  texto         String
+  texto         String // com anexo, é a legenda (pode ser "")
+  tipo          TipoMensagem @default(TEXTO)
+  // Anexo: o arquivo fica numa pasta do servidor (uploads/), NUNCA na pasta pública.
+  // Só se abre pela rota /api/anexos/:id, que exige login e confere o setor (LGPD).
+  anexoArquivo  String? // nome do arquivo NA PASTA (aleatório, ex.: "3f2a...9c.jpg")
+  anexoMime     String? // tipo do arquivo (ex.: "image/jpeg", "application/pdf")
+  anexoNome     String? // nome original, para baixar (ex.: "exame.pdf")
+  anexoTamanho  Int? // em bytes
   enviadaEm     DateTime    @default(now())
   // ID da mensagem no WhatsApp: a Meta às vezes reenvia o mesmo aviso,
   // e com isso evitamos salvar a mesma mensagem duas vezes.

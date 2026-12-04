@@ -45,20 +45,32 @@ rotasTwilio.post("/", (req, res) => {
   res.type("text/xml").send("<Response></Response>");
 
   const dados = req.body; // o express.urlencoded (server.js) transforma o formulário em objeto
-  const temMidia = Number(dados.NumMedia ?? 0) > 0;
-  const texto = dados.Body?.trim()
-    ? dados.Body
-    : temMidia
-      ? "[O contato enviou uma mídia; o sistema ainda só lê texto]"
-      : "[mensagem vazia]";
+  receberDaTwilio(dados).catch((erro) => console.error("Erro ao processar mensagem da Twilio:", erro));
+});
 
-  receberMensagemDoContato({
+// Texto e, se tiver, a 1ª mídia (a Twilio manda o ENDEREÇO do arquivo, que baixamos com a senha da conta)
+async function receberDaTwilio(dados) {
+  const base = {
     telefone: soDigitos(dados.WaId || dados.From),
-    texto,
     nomePerfil: dados.ProfileName,
     idExterno: dados.MessageSid, // evita processar a mesma mensagem duas vezes
-  }).catch((erro) => console.error("Erro ao processar mensagem da Twilio:", erro));
-});
+  };
+  const texto = dados.Body?.trim() ?? "";
+  if (Number(dados.NumMedia ?? 0) > 0 && dados.MediaUrl0) {
+    try {
+      const resposta = await fetch(dados.MediaUrl0, {
+        headers: { Authorization: "Basic " + Buffer.from(`${SID}:${AUTH_TOKEN}`).toString("base64") },
+      });
+      if (!resposta.ok) throw new Error(`Twilio respondeu ${resposta.status}`);
+      const buffer = Buffer.from(await resposta.arrayBuffer());
+      return receberMensagemDoContato({ ...base, texto, anexo: { buffer, mime: dados.MediaContentType0 } });
+    } catch (erro) {
+      console.error("Não foi possível baixar a mídia da Twilio:", erro.message);
+      return receberMensagemDoContato({ ...base, texto: `[O contato enviou uma mídia que não pôde ser baixada] ${texto}`.trim() });
+    }
+  }
+  return receberMensagemDoContato({ ...base, texto: texto || "[mensagem vazia]" });
+}
 
 // ---------- 2. Avisos de status (enviada, entregue, lida, falhou) ----------
 // Mesmo nome de status do nosso sistema, só que no "idioma" da Twilio

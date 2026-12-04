@@ -18,6 +18,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { prisma } from "./db.js";
 import { registrar } from "./registro.js";
+import { recursos } from "./envio.js";
 
 const NOME_COOKIE = "sessao";
 const DURACAO_HORAS = 12; // um turno de trabalho
@@ -155,7 +156,9 @@ rotasAuth.get("/eu", exigirLogin, async (req, res) => {
     precisaTrocarSenha: req.atendente.precisaTrocarSenha,
     setorId: setor.id,
     setor: setor.nome,
-      whatsappProvedor: (process.env.WHATSAPP_PROVEDOR || "meta").toLowerCase(),
+    whatsappProvedor: (process.env.WHATSAPP_PROVEDOR || "meta").toLowerCase(),
+    // O que o WhatsApp ligado consegue fazer (o painel mostra só os botões que funcionam)
+    recursos,
   });
 });
 

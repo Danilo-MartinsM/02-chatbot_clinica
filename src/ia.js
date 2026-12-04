@@ -13,6 +13,7 @@
 //   - se é urgente, se pediram humano, se terminou a triagem
 // ============================================================
 import { GoogleGenAI } from "@google/genai";
+import { textoParaIA } from "./anexos.js";
 
 const chave = process.env.GEMINI_API_KEY;
 const modelo = process.env.GEMINI_MODELO || "gemini-3.5-flash";
@@ -107,9 +108,10 @@ function montarHistorico(mensagens) {
     const ultimo = turnos[turnos.length - 1];
     // Duas mensagens seguidas da mesma pessoa viram um turno só
     if (ultimo && ultimo.role === role) {
-      ultimo.parts[0].text += "\n" + mensagem.texto;
+      ultimo.parts[0].text += "\n" + textoParaIA(mensagem);
     } else {
-      turnos.push({ role, parts: [{ text: mensagem.texto }] });
+      // Com anexo, a IA vê só uma descrição ("[enviou uma foto]"), nunca o arquivo (LGPD)
+      turnos.push({ role, parts: [{ text: textoParaIA(mensagem) }] });
     }
   }
   return turnos;

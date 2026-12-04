@@ -23,7 +23,12 @@ export function localizarNavegador({ env = process.env, plataforma = process.pla
   }
   throw new Error("Navegador não encontrado. Execute: npm run browser:whatsapp-web. Ou configure WHATSAPP_TESTE_BROWSER_PATH no arquivo local.");
 }
-export function criarAdaptadorWeb({ client, permitidos, receber, setorId, diagnosticar = (texto) => console.log(`[WhatsApp teste] ${texto}`) }) {
+// Tipos de mensagem do WhatsApp Web que o sistema aceita (texto + mídias)
+const TIPOS_MIDIA_WEB = new Set(["image", "video", "audio", "ptt", "document", "sticker"]);
+
+// MessageMedia: a "classe" da biblioteca para montar um arquivo a enviar (vem por parâmetro
+// para os testes poderem usar uma de mentira)
+export function criarAdaptadorWeb({ client, permitidos, receber, setorId, MessageMedia, diagnosticar = (texto) => console.log(`[WhatsApp teste] ${texto}`) }) {
   let pronto = false;
   const destinos = new Map();
   client.on("ready", () => { pronto = true; console.log("WhatsApp de teste conectado."); });
@@ -43,7 +48,11 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, diagno
     if (!pronto) { diagnosticar("Mensagem ignorada: conexão ainda não está pronta."); return; }
     if (msg.fromMe) { diagnosticar("Mensagem ignorada: enviada pelo próprio número conectado. Use outro celular autorizado."); return; }
     if (!/@(c\.us|lid)$/.test(msg.from)) { diagnosticar("Mensagem ignorada: grupo, status ou canal."); return; }
-    if (msg.type !== "chat" || !msg.body?.trim()) { diagnosticar("Mensagem ignorada: este teste recebe somente texto."); return; }
+    const ehMidia = msg.hasMedia && TIPOS_MIDIA_WEB.has(msg.type);
+    if (!ehMidia && (msg.type !== "chat" || !msg.body?.trim())) {
+      diagnosticar(`Mensagem ignorada: tipo "${msg.type}" ainda não é mostrado no painel.`);
+      return;
+    }
     let telefone = msg.from.endsWith("@c.us") ? msg.from.split("@")[0] : null;
     if (!telefone) {
       const pares = await client.getContactLidAndPhone([msg.from]);
@@ -57,7 +66,21 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, diagno
     }
     diagnosticar(`Texto recebido de ${numeroMascarado}; encaminhando ao setor ${setorId}.`);
     destinos.set(telefone, msg.from);
-    await receber({ telefone, texto: msg.body, setorId, idExterno: `web:${msg.id._serialized}` });
+    let anexo;
+    if (ehMidia) {
+      // downloadMedia: { mimetype, data (o arquivo em base64), filename }
+      const midia = await msg.downloadMedia();
+      if (midia?.data) anexo = { buffer: Buffer.from(midia.data, "base64"), mime: midia.mimetype, nome: midia.filename };
+      else diagnosticar("Não foi possível baixar a mídia (o celular pode ter apagado).");
+    }
+    // Numa mídia, o "body" é a legenda
+    await receber({
+      telefone,
+      texto: anexo ? msg.body ?? "" : msg.body || "[mídia que não pôde ser baixada]",
+      ...(anexo && { anexo }), // só manda o campo quando tem anexo
+      setorId,
+      idExterno: `web:${msg.id._serialized}`,
+    });
     diagnosticar("Processamento concluído; atendimento disponível no painel.");
   }
 
@@ -68,6 +91,22 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, diagno
       if (!pronto) return { statusEntrega: "FALHOU", erroEntrega: "WhatsApp de teste desconectado." };
       try {
         const msg = await client.sendMessage(destinos.get(telefone) || `${telefone}@c.us`, texto);
+        return { idExterno: `web:${msg.id._serialized}`, statusEntrega: "ENVIADA" };
+      } catch (erro) {
+        return { statusEntrega: "FALHOU", erroEntrega: erro.message };
+      }
+    },
+    async enviarAnexo(telefone, { buffer, mime, nome, tipo, legenda }) {
+      if (!permitidos.has(telefone)) return { statusEntrega: "FALHOU", erroEntrega: "Número fora da lista de testes." };
+      if (!pronto) return { statusEntrega: "FALHOU", erroEntrega: "WhatsApp de teste desconectado." };
+      try {
+        const midia = new MessageMedia(mime, buffer.toString("base64"), nome);
+        const msg = await client.sendMessage(destinos.get(telefone) || `${telefone}@c.us`, midia, {
+          caption: legenda || undefined,
+          sendAudioAsVoice: tipo === "AUDIO" && mime === "audio/ogg", // áudio gravado = mensagem de voz
+          sendMediaAsDocument: tipo === "DOCUMENTO",
+          sendMediaAsSticker: tipo === "FIGURINHA",
+        });
         return { idExterno: `web:${msg.id._serialized}`, statusEntrega: "ENVIADA" };
       } catch (erro) {
         return { statusEntrega: "FALHOU", erroEntrega: erro.message };
@@ -92,7 +131,13 @@ export async function iniciarWhatsappWeb(receber) {
     puppeteer: { headless: true, executablePath },
   });
   const permitidos = new Set((process.env.WHATSAPP_TESTE_NUMEROS || "").split(",").map((n) => n.trim()).filter(Boolean));
-  adaptador = criarAdaptadorWeb({ client, permitidos, receber, setorId: Number(process.env.WHATSAPP_TESTE_SETOR_ID) });
+  adaptador = criarAdaptadorWeb({
+    client,
+    permitidos,
+    receber,
+    setorId: Number(process.env.WHATSAPP_TESTE_SETOR_ID),
+    MessageMedia: whatsapp.MessageMedia,
+  });
   client.on("qr", (codigo) => {
     console.log("No celular: WhatsApp > Aparelhos conectados > Conectar aparelho.");
     qr.generate(codigo, { small: true });
@@ -102,6 +147,10 @@ export async function iniciarWhatsappWeb(receber) {
 
 export async function enviarTextoWeb(telefone, texto) {
   return adaptador ? adaptador.enviar(telefone, texto) : { statusEntrega: "FALHOU", erroEntrega: "WhatsApp de teste ainda não iniciou." };
+}
+
+export async function enviarAnexoWeb(telefone, anexo) {
+  return adaptador ? adaptador.enviarAnexo(telefone, anexo) : { statusEntrega: "FALHOU", erroEntrega: "WhatsApp de teste ainda não iniciou." };
 }
 
 export async function pararWhatsappWeb() {

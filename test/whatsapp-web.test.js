@@ -69,3 +69,34 @@ test("WEB: configuração exige lista e setor e recusa produção", () => {
   assert.ok(conferirConfiguracao({ ...env, WHATSAPP_TESTE_NUMEROS: "" }).erros.length);
   assert.ok(conferirConfiguracao({ ...env, WHATSAPP_TESTE_SETOR_ID: "" }).erros.length);
 });
+
+test("WEB: recebe foto (com legenda) e manda áudio gravado como mensagem de voz", async () => {
+  const client = new EventEmitter();
+  const recebidas = [], enviadas = [];
+  client.sendMessage = async (...args) => { enviadas.push(args); return { id: { _serialized: "saida" } }; };
+  // MessageMedia de mentira: guarda o que recebeu
+  class MessageMedia { constructor(mimetype, data, filename) { Object.assign(this, { mimetype, data, filename }); } }
+  const adaptador = criarAdaptadorWeb({ client, permitidos: new Set(["5585999999999"]), receber: async (m) => recebidas.push(m), setorId: 2, MessageMedia, diagnosticar: () => {} });
+  client.emit("ready");
+
+  await adaptador.processar({
+    from: "5585999999999@c.us", type: "image", hasMedia: true, body: "exame de ontem", id: { _serialized: "foto1" },
+    downloadMedia: async () => ({ mimetype: "image/jpeg", data: Buffer.from("JPEG!").toString("base64"), filename: null }),
+  });
+  assert.equal(recebidas[0].texto, "exame de ontem");
+  assert.equal(recebidas[0].anexo.mime, "image/jpeg");
+  assert.equal(recebidas[0].anexo.buffer.toString(), "JPEG!");
+
+  const r = await adaptador.enviarAnexo("5585999999999", { buffer: Buffer.from("OGG"), mime: "audio/ogg", nome: "audio.ogg", tipo: "AUDIO", legenda: "" });
+  assert.equal(r.statusEntrega, "ENVIADA");
+  const [destino, midia, opcoes] = enviadas[0];
+  assert.equal(destino, "5585999999999@c.us");
+  assert.equal(midia.mimetype, "audio/ogg");
+  assert.equal(Buffer.from(midia.data, "base64").toString(), "OGG");
+  assert.equal(opcoes.sendAudioAsVoice, true);
+
+  // Número fora da lista de testes: nunca envia
+  const fora = await adaptador.enviarAnexo("5511000000000", { buffer: Buffer.from("x"), mime: "image/png", nome: "a.png", tipo: "IMAGEM" });
+  assert.equal(fora.statusEntrega, "FALHOU");
+  assert.equal(enviadas.length, 1);
+});
