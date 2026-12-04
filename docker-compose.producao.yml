@@ -35,6 +35,9 @@ services:
       NODE_ENV: production
       CONFIAR_PROXY: "1" # quem fala com a internet é o Caddy, na frente do app
       DATABASE_URL: postgresql://clinica:${SENHA_BANCO}@banco:5432/clinica
+    # Anexos das conversas (dados de saúde!) num volume: sobrevivem às atualizações do sistema
+    volumes:
+      - dados_anexos:/app/uploads
     depends_on:
       banco:
         condition: service_healthy
@@ -60,3 +63,4 @@ services:
 volumes:
   dados_banco:
   dados_caddy:
+  dados_anexos:

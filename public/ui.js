@@ -109,7 +109,7 @@ function abrirModal({
   modalErro.hidden = true;
 
   modalCampo.hidden = !campo;
-  modalCampo.value = "";
+  modalCampo.value = campo?.inicial ?? ""; // "inicial": o campo já abre preenchido (ex.: editar)
   if (campo) {
     modalCampo.type = campo.tipo ?? "text";
     modalCampo.placeholder = campo.placeholder ?? "";
@@ -202,12 +202,12 @@ function escolherOpcao({ titulo, mensagem, textoBotao, opcoes, placeholder }) {
 }
 
 // Pede um texto → o texto digitado, ou null se cancelou
-function pedirTexto({ titulo, mensagem, textoBotao, perigo, tipo, placeholder, minimo, exigir }) {
+function pedirTexto({ titulo, mensagem, textoBotao, perigo, tipo, placeholder, minimo, exigir, inicial }) {
   return abrirModal({
     titulo,
     mensagem,
     textoBotao,
     perigo,
-    campo: { tipo, placeholder, minimo, exigir },
+    campo: { tipo, placeholder, minimo, exigir, inicial },
   });
 }

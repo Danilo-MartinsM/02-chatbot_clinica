@@ -18,6 +18,8 @@
 let statusAtual = "AGUARDANDO"; // começa na fila
 let atendimentoAberto = null; // id da conversa aberta na direita (ou null)
 let contatoAberto = null; // id do contato da conversa aberta (para os botões de LGPD)
+let estouAtendendo = false; // a conversa aberta está COMIGO? (libera responder, reagir, editar...)
+const mensagensNaTela = new Map(); // id → mensagem, das que estão desenhadas agora
 let conversaQueEuTransferi = null; // para não avisar "saiu do seu setor" de uma transferência minha
 let eu = null; // quem está logada (nome, admin...)
 
@@ -82,7 +84,9 @@ async function api(caminho, opcoes = {}) {
 
 function criarElemento(tag, classe, texto) {
   const elemento = document.createElement(tag);
-  if (classe) elemento.classList.add(classe); // classe vazia daria erro, então só se tiver
+  // Aceita várias classes separadas por espaço ("avatar avatar--grande"): o classList.add
+  // recebe uma por vez, então quebramos o texto. Classe vazia daria erro, então só se tiver.
+  if (classe) elemento.classList.add(...classe.split(" ").filter(Boolean));
   elemento.textContent = texto; // textContent: seguro, nunca executa código
   return elemento;
 }
@@ -114,12 +118,50 @@ function formatarHora(data) {
 }
 
 // Um <li> da lista. Mesma estrutura da tarefa 2.5, com dados reais.
+// Foto redonda do contato. Sem foto (ou a foto não carregou): as iniciais ("MS" de Maria Souza).
+function montarAvatar(atendimento, classeExtra = "") {
+  const avatar = criarElemento("span", `avatar ${classeExtra}`.trim(), "");
+  avatar.setAttribute("aria-hidden", "true"); // decorativo: o nome já está escrito do lado
+  const iniciais = () => {
+    // Só letras: "Dr. Carlos Lima" → "CL"; telefone (só números) → ícone de pessoa
+    const palavras = String(atendimento.nome ?? "").split(/\s+/).filter((p) => /\p{L}/u.test(p) && !/^dr[a]?\.?$/i.test(p));
+    avatar.textContent = palavras.length
+      ? (palavras[0][0] + (palavras.length > 1 ? palavras.at(-1)[0] : "")).toUpperCase()
+      : "👤";
+  };
+  if (atendimento.foto) {
+    const img = document.createElement("img");
+    img.src = atendimento.foto;
+    img.alt = "";
+    img.loading = "lazy";
+    img.addEventListener("error", () => {
+      img.remove();
+      iniciais();
+    });
+    avatar.appendChild(img);
+  } else {
+    iniciais();
+  }
+  return avatar;
+}
+
+// "~Mari 🌸": o nome do PERFIL do WhatsApp, quando é diferente do nome que a pessoa informou
+function nomeDoPerfilDiferente(atendimento) {
+  const perfil = atendimento.nomePerfil?.trim();
+  return perfil && perfil !== atendimento.nome ? `~${perfil}` : "";
+}
+
 function montarItem(atendimento) {
   const item = criarElemento("li", "conversa-item", "");
   if (atendimento.id === atendimentoAberto) item.classList.add("conversa-item--aberta");
+  item.appendChild(montarAvatar(atendimento));
+  const corpo = criarElemento("div", "conversa-item__corpo", "");
 
   const linha1 = criarElemento("div", "conversa-item__linha", "");
-  linha1.appendChild(criarElemento("span", "conversa-item__nome", atendimento.nome));
+  const nome = criarElemento("span", "conversa-item__nome", atendimento.nome);
+  const nomeNoWhatsapp = nomeDoPerfilDiferente(atendimento);
+  if (nomeNoWhatsapp) nome.appendChild(criarElemento("span", "nome-perfil", ` ${nomeNoWhatsapp}`));
+  linha1.appendChild(nome);
   // Na fila: "há quanto tempo". No histórico: "quando foi encerrado".
   const tempo =
     atendimento.status === "FECHADO" ? formatarDataHora(atendimento.desde) : formatarEspera(atendimento.desde);
@@ -143,8 +185,9 @@ function montarItem(atendimento) {
     linha2.appendChild(criarElemento("span", "etiqueta-urgente", "URGENTE"));
   }
 
-  item.appendChild(linha1);
-  item.appendChild(linha2);
+  corpo.appendChild(linha1);
+  corpo.appendChild(linha2);
+  item.appendChild(corpo);
 
   // NOVO (tarefa 2.8): clicar no item abre a conversa na direita
   item.addEventListener("click", function () {
@@ -165,23 +208,38 @@ function mostrarLista(lista) {
 
 // Um balão da conversa. remetente decide a classe (lado e cor).
 function montarBalao(mensagem) {
+  mensagensNaTela.set(mensagem.id, mensagem); // para o menu de ações (acoes.js) achar a mensagem
   const balao = criarElemento("div", "balao", "");
+  balao.dataset.id = mensagem.id; // para "ir até a mensagem citada"
   if (mensagem.remetente === "IA") balao.classList.add("balao--ia");
   if (mensagem.remetente === "ATENDENTE") balao.classList.add("balao--atendente");
   if (mensagem.remetente === "SISTEMA") balao.classList.add("balao--sistema");
+  if (mensagem.apagada) balao.classList.add("balao--apagada");
+
+  // Modo "Selecionar": uma caixinha de marcar em cada balão (acoes.js)
+  prepararSelecao(balao, mensagem);
 
   balao.appendChild(criarElemento("span", "balao__autor", mensagem.autor));
-  // Foto, áudio, vídeo ou documento (midia.js); o texto embaixo vira a legenda
-  const anexo = montarAnexo(mensagem);
-  if (anexo) {
-    balao.appendChild(anexo);
-    balao.classList.add("balao--com-anexo");
+  if (mensagem.encaminhada) balao.appendChild(criarElemento("span", "balao__encaminhada", "↪ Encaminhada"));
+  // Respondendo "citando" outra mensagem: um quadrinho com ela em cima (clicar leva até ela)
+  if (mensagem.respondeA) balao.appendChild(montarCitacao(mensagem.respondeA));
+
+  if (mensagem.apagada) {
+    balao.appendChild(criarElemento("p", "balao__texto balao__texto--apagada", "🚫 Mensagem apagada"));
+  } else {
+    // Foto, áudio, vídeo ou documento (midia.js); o texto embaixo vira a legenda
+    const anexo = montarAnexo(mensagem);
+    if (anexo) {
+      balao.appendChild(anexo);
+      balao.classList.add("balao--com-anexo");
+    }
+    if (mensagem.texto || !anexo) balao.appendChild(criarElemento("p", "balao__texto", mensagem.texto));
   }
-  if (mensagem.texto || !anexo) balao.appendChild(criarElemento("p", "balao__texto", mensagem.texto));
 
   // Hora + situação da entrega no WhatsApp (só nas mensagens que nós enviamos)
   const marca = MARCAS_ENTREGA[mensagem.statusEntrega] ?? "";
-  const hora = criarElemento("span", "balao__hora", `${formatarHora(mensagem.enviadaEm)} ${marca}`);
+  const editada = mensagem.editada && !mensagem.apagada ? "editada · " : "";
+  const hora = criarElemento("span", "balao__hora", `${editada}${formatarHora(mensagem.enviadaEm)} ${marca}`);
   if (mensagem.statusEntrega === "FALHOU") {
     balao.classList.add("balao--falhou");
     hora.textContent += mensagem.erroEntrega
@@ -192,6 +250,10 @@ function montarBalao(mensagem) {
   }
   if (mensagem.statusEntrega === "LIDA") hora.classList.add("balao__hora--lida");
   balao.appendChild(hora);
+
+  // Reações (👍 ❤️...) num "selinho" embaixo do balão, e a setinha ▾ do menu de ações
+  if (mensagem.reacoes?.length) balao.appendChild(montarReacoes(mensagem.reacoes));
+  prepararMenu(balao, mensagem);
   return balao;
 }
 
@@ -319,10 +381,16 @@ async function carregarConversa({ rolarAteOFim = false } = {}) {
   document.querySelector("#conversa-vazia").hidden = true;
   document.querySelector("#conversa-cabecalho").hidden = false;
   areaMensagens.hidden = false;
-  formEnvio.hidden = false;
+  // Gravando áudio ou selecionando mensagens: o formulário fica escondido (tem outra barra no lugar)
+  formEnvio.hidden = gravando() || modoSelecao;
 
   // --- Cabeçalho ---
-  document.querySelector("#conversa-nome").textContent = atendimento.nome;
+  // Topo da conversa: foto + nome (+ "~nome do perfil", se for diferente)
+  const titulo = document.querySelector("#conversa-nome");
+  titulo.textContent = atendimento.nome;
+  const perfilDiferente = nomeDoPerfilDiferente({ ...atendimento, nomePerfil: atendimento.contato.nomePerfil });
+  if (perfilDiferente) titulo.appendChild(criarElemento("span", "nome-perfil", ` ${perfilDiferente}`));
+  document.querySelector("#conversa-avatar").replaceChildren(montarAvatar(atendimento, "avatar--grande"));
   const perfil = NOMES_PERFIL[atendimento.perfil] ?? "Perfil a definir";
   const paciente = atendimento.paciente?.nome ?? atendimento.dados.nomePaciente;
   const encerrado = atendimento.status === "FECHADO";
@@ -350,6 +418,8 @@ async function carregarConversa({ rolarAteOFim = false } = {}) {
   document.querySelector("#botao-transferir").hidden = !podeTransferir;
 
   // --- Campo de envio: liberado só para quem assumiu (trava de atendimento) ---
+  estouAtendendo = comigo;
+  if (!comigo) cancelarResposta(); // não está mais comigo: some a barra "Respondendo a..."
   campoEnvio.disabled = !comigo;
   botaoEnviar.disabled = !comigo;
   botaoRespostas.disabled = !comigo;
@@ -368,6 +438,7 @@ async function carregarConversa({ rolarAteOFim = false } = {}) {
   const estavaNoFim =
     areaMensagens.scrollHeight - areaMensagens.scrollTop - areaMensagens.clientHeight < 40;
   areaMensagens.innerHTML = "";
+  mensagensNaTela.clear();
   for (const mensagem of mensagens) {
     areaMensagens.appendChild(montarBalao(mensagem));
   }
@@ -391,6 +462,7 @@ function preencherDrawer(atendimento) {
   const contato = document.querySelector("#drawer-contato");
   contato.innerHTML = "";
   mostrarDado(contato, "Nome", atendimento.contato.nome);
+  mostrarDado(contato, "Nome no WhatsApp", atendimento.contato.nomePerfil);
   mostrarDado(contato, "Telefone", atendimento.contato.telefone);
   mostrarDado(contato, "Perfil", NOMES_PERFIL[atendimento.contato.tipo]);
   mostrarDado(contato, "Parentesco", atendimento.parentesco);
@@ -605,6 +677,7 @@ function textoParaTitular(d) {
     "",
     "== SEUS DADOS DE CONTATO ==",
     `Nome: ${d.contato.nome ?? "-"}`,
+    `Nome no perfil do WhatsApp: ${d.contato.nomePerfil ?? "-"}`,
     `Telefone: ${d.contato.telefone}`,
     `Primeiro contato: ${data(d.contato.desde)}`,
   ];
@@ -709,9 +782,10 @@ formEnvio.addEventListener("submit", async function (evento) {
   try {
     await api(`/api/atendimentos/${atendimentoAberto}/mensagens`, {
       method: "POST",
-      corpo: { texto },
+      corpo: { texto, respondeA: respondendoA?.id }, // respondendoA: barra "Respondendo a..." (acoes.js)
     });
     campoEnvio.value = "";
+    cancelarResposta();
     await carregarConversa({ rolarAteOFim: true });
     // Sem toast de sucesso aqui: o balão novo na conversa já mostra que foi enviado
   } catch (erro) {
@@ -746,11 +820,13 @@ async function enviarArquivo(blob, nome, legenda = "") {
         "Content-Type": blob.type || "application/octet-stream",
         "X-Nome-Arquivo": encodeURIComponent(nome || "arquivo"),
         "X-Legenda": encodeURIComponent(legenda),
+        ...(respondendoA && { "X-Responde-A": String(respondendoA.id) }),
       },
       body: blob,
     });
     const dados = await resposta.json().catch(() => ({}));
     if (!resposta.ok) throw new Error(dados.erro || "Não foi possível enviar o arquivo.");
+    cancelarResposta();
     await carregarConversa({ rolarAteOFim: true });
   } catch (erro) {
     mostrarToast(erro.message, "erro");
@@ -815,6 +891,8 @@ areaMensagens.addEventListener("drop", (evento) => {
 function limparEnvioPendente() {
   tirarAnexoPendente();
   if (gravando()) pararGravacao(false);
+  cancelarResposta();
+  sairDaSelecao();
 }
 
 // ---------- Gravar áudio ----------

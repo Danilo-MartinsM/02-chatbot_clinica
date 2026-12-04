@@ -29,7 +29,13 @@ export async function exportarDadosDoContato(contatoId) {
 
   return {
     geradoEm: new Date().toISOString(),
-    contato: { nome: contato.nome, telefone: contato.telefone, perfil: contato.tipo, desde: contato.criadoEm },
+    contato: {
+      nome: contato.nome,
+      nomePerfil: contato.nomePerfil, // o nome do perfil do WhatsApp também é um dado guardado
+      telefone: contato.telefone,
+      perfil: contato.tipo,
+      desde: contato.criadoEm,
+    },
     pacientes: contato.vinculos.map((v) => ({
       parentesco: v.parentesco,
       nome: v.paciente.nome,
@@ -59,6 +65,7 @@ export async function apagarDadosDoContato(contatoId) {
       include: { vinculos: true, atendimentos: { select: { id: true, pacienteId: true } } },
     });
     if (!contato) return null;
+    if (contato.fotoArquivo) arquivos.push(contato.fotoArquivo); // a foto do perfil também some
 
     const idsAtendimentos = contato.atendimentos.map((a) => a.id);
     const idsPacientes = new Set([

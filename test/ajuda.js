@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../src/db.js";
 import { app } from "../src/app.js";
 import { zerarTentativas } from "../src/auth.js";
+import { aguardarFilas } from "../src/conversa.js";
 
 export const SENHA = "senha-de-teste";
 
@@ -16,6 +17,8 @@ if (!process.env.DATABASE_URL?.includes("clinica_teste")) {
 
 // Apaga tudo e cria o básico: 1 setor e 2 atendentes (juliana = admin, fernanda = atendente)
 export async function prepararBanco() {
+  // Os webhooks respondem "ok" na hora e processam DEPOIS: espera terminar antes de apagar tudo
+  await aguardarFilas();
   zerarTentativas(); // o limite de login erradas começa do zero em cada teste
   // TRUNCATE = esvazia as tabelas de uma vez; RESTART IDENTITY = os ids voltam para 1
   await prisma.$executeRawUnsafe(

@@ -168,3 +168,41 @@ test("ANEXOS: a IA recebe só uma descrição da foto, e apagar o contato (LGPD)
   await apagarDadosDoContato(a.contatoId);
   await assert.rejects(access(caminhoDoAnexo(foto.anexoArquivo))); // sumiu da pasta
 });
+
+test("PERFIL: nome do WhatsApp atualiza a cada mensagem; foto salva 1x por dia e só o setor vê", async () => {
+  const { receberMensagemDoContato, aguardarFilas } = await import("../src/conversa.js");
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  let buscas = 0;
+  const buscarFoto = async () => {
+    buscas++;
+    return { buffer: PNG, mime: "image/png" };
+  };
+  const base = { telefone: "5511922220001", setorId: setor.id, canal: "SIMULADOR", buscarFoto };
+  await receberMensagemDoContato({ ...base, texto: "oi", nomePerfil: "Mari 🌸" });
+  await receberMensagemDoContato({ ...base, texto: "tudo bem?", nomePerfil: "Mariana S." });
+  await aguardarFilas();
+  await new Promise((r) => setTimeout(r, 100)); // a foto é salva "em paralelo"
+
+  const contato = await prisma.contato.findUnique({ where: { telefone: "5511922220001" } });
+  assert.equal(contato.nomePerfil, "Mariana S."); // mudou o perfil: atualizou
+  assert.equal(contato.nome, null); // o nome INFORMADO continua vazio até a pessoa dizer
+  assert.ok(contato.fotoArquivo);
+  assert.equal(buscas, 1); // a 2ª mensagem não buscou a foto de novo (menos de 1 dia)
+
+  const fernanda = await entrar(url, "fernanda");
+  // Com a IA "de mentira" dos testes, a 2ª mensagem já passa a conversa para a fila
+  const lista = (await pedido(url, "/api/atendimentos?status=AGUARDANDO", { cookie: fernanda })).dados;
+  const item = lista.find((a) => a.nomePerfil === "Mariana S.");
+  assert.equal(item.nome, "Mariana S."); // sem nome informado, mostra o do perfil
+  assert.match(item.foto, /^\/api\/contatos\/\d+\/foto\?v=\d+$/);
+
+  const foto = await fetch(url + item.foto, { headers: { Cookie: fernanda } });
+  assert.equal(foto.status, 200);
+  assert.ok(Buffer.from(await foto.arrayBuffer()).equals(PNG));
+  const roberto = await entrar(url, "roberto");
+  assert.equal((await fetch(url + item.foto, { headers: { Cookie: roberto } })).status, 404); // outro setor
+
+  // A busca acha pelo nome do perfil
+  const achou = (await pedido(url, "/api/atendimentos/busca?texto=mariana", { cookie: fernanda })).dados.itens;
+  assert.equal(achou.length, 1);
+});

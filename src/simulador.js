@@ -59,10 +59,14 @@ rotasSimulador.get("/conversa", async (req, res) => {
   res.json(
     (atendimento?.mensagens ?? []).map((m) => ({
       remetente: m.remetente,
-      texto: m.remetente === "ATENDENTE" && m.texto ? `*${m.atendente?.nome}:* ${m.texto}` : m.texto,
+      // Apagada para todos: no celular do contato some (fica só o aviso, como no WhatsApp)
+      texto: m.apagadaEm
+        ? "🚫 Mensagem apagada"
+        : (m.remetente === "ATENDENTE" && m.texto ? `*${m.atendente?.nome}:* ${m.texto}` : m.texto) +
+          (m.editadaEm ? " (editada)" : ""),
       enviadaEm: m.enviadaEm,
       tipo: m.tipo,
-      anexo: m.anexoArquivo ? { url: `/api/anexos/${m.id}`, mime: m.anexoMime, nome: m.anexoNome } : null,
+      anexo: m.anexoArquivo && !m.apagadaEm ? { url: `/api/anexos/${m.id}`, mime: m.anexoMime, nome: m.anexoNome } : null,
     }))
   );
 });

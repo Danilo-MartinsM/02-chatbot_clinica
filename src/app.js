@@ -11,7 +11,8 @@ import { rotasRespostas, rotasConfiguracoesAdmin } from "./rotas/configuracoes.j
 import { rotasAtendimentos } from "./rotas/atendimentos.js";
 import { rotasSetoresAdmin } from "./rotas/setores.js";
 import { rotasMetricas } from "./rotas/metricas.js";
-import { rotasAnexos } from "./rotas/anexos.js";
+import { rotasAnexos, rotasContatos } from "./rotas/anexos.js";
+import { rotasMensagens } from "./rotas/mensagens.js";
 import { rotasWhatsapp } from "./whatsapp.js";
 import { rotasTwilio } from "./twilio.js";
 import { rotasSimulador } from "./simulador.js";
@@ -78,7 +79,9 @@ app.use("/api/atendimentos", exigirLogin, rotasAtendimentos);
 app.get("/api/eventos", exigirLogin, rotaEventos);
 app.use("/api/admin", exigirLogin, exigirAdmin, rotasAdmin, rotasConfiguracoesAdmin, rotasSetoresAdmin);
 app.use("/api/respostas-rapidas", exigirLogin, rotasRespostas);
-app.use("/api/anexos", exigirLogin, rotasAnexos); // fotos, áudios e documentos das conversas
+app.use("/api/mensagens", exigirLogin, rotasMensagens); // reagir, editar, apagar, encaminhar
+app.use("/api/anexos", exigirLogin, rotasAnexos);
+app.use("/api/contatos", exigirLogin, rotasContatos); // foto do perfil // fotos, áudios e documentos das conversas
 app.use("/api/metricas", exigirLogin, rotasMetricas); // cada setor vê o seu; admin escolhe
 // O simulador é só para testes: em produção fica desligado, a não ser que SIMULADOR="1"
 export const simuladorLigado =

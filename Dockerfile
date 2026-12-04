@@ -27,6 +27,11 @@ COPY src ./src
 COPY public ./public
 COPY scripts ./scripts
 
+# Pasta dos anexos (fotos, áudios, documentos). Fica num "volume" (veja o
+# docker-compose.producao.yml) para não sumir quando a imagem for refeita.
+# chown: o usuário "node" precisa poder escrever nela.
+RUN mkdir -p /app/uploads && chown node:node /app/uploads
+
 # Não roda como administrador do container (mais seguro): usa o usuário "node"
 USER node
 

@@ -13,8 +13,8 @@
 import { prisma } from "./db.js";
 import { emitir } from "./eventos.js";
 import { perguntarIA } from "./ia.js";
-import { enviarTexto, enviarAnexo } from "./envio.js"; // Meta, Twilio ou WhatsApp Web, conforme o .env
-import { salvarAnexo, lerAnexo, mimeLimpo } from "./anexos.js";
+import { enviarTexto, enviarAnexo, reagir, editar, apagar } from "./envio.js"; // Meta, Twilio ou WhatsApp Web
+import { salvarAnexo, lerAnexo, mimeLimpo, apagarAnexo } from "./anexos.js";
 import { webmParaOgg } from "./audio-ogg.js";
 import {
   detectarSinais,
@@ -52,6 +52,12 @@ function naFila(chave, tarefa) {
   return atual;
 }
 
+// Espera TODAS as filas terminarem (usado pelos testes: antes de limpar o banco,
+// garante que nenhuma mensagem ainda está sendo processada "em segundo plano")
+export async function aguardarFilas() {
+  while (filas.size) await Promise.allSettled([...filas.values()]);
+}
+
 // ============================================================
 // PONTO DE ENTRADA: mensagem nova de um contato
 // ============================================================
@@ -70,6 +76,8 @@ async function processarMensagem({
   phoneNumberId,
   setorId,
   idExterno,
+  respondeA, // idExterno da mensagem que o contato citou (respondeu "em cima")
+  buscarFoto, // (opcional) função que devolve a foto do perfil: { buffer, mime } ou null
   canal = "WHATSAPP",
 }) {
   // A Meta às vezes reenvia o mesmo aviso: se já temos esse id, ignoramos.
@@ -84,11 +92,19 @@ async function processarMensagem({
     (await prisma.setor.findFirst({ orderBy: { id: "asc" } }));
 
   // upsert = "atualiza se existir, cria se não existir"
+  // "nome" é o que a pessoa INFORMA (a IA preenche depois); "nomePerfil" é o do WhatsApp,
+  // e muda quando a pessoa muda o perfil — por isso atualizamos a cada mensagem.
   const contato = await prisma.contato.upsert({
     where: { telefone },
-    update: {},
-    create: { telefone, nome: nomePerfil || null },
+    update: nomePerfil ? { nomePerfil } : {},
+    create: { telefone, nomePerfil: nomePerfil || null },
   });
+  // A foto vai "em paralelo" (sem esperar): não pode atrasar a resposta da IA
+  if (buscarFoto) {
+    atualizarFotoPerfil(contato, buscarFoto).catch((erro) =>
+      console.warn("Não foi possível atualizar a foto do perfil:", erro.message)
+    );
+  }
 
   // Atendimento aberto = qualquer status menos FECHADO.
   // Procuramos pelo NÚMERO DE ENTRADA (e não pelo setor responsável): se a conversa
@@ -117,7 +133,14 @@ async function processarMensagem({
     }
   }
   await prisma.mensagem.create({
-    data: { atendimentoId: atendimento.id, remetente: "CONTATO", texto, idExterno, ...camposAnexo },
+    data: {
+      atendimentoId: atendimento.id,
+      remetente: "CONTATO",
+      texto,
+      idExterno,
+      respondeAId: await idDaCitada(respondeA, atendimento.id),
+      ...camposAnexo,
+    },
   });
   // Avisa o setor que CUIDA da conversa (pode não ser o do número)
   emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
@@ -225,17 +248,20 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
 // ============================================================
 // A atendente envia uma mensagem pelo painel
 // ============================================================
-export async function enviarMensagemDaAtendente(atendimento, atendente, texto) {
+// opcoes: { respondeA: a mensagem citada (do banco), encaminhada: true/false }
+export async function enviarMensagemDaAtendente(atendimento, atendente, texto, opcoes = {}) {
   const mensagem = await prisma.mensagem.create({
     data: {
       atendimentoId: atendimento.id,
       remetente: "ATENDENTE",
       atendenteId: atendente.id,
       texto,
+      respondeAId: opcoes.respondeA?.id ?? null,
+      encaminhada: Boolean(opcoes.encaminhada),
     },
   });
   // No WhatsApp, a mensagem sai com o nome da atendente em negrito
-  await enviarERegistrar(atendimento, mensagem, `*${atendente.nome}:* ${texto}`);
+  await enviarERegistrar(atendimento, mensagem, `*${atendente.nome}:* ${texto}`, opcoes);
   emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
   return mensagem;
 }
@@ -244,7 +270,7 @@ export async function enviarMensagemDaAtendente(atendimento, atendente, texto) {
 // A atendente envia um ARQUIVO (foto, áudio gravado, PDF...) pelo painel
 // ============================================================
 // anexo: { buffer, mime, nome }  legenda: texto opcional embaixo da foto/documento
-export async function enviarAnexoDaAtendente(atendimento, atendente, anexo, legenda = "") {
+export async function enviarAnexoDaAtendente(atendimento, atendente, anexo, legenda = "", opcoes = {}) {
   let { buffer, mime, nome } = anexo;
   // Áudio gravado no Chrome vem em WebM, que o WhatsApp não aceita: troca a "caixa" para Ogg
   if (mimeLimpo(mime) === "audio/webm") {
@@ -265,13 +291,140 @@ export async function enviarAnexoDaAtendente(atendimento, atendente, anexo, lege
       remetente: "ATENDENTE",
       atendenteId: atendente.id,
       texto: legenda,
+      respondeAId: opcoes.respondeA?.id ?? null,
+      encaminhada: Boolean(opcoes.encaminhada),
       ...campos,
     },
   });
   // A legenda sai com o nome da atendente, como nas mensagens de texto
-  await enviarERegistrar(atendimento, mensagem, legenda ? `*${atendente.nome}:* ${legenda}` : "");
+  await enviarERegistrar(atendimento, mensagem, legenda ? `*${atendente.nome}:* ${legenda}` : "", opcoes);
   emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
   return mensagem;
+}
+
+// ============================================================
+// AÇÕES SOBRE UMA MENSAGEM (como no WhatsApp)
+// Quem chama são as rotas de rotas/mensagens.js, que já conferiram as permissões.
+// Em conversa do SIMULADOR, nada vai para o WhatsApp: só muda no banco.
+// Se o WhatsApp recusar, lança um erro com .status = 409 e nada muda no banco.
+// ============================================================
+
+async function noWhatsapp(atendimento, mensagem, acao) {
+  if (atendimento.canal === "SIMULADOR") return;
+  if (!mensagem.idExterno) {
+    throw Object.assign(new Error("Esta mensagem não tem ID no WhatsApp (pode não ter sido entregue)."), { status: 409 });
+  }
+  const resultado = await acao(mensagem.idExterno);
+  if (!resultado?.ok) throw Object.assign(new Error(resultado?.erro || "O WhatsApp recusou."), { status: 409 });
+}
+
+// Reagir com emoji ("" = tirar a reação). A reação da clínica é uma só por mensagem.
+export async function reagirComoAtendente(atendimento, mensagem, atendente, emoji) {
+  const numero = await numeroDeEntrada(atendimento);
+  await noWhatsapp(atendimento, mensagem, (idExterno) =>
+    reagir(numero.whatsappPhoneNumberId, atendimento.contato.telefone, idExterno, emoji)
+  );
+  await guardarReacao(mensagem.id, false, emoji, atendente.id);
+  emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
+}
+
+// Editar o texto de uma mensagem da atendente (o nome em negrito continua na frente)
+export async function editarMensagemDaAtendente(atendimento, mensagem, atendente, texto) {
+  await noWhatsapp(atendimento, mensagem, (idExterno) => editar(idExterno, `*${atendente.nome}:* ${texto}`));
+  await prisma.mensagem.update({ where: { id: mensagem.id }, data: { texto, editadaEm: new Date() } });
+  emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
+}
+
+// Apagar para todos: some do celular do contato; no painel vira "Mensagem apagada",
+// mas o texto original FICA no banco (registro do atendimento)
+export async function apagarMensagemDaAtendente(atendimento, mensagem) {
+  await noWhatsapp(atendimento, mensagem, (idExterno) => apagar(idExterno));
+  await prisma.mensagem.update({ where: { id: mensagem.id }, data: { apagadaEm: new Date() } });
+  emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
+}
+
+// Encaminhar: manda de novo, na conversa de destino, o texto ou o arquivo de cada mensagem
+export async function encaminharMensagens(mensagens, destino, atendente) {
+  for (const m of mensagens) {
+    if (m.anexoArquivo) {
+      const anexo = { buffer: await lerAnexo(m.anexoArquivo), mime: m.anexoMime, nome: m.anexoNome };
+      await enviarAnexoDaAtendente(destino, atendente, anexo, m.texto, { encaminhada: true });
+    } else {
+      await enviarMensagemDaAtendente(destino, atendente, m.texto, { encaminhada: true });
+    }
+  }
+}
+
+// ---------- O que o CONTATO fez numa mensagem que já existe ----------
+// (chamado pelo whatsapp.js e pelo whatsapp-web.js)
+
+async function acharPorIdExterno(idExterno) {
+  if (!idExterno) return null;
+  return prisma.mensagem.findUnique({ where: { idExterno }, include: { atendimento: true } });
+}
+
+export async function reacaoDoContato({ idExterno, emoji }) {
+  const mensagem = await acharPorIdExterno(idExterno);
+  if (!mensagem) return; // reagiu a uma mensagem que o sistema não conhece
+  await guardarReacao(mensagem.id, true, emoji, null);
+  emitir(mensagem.atendimento.setorId, "atualizou", { atendimentoId: mensagem.atendimentoId });
+}
+
+export async function edicaoDoContato({ idExterno, texto }) {
+  const mensagem = await acharPorIdExterno(idExterno);
+  if (!mensagem || mensagem.remetente !== "CONTATO") return;
+  await prisma.mensagem.update({ where: { id: mensagem.id }, data: { texto, editadaEm: new Date() } });
+  emitir(mensagem.atendimento.setorId, "atualizou", { atendimentoId: mensagem.atendimentoId });
+}
+
+export async function apagadaPeloContato({ idExterno }) {
+  const mensagem = await acharPorIdExterno(idExterno);
+  if (!mensagem || mensagem.remetente !== "CONTATO") return;
+  await prisma.mensagem.update({ where: { id: mensagem.id }, data: { apagadaEm: new Date() } });
+  emitir(mensagem.atendimento.setorId, "atualizou", { atendimentoId: mensagem.atendimentoId });
+}
+
+// Uma reação por lado: "upsert" troca a anterior; emoji vazio = tirar
+async function guardarReacao(mensagemId, deContato, emoji, atendenteId) {
+  const chave = { mensagemId_deContato: { mensagemId, deContato } };
+  if (!emoji) {
+    await prisma.reacao.deleteMany({ where: { mensagemId, deContato } });
+    return;
+  }
+  await prisma.reacao.upsert({
+    where: chave,
+    update: { emoji, atendenteId, criadoEm: new Date() },
+    create: { mensagemId, deContato, emoji, atendenteId },
+  });
+}
+
+// Foto do perfil do WhatsApp: busca de novo no máximo 1 vez por dia.
+// Sem foto (a pessoa tirou, ou a privacidade dela não deixa): apaga a que tínhamos.
+const UM_DIA_MS = 24 * 60 * 60 * 1000;
+async function atualizarFotoPerfil(contato, buscarFoto) {
+  if (contato.fotoAtualizadaEm && Date.now() - contato.fotoAtualizadaEm.getTime() < UM_DIA_MS) return;
+  const foto = await buscarFoto();
+  let novoArquivo = null;
+  if (foto?.buffer?.length) {
+    novoArquivo = (await salvarAnexo(foto.buffer, foto.mime || "image/jpeg", "perfil.jpg")).anexoArquivo;
+  }
+  await prisma.contato.update({
+    where: { id: contato.id },
+    data: { fotoArquivo: novoArquivo, fotoAtualizadaEm: new Date() },
+  });
+  if (contato.fotoArquivo && contato.fotoArquivo !== novoArquivo) await apagarAnexo(contato.fotoArquivo);
+}
+
+// A mensagem citada pelo contato: só vale se for da MESMA conversa
+async function idDaCitada(idExternoCitada, atendimentoId) {
+  if (!idExternoCitada) return null;
+  const citada = await prisma.mensagem.findUnique({ where: { idExterno: idExternoCitada } });
+  return citada?.atendimentoId === atendimentoId ? citada.id : null;
+}
+
+// O número da clínica por onde a conversa chegou (é por ele que tudo sai)
+async function numeroDeEntrada(atendimento) {
+  return atendimento.setorEntrada ?? prisma.setor.findUnique({ where: { id: atendimento.setorEntradaId } });
 }
 
 // ============================================================
@@ -331,12 +484,12 @@ export async function transferirAtendimento(atendimento, atendente, setorDestino
 // o id da Meta e o status (ENVIADA ou FALHOU). O resto chega depois pelo webhook.
 // Sai SEMPRE pelo número de entrada (setorEntrada), mesmo depois de transferir:
 // é com esse número que o familiar está conversando no celular dele.
-async function enviarERegistrar(atendimento, mensagem, texto) {
+// opcoes.respondeA = a mensagem citada (do banco): sai "em cima" da resposta no WhatsApp
+async function enviarERegistrar(atendimento, mensagem, texto, opcoes = {}) {
   if (atendimento.canal === "SIMULADOR") return; // simulador: nada sai para o WhatsApp
 
-  const numero =
-    atendimento.setorEntrada ??
-    (await prisma.setor.findUnique({ where: { id: atendimento.setorEntradaId } }));
+  const numero = await numeroDeEntrada(atendimento);
+  const respondeA = opcoes.respondeA?.idExterno;
   // Com anexo: manda o arquivo (o texto vai como legenda); sem anexo: só o texto
   const resultado =
     mensagem.tipo && mensagem.tipo !== "TEXTO"
@@ -346,8 +499,9 @@ async function enviarERegistrar(atendimento, mensagem, texto) {
           nome: mensagem.anexoNome,
           tipo: mensagem.tipo,
           legenda: texto,
+          respondeA,
         })
-      : await enviarTexto(numero.whatsappPhoneNumberId, atendimento.contato.telefone, texto);
+      : await enviarTexto(numero.whatsappPhoneNumberId, atendimento.contato.telefone, texto, { respondeA });
   if (!resultado) return; // WhatsApp desligado no .env
   await prisma.mensagem.update({ where: { id: mensagem.id }, data: resultado });
 }

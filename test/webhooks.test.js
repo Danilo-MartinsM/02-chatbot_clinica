@@ -7,10 +7,12 @@ import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { prepararBanco, ligarServidor, pedido, esperarAte, prisma } from "./ajuda.js";
+import { aguardarFilas } from "../src/conversa.js";
 
 let url, fechar;
 before(async () => ({ url, fechar } = await ligarServidor()));
 after(async () => {
+  await aguardarFilas(); // termina o que os webhooks deixaram processando
   await fechar();
   await prisma.$disconnect();
 });
@@ -67,7 +69,7 @@ test("META: mensagem verdadeira cria contato e atendimento (canal WHATSAPP)", as
   );
   assert.equal(atendimento.canal, "WHATSAPP");
   assert.equal(atendimento.contato.telefone, "5511911112222");
-  assert.equal(atendimento.contato.nome, "Contato Meta");
+  assert.equal(atendimento.contato.nomePerfil, "Contato Meta"); // o nome do PERFIL do WhatsApp
 });
 
 test("META: o mesmo aviso repetido NÃO duplica a mensagem", async () => {
@@ -153,6 +155,6 @@ test("TWILIO: mensagem verdadeira entra no mesmo fluxo da Meta", async () => {
   const contato = await esperarAte(() =>
     prisma.contato.findUnique({ where: { telefone: "5511933334444" } })
   );
-  assert.equal(contato.nome, "Contato Twilio");
+  assert.equal(contato.nomePerfil, "Contato Twilio");
   await esperarAte(() => prisma.mensagem.findFirst({ where: { remetente: "IA" } }));
 });

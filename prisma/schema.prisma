@@ -137,12 +137,19 @@ model Atendente {
 
   atendimentos Atendimento[]
   mensagens    Mensagem[]
+  reacoes      Reacao[]
 }
 
 // Quem manda mensagem (familiar, médico ou o próprio paciente)
 model Contato {
   id       Int          @id @default(autoincrement())
-  nome     String?
+  nome     String? // o nome que a pessoa INFORMOU na conversa (a IA descobre)
+  // O nome que a pessoa colocou no PERFIL do WhatsApp (pode ser apelido, ex.: "Mari 🌸").
+  // Atualizado a cada mensagem. O painel mostra os dois, como o WhatsApp mostra "~Nome".
+  nomePerfil String?
+  // Foto do perfil (só o WhatsApp Web fornece). Arquivo na pasta de anexos, como as fotos das conversas.
+  fotoArquivo     String?
+  fotoAtualizadaEm DateTime? // buscamos de novo no máximo 1 vez por dia
   telefone String       @unique // é por ele que reconhecemos quem está escrevendo
   tipo     TipoContato? // vazio até a IA descobrir
   criadoEm DateTime     @default(now())
@@ -217,6 +224,22 @@ model Atendimento {
   @@index([setorId, criadoEm]) // métricas: "conversas do setor X criadas no período"
 }
 
+// Reação com emoji (👍 ❤️ ...). No WhatsApp cada pessoa tem UMA reação por mensagem.
+// Como todas as atendentes usam o MESMO número da clínica, para o contato a clínica
+// é "uma pessoa só": então há no máximo 2 reações por mensagem (a do contato e a da clínica).
+model Reacao {
+  id          Int        @id @default(autoincrement())
+  mensagemId  Int
+  mensagem    Mensagem   @relation(fields: [mensagemId], references: [id], onDelete: Cascade)
+  deContato   Boolean // true = o contato reagiu; false = a clínica (uma atendente)
+  emoji       String
+  atendenteId Int? // qual atendente reagiu (só para o registro; vazio se foi o contato)
+  atendente   Atendente? @relation(fields: [atendenteId], references: [id])
+  criadoEm    DateTime   @default(now())
+
+  @@unique([mensagemId, deContato]) // uma reação de cada lado
+}
+
 model Mensagem {
   id            Int         @id @default(autoincrement())
   atendimentoId Int
@@ -240,6 +263,18 @@ model Mensagem {
   // Vazio = não passou pelo WhatsApp (ex.: simulador).
   statusEntrega StatusEntrega?
   erroEntrega   String? // motivo, quando falhou (ex.: "130497 ...")
+
+  // ---- Ações (como no WhatsApp) ----
+  // Resposta "citando" outra mensagem (aparece a mensagem original em cima)
+  respondeAId   Int?
+  respondeA     Mensagem?  @relation("Resposta", fields: [respondeAId], references: [id], onDelete: SetNull)
+  respostas     Mensagem[] @relation("Resposta")
+  editadaEm     DateTime? // quando foi editada (o painel mostra "editada")
+  // "Apagar para todos": o painel mostra "Mensagem apagada", mas o texto ORIGINAL
+  // continua guardado aqui (registro do atendimento da clínica)
+  apagadaEm     DateTime?
+  encaminhada   Boolean   @default(false) // reenviada de outra conversa
+  reacoes       Reacao[]
 
   @@index([atendimentoId, enviadaEm])
 }

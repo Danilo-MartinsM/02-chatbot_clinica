@@ -100,3 +100,18 @@ test("WEB: recebe foto (com legenda) e manda áudio gravado como mensagem de voz
   assert.equal(fora.statusEntrega, "FALHOU");
   assert.equal(enviadas.length, 1);
 });
+
+test("WEB: manda o nome do perfil e uma função que busca a foto (só quando pedida)", async () => {
+  const client = new EventEmitter();
+  const recebidas = [];
+  const adaptador = criarAdaptadorWeb({ client, permitidos: new Set(["5585999999999"]), receber: async (m) => recebidas.push(m), setorId: 2, diagnosticar: () => {} });
+  client.emit("ready");
+  let pediuFoto = 0;
+  const contato = { pushname: "Mari 🌸", getProfilePicUrl: async () => { pediuFoto++; return null; } }; // sem foto (privacidade)
+  await adaptador.processar({ from: "5585999999999@c.us", type: "chat", body: "Olá", id: { _serialized: "p1" }, getContact: async () => contato });
+  assert.equal(recebidas[0].nomePerfil, "Mari 🌸");
+  assert.equal(typeof recebidas[0].buscarFoto, "function");
+  assert.equal(pediuFoto, 0); // ainda não buscou: quem decide é o conversa.js
+  assert.equal(await recebidas[0].buscarFoto(), null); // sem foto = null
+  assert.equal(pediuFoto, 1);
+});

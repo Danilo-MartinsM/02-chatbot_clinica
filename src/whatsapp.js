@@ -11,7 +11,7 @@
 // ============================================================
 import { Router } from "express";
 import crypto from "node:crypto";
-import { receberMensagemDoContato, atualizarStatusEntrega } from "./conversa.js";
+import { receberMensagemDoContato, atualizarStatusEntrega, reacaoDoContato } from "./conversa.js";
 
 const TOKEN = process.env.WHATSAPP_TOKEN;
 const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN;
@@ -85,8 +85,13 @@ const TIPOS_MIDIA = ["image", "audio", "video", "document", "sticker"];
 
 // Uma mensagem que chegou: texto ou mídia
 async function receberDaMeta(msg, { nomePerfil, phoneNumberId }) {
-  const base = { telefone: msg.from, nomePerfil, phoneNumberId, idExterno: msg.id };
+  // context.id = o contato respondeu "citando" uma mensagem nossa
+  const base = { telefone: msg.from, nomePerfil, phoneNumberId, idExterno: msg.id, respondeA: msg.context?.id };
 
+  // Reação (👍 ❤️...) a uma mensagem: não é mensagem nova, é um "enfeite" numa que já existe
+  if (msg.type === "reaction") {
+    return reacaoDoContato({ idExterno: msg.reaction.message_id, emoji: msg.reaction.emoji ?? "" });
+  }
   if (msg.type === "text") {
     return receberMensagemDoContato({ ...base, texto: msg.text.body });
   }
@@ -140,7 +145,7 @@ function assinaturaValida(req) {
 //   { idExterno: "wamid...", statusEntrega: "ENVIADA" }        → a Meta aceitou
 //   { statusEntrega: "FALHOU", erroEntrega: "131030 ..." }      → a Meta recusou na hora
 //   null                                                        → WhatsApp desligado
-export async function enviarTexto(phoneNumberIdDoSetor, telefone, texto) {
+export async function enviarTexto(phoneNumberIdDoSetor, telefone, texto, opcoes = {}) {
   // Se o setor ainda não tem o ID guardado, usa o do .env
   const phoneNumberId = phoneNumberIdDoSetor || process.env.WHATSAPP_PHONE_NUMBER_ID;
   if (!whatsappLigado || !phoneNumberId) {
@@ -148,7 +153,24 @@ export async function enviarTexto(phoneNumberIdDoSetor, telefone, texto) {
     return null;
   }
 
-  return mandarParaMeta(phoneNumberId, { to: telefone, type: "text", text: { body: texto } });
+  return mandarParaMeta(phoneNumberId, { to: telefone, type: "text", text: { body: texto }, ...contexto(opcoes.respondeA) });
+}
+
+// "context" = responder citando uma mensagem (só se ela tem um ID da Meta, que começa com "wamid.")
+function contexto(respondeA) {
+  return respondeA?.startsWith("wamid.") ? { context: { message_id: respondeA } } : {};
+}
+
+// Reagir a uma mensagem (emoji "" tira a reação)
+export async function reagirMeta(phoneNumberIdDoSetor, telefone, idExterno, emoji) {
+  const phoneNumberId = phoneNumberIdDoSetor || process.env.WHATSAPP_PHONE_NUMBER_ID;
+  if (!whatsappLigado || !phoneNumberId) return { ok: false, erro: "WhatsApp desligado." };
+  const r = await mandarParaMeta(phoneNumberId, {
+    to: telefone,
+    type: "reaction",
+    reaction: { message_id: idExterno, emoji },
+  });
+  return r.statusEntrega === "FALHOU" ? { ok: false, erro: r.erroEntrega } : { ok: true };
 }
 
 // Manda qualquer tipo de mensagem (texto, imagem, áudio...) e traduz a resposta
@@ -176,7 +198,7 @@ async function mandarParaMeta(phoneNumberId, mensagem) {
 // Dois passos: (1) sobe o arquivo para a Meta e recebe um ID; (2) manda a mensagem com esse ID.
 const TIPO_NA_META = { IMAGEM: "image", AUDIO: "audio", VIDEO: "video", DOCUMENTO: "document", FIGURINHA: "sticker" };
 
-export async function enviarAnexoMeta(phoneNumberIdDoSetor, telefone, { buffer, mime, nome, tipo, legenda }) {
+export async function enviarAnexoMeta(phoneNumberIdDoSetor, telefone, { buffer, mime, nome, tipo, legenda, respondeA }) {
   const phoneNumberId = phoneNumberIdDoSetor || process.env.WHATSAPP_PHONE_NUMBER_ID;
   if (!whatsappLigado || !phoneNumberId) {
     console.log(`[WhatsApp desligado] Para ${telefone}: arquivo ${nome}`);
@@ -205,5 +227,5 @@ export async function enviarAnexoMeta(phoneNumberIdDoSetor, telefone, { buffer, 
   const conteudo = { id: subiu.id };
   if (legenda && !["audio", "sticker"].includes(tipoMeta)) conteudo.caption = legenda;
   if (tipoMeta === "document") conteudo.filename = nome;
-  return mandarParaMeta(phoneNumberId, { to: telefone, type: tipoMeta, [tipoMeta]: conteudo });
+  return mandarParaMeta(phoneNumberId, { to: telefone, type: tipoMeta, [tipoMeta]: conteudo, ...contexto(respondeA) });
 }

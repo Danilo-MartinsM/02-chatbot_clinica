@@ -39,3 +39,21 @@ rotasAnexos.get("/:id", async (req, res) => {
     if (erro && !res.headersSent) res.status(404).json({ erro: "Arquivo não encontrado na pasta." });
   });
 });
+
+// ---------- Foto do perfil do contato ----------
+//   GET /api/contatos/:id/foto → a foto (só se o contato conversou com o MEU setor)
+export const rotasContatos = Router();
+
+rotasContatos.get("/:id/foto", async (req, res) => {
+  const id = Number(req.params.id);
+  const contato = Number.isInteger(id)
+    ? await prisma.contato.findFirst({
+        where: { id, fotoArquivo: { not: null }, atendimentos: { some: { setorId: req.atendente.setorId } } },
+      })
+    : null;
+  if (!contato) return res.status(404).json({ erro: "Foto não encontrada." });
+  res.set("Cache-Control", "private, max-age=86400"); // o tipo (jpg/png) o sendFile descobre pela extensão
+  res.sendFile(caminhoDoAnexo(contato.fotoArquivo), (erro) => {
+    if (erro && !res.headersSent) res.status(404).json({ erro: "Foto não encontrada." });
+  });
+});

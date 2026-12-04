@@ -367,3 +367,18 @@ test("ABAS: 'Só as minhas' em Atendendo e a Busca acha abertas e resolvidas", a
   const roberto = await entrar(url, "roberto");
   assert.deepEqual((await pedido(url, "/api/atendimentos/busca?texto=55119555500", { cookie: roberto })).dados.itens, []);
 });
+
+test("AÇÕES na API oficial (Meta): reagir e responder sim; editar e apagar não", async () => {
+  const fernanda = await entrar(url, "fernanda");
+  const a = await conversaNaFila(fernanda, "5511955550020");
+  await pedido(url, `/api/atendimentos/${a.id}/assumir`, { metodo: "PATCH", cookie: fernanda });
+  const r = await pedido(url, `/api/atendimentos/${a.id}/mensagens`, { metodo: "POST", cookie: fernanda, corpo: { texto: "oi" } });
+  const msgs = (await pedido(url, `/api/atendimentos/${a.id}/mensagens`, { cookie: fernanda })).dados;
+  assert.deepEqual(msgs.find((m) => m.id === r.dados.id).pode, { reagir: true, responder: true, editar: false, apagar: false });
+  assert.equal((await pedido(url, `/api/mensagens/${r.dados.id}`, { metodo: "PATCH", cookie: fernanda, corpo: { texto: "x" } })).status, 403);
+  assert.equal((await pedido(url, `/api/mensagens/${r.dados.id}`, { metodo: "DELETE", cookie: fernanda })).status, 403);
+  // /api/eu avisa o painel
+  const eu = (await pedido(url, "/api/eu", { cookie: fernanda })).dados;
+  assert.equal(eu.recursos.editar, false);
+  assert.equal(eu.recursos.anexos, true);
+});

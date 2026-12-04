@@ -26,11 +26,23 @@ import { emitir } from "../eventos.js";
 import { enviarMensagemDaAtendente, enviarAnexoDaAtendente, transferirAtendimento } from "../conversa.js";
 import { TAMANHO_MAXIMO } from "../anexos.js";
 import { recursos } from "../envio.js";
+import { permissoes } from "./mensagens.js";
 import { registrar, registrarVisualizacao } from "../registro.js";
 
 export const rotasAtendimentos = Router();
 
 const STATUS_DAS_ABAS = ["IA_ATENDENDO", "AGUARDANDO", "EM_ATENDIMENTO"];
+
+// Nome para mostrar: o que a pessoa INFORMOU; se ainda não informou, o do perfil; senão o telefone
+export function nomeDoContato(contato) {
+  return contato.nome || contato.nomePerfil || contato.telefone;
+}
+
+// Foto do perfil (só quando temos). O "?v=" muda quando a foto muda: assim o navegador
+// não fica mostrando a foto antiga guardada na memória dele (cache).
+function fotoDoContato(contato) {
+  return contato.fotoArquivo ? `/api/contatos/${contato.id}/foto?v=${contato.fotoAtualizadaEm?.getTime() ?? 0}` : null;
+}
 
 // Transforma o registro do banco no formato que o painel usa na lista
 function paraLista(a) {
@@ -38,7 +50,9 @@ function paraLista(a) {
     id: a.id,
     status: a.status,
     urgente: a.urgente,
-    nome: a.contato.nome || a.contato.telefone,
+    nome: nomeDoContato(a.contato),
+    nomePerfil: a.contato.nomePerfil, // "~Mari 🌸" (o painel mostra se for diferente do nome)
+    foto: fotoDoContato(a.contato),
     perfil: a.contato.tipo, // FAMILIAR / MEDICO / PACIENTE / null
     atendente: a.atendente?.nome ?? null, // ?. = "se existir"
     atendenteId: a.atendenteId,
@@ -118,12 +132,13 @@ rotasAtendimentos.get("/historico", async (req, res) => {
 });
 
 // "contains" + "insensitive" = contém o texto, sem diferenciar maiúscula/minúscula.
-// Procura no nome e no telefone do contato e no nome do paciente.
+// Procura no nome (informado e do perfil do WhatsApp) e no telefone do contato, e no nome do paciente.
 function filtroDeBusca(busca) {
   if (!busca) return {};
   return {
     OR: [
       { contato: { nome: { contains: busca, mode: "insensitive" } } },
+      { contato: { nomePerfil: { contains: busca, mode: "insensitive" } } }, // o nome do WhatsApp
       { contato: { telefone: { contains: busca.replace(/\D/g, "") || busca } } },
       { paciente: { nome: { contains: busca, mode: "insensitive" } } },
     ],
@@ -180,7 +195,13 @@ rotasAtendimentos.get("/:id", async (req, res) => {
     ...paraLista(a),
     resumoIA: a.resumoIA,
     dados: a.dadosColetados ?? {},
-    contato: { id: a.contatoId, nome: a.contato.nome, telefone: a.contato.telefone, tipo: a.contato.tipo },
+    contato: {
+      id: a.contatoId,
+      nome: a.contato.nome,
+      nomePerfil: a.contato.nomePerfil,
+      telefone: a.contato.telefone,
+      tipo: a.contato.tipo,
+    },
     parentesco: vinculo?.parentesco ?? a.dadosColetados?.parentesco ?? null,
     paciente: a.paciente,
     souEu: a.atendenteId === req.atendente.id, // fui eu que assumi?
@@ -196,33 +217,60 @@ rotasAtendimentos.get("/:id/mensagens", async (req, res) => {
   if (!a) return;
   const mensagens = await prisma.mensagem.findMany({
     where: { atendimentoId: a.id },
-    include: { atendente: true },
+    include: { atendente: true, reacoes: true, respondeA: { include: { atendente: true } } },
     orderBy: { enviadaEm: "asc" },
   });
+  const autorDe = (m) =>
+    m.remetente === "IA"
+      ? "Assistente virtual"
+      : m.remetente === "ATENDENTE"
+        ? m.atendente?.nome
+        : m.remetente === "SISTEMA"
+          ? "Nota interna"
+          : nomeDoContato(a.contato);
+  const agora = Date.now();
   res.json(
     mensagens.map((m) => ({
       id: m.id,
       remetente: m.remetente,
-      autor:
-        m.remetente === "IA"
-          ? "Assistente virtual"
-          : m.remetente === "ATENDENTE"
-            ? m.atendente?.nome
-            : m.remetente === "SISTEMA"
-              ? "Nota interna"
-              : a.contato.nome || a.contato.telefone,
-      texto: m.texto,
+      autor: autorDe(m),
+      // Apagada: o texto original fica no banco, mas não aparece no painel
+      texto: m.apagadaEm ? "" : m.texto,
+      apagada: Boolean(m.apagadaEm),
+      editada: Boolean(m.editadaEm),
+      encaminhada: m.encaminhada,
+      // A mensagem citada (aparece num quadrinho em cima da resposta)
+      respondeA: m.respondeA
+        ? {
+            id: m.respondeA.id,
+            autor: autorDe(m.respondeA),
+            texto: m.respondeA.apagadaEm ? "Mensagem apagada" : m.respondeA.texto,
+            tipo: m.respondeA.tipo,
+          }
+        : null,
+      // Reações: a do contato e a da clínica (no máximo uma de cada)
+      reacoes: m.reacoes.map((r) => ({ emoji: r.emoji, deContato: r.deContato })),
+      // O que ESTA atendente pode fazer com a mensagem (o painel mostra só esses botões)
+      pode: permissoes(m, req.atendente.id, agora),
       enviadaEm: m.enviadaEm,
       statusEntrega: m.statusEntrega, // ENVIADA / ENTREGUE / LIDA / FALHOU / null
       erroEntrega: m.erroEntrega,
       tipo: m.tipo, // TEXTO / IMAGEM / AUDIO / VIDEO / DOCUMENTO / FIGURINHA
       // O painel abre o arquivo por esta rota (com login), nunca pela pasta direto
-      anexo: m.anexoArquivo
+      anexo: m.anexoArquivo && !m.apagadaEm
         ? { url: `/api/anexos/${m.id}`, mime: m.anexoMime, nome: m.anexoNome, tamanho: m.anexoTamanho }
         : null,
     }))
   );
 });
+
+// A mensagem que a atendente quer citar ("responder"): tem que ser DESTA conversa
+async function mensagemCitada(atendimentoId, id) {
+  if (id === undefined || id === null || id === "") return null;
+  const citada = await prisma.mensagem.findFirst({ where: { id: Number(id), atendimentoId, apagadaEm: null } });
+  if (!citada) throw Object.assign(new Error("A mensagem citada não é desta conversa."), { status: 400 });
+  return citada;
+}
 
 rotasAtendimentos.post("/:id/mensagens", async (req, res) => {
   const a = await buscarDoMeuSetor(req, res);
@@ -236,8 +284,14 @@ rotasAtendimentos.post("/:id/mensagens", async (req, res) => {
   if (!texto) return res.status(400).json({ erro: "Mensagem vazia." });
   if (texto.length > 4000) return res.status(400).json({ erro: "Mensagem muito longa." });
 
-  const mensagem = await enviarMensagemDaAtendente(a, req.atendente, texto);
-  res.status(201).json({ id: mensagem.id });
+  try {
+    const respondeA = await mensagemCitada(a.id, req.body?.respondeA);
+    const mensagem = await enviarMensagemDaAtendente(a, req.atendente, texto, { respondeA });
+    res.status(201).json({ id: mensagem.id });
+  } catch (erro) {
+    if (erro.status) return res.status(erro.status).json({ erro: erro.message });
+    throw erro;
+  }
 });
 
 // ---------- Enviar um ARQUIVO (foto, áudio gravado, PDF...) ----------
@@ -267,11 +321,13 @@ rotasAtendimentos.post("/:id/anexos", lerArquivo, async (req, res) => {
 
   const legenda = decodificar(req.get("x-legenda")).trim().slice(0, 1000);
   try {
+    const respondeA = await mensagemCitada(a.id, req.get("x-responde-a"));
     const mensagem = await enviarAnexoDaAtendente(
       a,
       req.atendente,
       { buffer: req.body, mime: req.get("content-type"), nome: decodificar(req.get("x-nome-arquivo")) },
-      legenda
+      legenda,
+      { respondeA }
     );
     res.status(201).json({ id: mensagem.id });
   } catch (erro) {

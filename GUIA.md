@@ -275,11 +275,13 @@ git pull && docker compose -f docker-compose.producao.yml up -d --build
 ```
 As migrações do banco são aplicadas sozinhas ao ligar.
 
-### 6.6 Cópia de segurança do banco (backup)
+### 6.6 Cópia de segurança (backup): banco E anexos
 ```bash
 docker compose -f docker-compose.producao.yml exec banco pg_dump -U clinica clinica > backup-$(date +%F).sql
+docker compose -f docker-compose.producao.yml exec app tar czf - -C /app uploads > anexos-$(date +%F).tar.gz
 ```
-Guarde o arquivo **fora** do servidor, em lugar seguro (contém dados de saúde!).
+O 1º guarda as conversas; o 2º, as fotos, áudios e documentos (eles ficam numa pasta, fora do banco).
+Guarde os dois arquivos **fora** do servidor, em lugar seguro (contêm dados de saúde!).
 
 ---
 
@@ -298,6 +300,39 @@ Guarde o arquivo **fora** do servidor, em lugar seguro (contém dados de saúde!
   um setor, porque as conversas antigas apontam para ele.
 - **Respostas rápidas** e **horário de funcionamento** valem para o setor de quem está configurando.
 - 5 senhas erradas seguidas bloqueiam aquele usuário por 15 minutos.
+
+### Abas (como no Ticketz)
+- **Abertas**: Com a IA / Aguardando (selo vermelho = gente esperando) / Atendendo.
+  Em Atendendo, o interruptor **Só as minhas** mostra só as que você assumiu.
+- **Resolvidos**: as conversas encerradas (as 30 mais recentes).
+- **Busca**: procura em abertas e resolvidas, pelo nome (informado ou do perfil do WhatsApp),
+  telefone ou nome do paciente.
+
+### Fotos, áudios e documentos
+- **📎** anexa foto, PDF, Word, planilha, áudio ou vídeo (até 16 MB). Também dá para **colar** uma
+  foto (Ctrl+V) ou **arrastar** um arquivo para a conversa. O texto do campo vira a legenda.
+- **🎤** grava um áudio pelo microfone (o navegador pede permissão na 1ª vez). No WhatsApp ele chega
+  como mensagem de voz.
+- Clicar numa foto abre o **visualizador**: aumentar/diminuir (ou a rodinha do mouse), girar,
+  baixar e arrastar a foto ampliada. Esc fecha.
+- Os arquivos ficam no servidor (pasta `uploads/`) e só abrem para quem está logado e é do setor.
+  A IA não recebe os arquivos, só "o contato enviou uma foto" e a legenda.
+- A Twilio não envia arquivos neste sistema (os botões somem quando ela está ligada).
+
+### Ações nas mensagens (setinha ▾ no balão, ou botão direito)
+- **Reagir** (👍 ❤️ 😂 😮 😢 🙏; clicar no mesmo emoji tira), **Responder** (citando a mensagem),
+  **Copiar**, **Encaminhar** (para outra conversa que está com você) e **Selecionar** (marcar várias
+  para copiar ou encaminhar de uma vez).
+- **Editar** (até 15 min) e **Apagar para todos** (até 60 h), só nas suas mensagens, e **só com o
+  WhatsApp Web**: a API oficial da Meta não permite. Apagada, a mensagem some do celular do contato
+  e aparece como "Mensagem apagada" no painel, mas o texto original fica guardado no banco.
+- O que o contato faz no celular (reagir, responder citando, editar, apagar) também aparece no painel,
+  quando o provedor avisa (a Meta avisa reações e citações; o WhatsApp Web avisa tudo).
+
+### Perfil do contato
+- O nome em destaque é o que a pessoa **informou**; ao lado, em cinza, o nome do **perfil do WhatsApp**
+  (ex.: "Carla Mendes ~Carlinha 🌻"). A foto do perfil aparece na lista e no topo da conversa
+  **só com o WhatsApp Web** (a Meta não fornece); sem foto, aparecem as iniciais.
 
 ### Recursos do painel
 - **Copiar** (drawer "Dados"): cada informação tem um botão Copiar, e o **Copiar tudo** junta resumo,

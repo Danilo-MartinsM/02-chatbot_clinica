@@ -28,7 +28,9 @@ const TIPOS_MIDIA_WEB = new Set(["image", "video", "audio", "ptt", "document", "
 
 // MessageMedia: a "classe" da biblioteca para montar um arquivo a enviar (vem por parâmetro
 // para os testes poderem usar uma de mentira)
-export function criarAdaptadorWeb({ client, permitidos, receber, setorId, MessageMedia, diagnosticar = (texto) => console.log(`[WhatsApp teste] ${texto}`) }) {
+// aoEvento: o que fazer quando o CONTATO reage, edita ou apaga uma mensagem
+//   { reacao({ idExterno, emoji }), edicao({ idExterno, texto }), apagada({ idExterno }) }
+export function criarAdaptadorWeb({ client, permitidos, receber, setorId, MessageMedia, aoEvento = {}, diagnosticar = (texto) => console.log(`[WhatsApp teste] ${texto}`) }) {
   let pronto = false;
   const destinos = new Map();
   client.on("ready", () => { pronto = true; console.log("WhatsApp de teste conectado."); });
@@ -43,6 +45,40 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
   client.on("message", (msg) => {
     processar(msg).catch((erro) => console.error("Falha ao processar mensagem de teste:", erro.message));
   });
+  // O contato reagiu (👍), editou ou apagou para todos. As nossas próprias ações (fromMe) a
+  // gente já registrou ao fazer, então ignora o "eco".
+  const falhou = (erro) => console.error("Falha ao processar evento do WhatsApp de teste:", erro.message);
+  client.on("message_reaction", (reacao) => {
+    if (reacao.id?.fromMe) return;
+    aoEvento.reacao?.({ idExterno: `web:${reacao.msgId._serialized}`, emoji: reacao.reaction ?? "" })?.catch?.(falhou);
+  });
+  client.on("message_edit", (msg, textoNovo) => {
+    if (msg.fromMe) return;
+    aoEvento.edicao?.({ idExterno: `web:${msg.id._serialized}`, texto: String(textoNovo ?? "") })?.catch?.(falhou);
+  });
+  client.on("message_revoke_everyone", (depois) => {
+    if (depois.fromMe) return;
+    aoEvento.apagada?.({ idExterno: `web:${depois.id._serialized}` })?.catch?.(falhou);
+  });
+
+  // Acha a mensagem no WhatsApp pelo nosso idExterno ("web:..."), para reagir/editar/apagar
+  async function acharNoWhatsapp(idExterno) {
+    if (!pronto) throw new Error("WhatsApp de teste desconectado.");
+    if (!String(idExterno ?? "").startsWith("web:")) throw new Error("Esta mensagem não passou pelo WhatsApp de teste.");
+    const msg = await client.getMessageById(idExterno.slice(4));
+    if (!msg) throw new Error("Mensagem não encontrada no WhatsApp.");
+    return msg;
+  }
+  // Transforma uma ação em { ok } / { ok: false, erro }
+  async function tentar(acao) {
+    try {
+      return (await acao()) === false ? { ok: false, erro: "O WhatsApp recusou (o prazo pode ter passado)." } : { ok: true };
+    } catch (erro) {
+      return { ok: false, erro: erro.message };
+    }
+  }
+  // ID para citar ("responder"): o do WhatsApp, sem o "web:"
+  const citacao = (respondeA) => (String(respondeA ?? "").startsWith("web:") ? { quotedMessageId: respondeA.slice(4) } : {});
 
   async function processar(msg) {
     if (!pronto) { diagnosticar("Mensagem ignorada: conexão ainda não está pronta."); return; }
@@ -73,11 +109,32 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
       if (midia?.data) anexo = { buffer: Buffer.from(midia.data, "base64"), mime: midia.mimetype, nome: midia.filename };
       else diagnosticar("Não foi possível baixar a mídia (o celular pode ter apagado).");
     }
+    // Respondeu "citando" uma mensagem? Guardamos qual
+    let respondeA;
+    if (msg.hasQuotedMsg) {
+      const citada = await msg.getQuotedMessage().catch(() => null);
+      if (citada?.id?._serialized) respondeA = `web:${citada.id._serialized}`;
+    }
+    // Perfil do WhatsApp: o nome (pushname) e uma função para buscar a foto, que o
+    // conversa.js só chama se a foto que temos tiver mais de 1 dia
+    const contato = await msg.getContact?.().catch(() => null);
+    const buscarFoto = contato
+      ? async () => {
+          const url = await contato.getProfilePicUrl().catch(() => null); // null = sem foto ou privada
+          if (!url) return null;
+          const resposta = await fetch(url);
+          if (!resposta.ok) return null;
+          return { buffer: Buffer.from(await resposta.arrayBuffer()), mime: resposta.headers.get("content-type") || "image/jpeg" };
+        }
+      : undefined;
     // Numa mídia, o "body" é a legenda
     await receber({
+      ...(contato?.pushname && { nomePerfil: contato.pushname }),
+      ...(buscarFoto && { buscarFoto }),
       telefone,
       texto: anexo ? msg.body ?? "" : msg.body || "[mídia que não pôde ser baixada]",
       ...(anexo && { anexo }), // só manda o campo quando tem anexo
+      ...(respondeA && { respondeA }),
       setorId,
       idExterno: `web:${msg.id._serialized}`,
     });
@@ -86,17 +143,19 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
 
   return {
     processar,
-    async enviar(telefone, texto) {
+    async enviar(telefone, texto, { respondeA } = {}) {
       if (!permitidos.has(telefone)) return { statusEntrega: "FALHOU", erroEntrega: "Número fora da lista de testes." };
       if (!pronto) return { statusEntrega: "FALHOU", erroEntrega: "WhatsApp de teste desconectado." };
       try {
-        const msg = await client.sendMessage(destinos.get(telefone) || `${telefone}@c.us`, texto);
+        // Sem citação, chama igual a antes (sem o 3º parâmetro)
+        const extras = respondeA ? [citacao(respondeA)] : [];
+        const msg = await client.sendMessage(destinos.get(telefone) || `${telefone}@c.us`, texto, ...extras);
         return { idExterno: `web:${msg.id._serialized}`, statusEntrega: "ENVIADA" };
       } catch (erro) {
         return { statusEntrega: "FALHOU", erroEntrega: erro.message };
       }
     },
-    async enviarAnexo(telefone, { buffer, mime, nome, tipo, legenda }) {
+    async enviarAnexo(telefone, { buffer, mime, nome, tipo, legenda, respondeA }) {
       if (!permitidos.has(telefone)) return { statusEntrega: "FALHOU", erroEntrega: "Número fora da lista de testes." };
       if (!pronto) return { statusEntrega: "FALHOU", erroEntrega: "WhatsApp de teste desconectado." };
       try {
@@ -106,12 +165,21 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
           sendAudioAsVoice: tipo === "AUDIO" && mime === "audio/ogg", // áudio gravado = mensagem de voz
           sendMediaAsDocument: tipo === "DOCUMENTO",
           sendMediaAsSticker: tipo === "FIGURINHA",
+          ...citacao(respondeA),
         });
         return { idExterno: `web:${msg.id._serialized}`, statusEntrega: "ENVIADA" };
       } catch (erro) {
         return { statusEntrega: "FALHOU", erroEntrega: erro.message };
       }
     },
+    // Reagir ("" tira a reação), editar e apagar para todos
+    reagir: (idExterno, emoji) => tentar(async () => (await acharNoWhatsapp(idExterno)).react(emoji)),
+    editar: (idExterno, texto) =>
+      tentar(async () => {
+        const editada = await (await acharNoWhatsapp(idExterno)).edit(texto);
+        return editada ? true : false; // null = o WhatsApp não deixou (ex.: passou de 15 min)
+      }),
+    apagar: (idExterno) => tentar(async () => (await acharNoWhatsapp(idExterno)).delete(true)), // true = para todos
   };
 }
 
@@ -131,12 +199,15 @@ export async function iniciarWhatsappWeb(receber) {
     puppeteer: { headless: true, executablePath },
   });
   const permitidos = new Set((process.env.WHATSAPP_TESTE_NUMEROS || "").split(",").map((n) => n.trim()).filter(Boolean));
+  // O que o contato faz numa mensagem que já existe (reagir, editar, apagar)
+  const { reacaoDoContato, edicaoDoContato, apagadaPeloContato } = await import("./conversa.js");
   adaptador = criarAdaptadorWeb({
     client,
     permitidos,
     receber,
     setorId: Number(process.env.WHATSAPP_TESTE_SETOR_ID),
     MessageMedia: whatsapp.MessageMedia,
+    aoEvento: { reacao: reacaoDoContato, edicao: edicaoDoContato, apagada: apagadaPeloContato },
   });
   client.on("qr", (codigo) => {
     console.log("No celular: WhatsApp > Aparelhos conectados > Conectar aparelho.");
@@ -145,8 +216,20 @@ export async function iniciarWhatsappWeb(receber) {
   await client.initialize();
 }
 
-export async function enviarTextoWeb(telefone, texto) {
-  return adaptador ? adaptador.enviar(telefone, texto) : { statusEntrega: "FALHOU", erroEntrega: "WhatsApp de teste ainda não iniciou." };
+const naoIniciou = { statusEntrega: "FALHOU", erroEntrega: "WhatsApp de teste ainda não iniciou." };
+const naoIniciouAcao = { ok: false, erro: "WhatsApp de teste ainda não iniciou." };
+
+export async function enviarTextoWeb(telefone, texto, opcoes) {
+  return adaptador ? adaptador.enviar(telefone, texto, opcoes) : naoIniciou;
+}
+export async function reagirWeb(idExterno, emoji) {
+  return adaptador ? adaptador.reagir(idExterno, emoji) : naoIniciouAcao;
+}
+export async function editarWeb(idExterno, texto) {
+  return adaptador ? adaptador.editar(idExterno, texto) : naoIniciouAcao;
+}
+export async function apagarWeb(idExterno) {
+  return adaptador ? adaptador.apagar(idExterno) : naoIniciouAcao;
 }
 
 export async function enviarAnexoWeb(telefone, anexo) {

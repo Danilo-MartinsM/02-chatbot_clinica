@@ -103,7 +103,9 @@
       </div>
 
       <header class="conversa__cabecalho" id="conversa-cabecalho" hidden>
-        <div>
+        <!-- Foto do contato (ou iniciais): preenchido pelo JS -->
+        <span id="conversa-avatar"></span>
+        <div class="conversa__quem">
           <h2 class="conversa__nome" id="conversa-nome"></h2>
           <p class="conversa__info" id="conversa-info"></p>
         </div>
@@ -123,6 +125,23 @@
       <section class="mensagens" id="area_mensagens" hidden></section>
 
       <!-- Campo de envio: só fica liberado para quem assumiu o atendimento -->
+      <!-- "Respondendo a ..." (a próxima mensagem sai citando esta). Preenchido pelo acoes.js -->
+      <div class="respondendo" id="respondendo" hidden>
+        <div class="respondendo__citacao">
+          <strong id="respondendo-autor"></strong>
+          <span id="respondendo-texto"></span>
+        </div>
+        <button class="botao botao--icone" id="respondendo-cancelar" type="button" title="Não responder" aria-label="Não responder">✕</button>
+      </div>
+
+      <!-- Modo "Selecionar" (no lugar do campo de texto) -->
+      <div class="barra-selecao" id="barra-selecao" hidden>
+        <button class="botao botao--icone" id="selecao-cancelar" type="button" title="Sair da seleção" aria-label="Sair da seleção">✕</button>
+        <span id="selecao-contagem">0 selecionadas</span>
+        <button class="botao" id="selecao-copiar" type="button">Copiar</button>
+        <button class="botao botao--principal" id="selecao-encaminhar" type="button">Encaminhar</button>
+      </div>
+
       <!-- Arquivo escolhido, esperando o "Enviar" (com uma prévia; o texto do campo vira a legenda) -->
       <div class="anexo-pendente" id="anexo-pendente" hidden>
         <img class="anexo-pendente__previa" id="anexo-previa" alt="" hidden />
@@ -218,5 +237,6 @@
     <script src="ui.js"></script>
     <script src="midia.js"></script>
     <script src="script.js"></script>
+    <script src="acoes.js"></script>
   </body>
 </html>
