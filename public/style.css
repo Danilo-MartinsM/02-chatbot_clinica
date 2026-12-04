@@ -550,9 +550,36 @@ body {
 }
 
 /* ---------- Status de entrega no WhatsApp ---------- */
-/* ✓✓ azul quando a pessoa leu, como no WhatsApp */
-.balao__hora--lida {
+/* "Tiques" do WhatsApp (desenhos SVG ao lado da hora) */
+.tique {
+  display: inline-flex;
+  vertical-align: -3px;
+  margin-left: 4px;
+}
+
+.tique svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor; /* o desenho usa a cor do texto */
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tique--pendente svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.2;
+}
+
+/* ✓✓ azul quando a pessoa leu (o mesmo azul do WhatsApp) */
+.tique--lida {
   color: #2b7bd6;
+}
+
+.tique--falhou {
+  color: var(--cor-urgente);
 }
 
 /* Mensagem que a Meta não conseguiu entregar: borda vermelha tracejada */
@@ -2032,4 +2059,74 @@ textarea.login__campo {
 .conversa__quem {
   flex: 1;
   min-width: 0;
+}
+
+/* ============================================================
+   DIVISÓRIA arrastável entre a lista e a conversa
+   ============================================================ */
+.lateral {
+  flex-shrink: 0; /* a largura é a que a divisória mandar, sem encolher sozinha */
+  min-width: 260px;
+}
+
+.divisoria {
+  flex-shrink: 0;
+  width: 6px;
+  margin-left: -3px; /* "por cima" da borda da lista: área boa de pegar sem roubar espaço */
+  margin-right: -3px;
+  z-index: 5;
+  cursor: col-resize; /* a setinha ↔ do mouse */
+  background: transparent;
+  transition: background 0.15s;
+}
+
+.divisoria:hover,
+.divisoria:focus-visible,
+.arrastando-divisoria .divisoria {
+  background: var(--verde);
+  outline: none;
+}
+
+/* Enquanto arrasta: nada de selecionar texto sem querer, e o cursor ↔ em toda a tela */
+.arrastando-divisoria {
+  user-select: none;
+  cursor: col-resize;
+}
+
+/* Foto do perfil no topo da conversa: clicar abre grande */
+.avatar--clicavel {
+  cursor: zoom-in;
+  transition: box-shadow 0.15s;
+}
+
+.avatar--clicavel:hover,
+.avatar--clicavel:focus-visible {
+  box-shadow: 0 0 0 3px var(--verde-claro), 0 0 0 5px var(--verde);
+  outline: none;
+}
+
+/* A conversa pode encolher até o limite da divisória (520 px): sem isto, o conteúdo
+   (botões do topo) não deixava ela ficar menor e a página ganhava rolagem para o lado */
+.conversa {
+  min-width: 0;
+}
+
+/* Com pouco espaço, os botões do topo descem para a linha de baixo em vez de vazar */
+.conversa__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.conversa__nome,
+.conversa__info {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* O nome do contato no topo nunca some (no máximo vira "Helena Co...") */
+.conversa__quem {
+  min-width: 140px;
 }

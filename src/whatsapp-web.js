@@ -28,8 +28,10 @@ const TIPOS_MIDIA_WEB = new Set(["image", "video", "audio", "ptt", "document", "
 
 // MessageMedia: a "classe" da biblioteca para montar um arquivo a enviar (vem por parâmetro
 // para os testes poderem usar uma de mentira)
-// aoEvento: o que fazer quando o CONTATO reage, edita ou apaga uma mensagem
-//   { reacao({ idExterno, emoji }), edicao({ idExterno, texto }), apagada({ idExterno }) }
+// aoEvento: o que fazer quando o CONTATO reage, edita ou apaga uma mensagem, e quando
+// uma mensagem nossa muda de situação (entregue, lida)
+//   { reacao({ idExterno, emoji }), edicao({ idExterno, texto }), apagada({ idExterno }),
+//     entrega({ idExterno, status }) }
 export function criarAdaptadorWeb({ client, permitidos, receber, setorId, MessageMedia, aoEvento = {}, diagnosticar = (texto) => console.log(`[WhatsApp teste] ${texto}`) }) {
   let pronto = false;
   const destinos = new Map();
@@ -55,6 +57,14 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
   client.on("message_edit", (msg, textoNovo) => {
     if (msg.fromMe) return;
     aoEvento.edicao?.({ idExterno: `web:${msg.id._serialized}`, texto: String(textoNovo ?? "") })?.catch?.(falhou);
+  });
+  // "Tiques" das mensagens que NÓS enviamos: 1 = saiu (✓), 2 = chegou no celular (✓✓),
+  // 3 = lida, 4 = áudio ouvido (✓✓ azul), -1 = erro. Traduzimos para o "idioma" da Meta,
+  // que é o que o conversa.js entende (sent / delivered / read / failed).
+  const ACK = { 1: "sent", 2: "delivered", 3: "read", 4: "read", [-1]: "failed" };
+  client.on("message_ack", (msg, ack) => {
+    if (!msg.fromMe || !ACK[ack]) return;
+    aoEvento.entrega?.({ idExterno: `web:${msg.id._serialized}`, status: ACK[ack] })?.catch?.(falhou);
   });
   client.on("message_revoke_everyone", (depois) => {
     if (depois.fromMe) return;
@@ -200,14 +210,19 @@ export async function iniciarWhatsappWeb(receber) {
   });
   const permitidos = new Set((process.env.WHATSAPP_TESTE_NUMEROS || "").split(",").map((n) => n.trim()).filter(Boolean));
   // O que o contato faz numa mensagem que já existe (reagir, editar, apagar)
-  const { reacaoDoContato, edicaoDoContato, apagadaPeloContato } = await import("./conversa.js");
+  const { reacaoDoContato, edicaoDoContato, apagadaPeloContato, atualizarStatusEntrega } = await import("./conversa.js");
   adaptador = criarAdaptadorWeb({
     client,
     permitidos,
     receber,
     setorId: Number(process.env.WHATSAPP_TESTE_SETOR_ID),
     MessageMedia: whatsapp.MessageMedia,
-    aoEvento: { reacao: reacaoDoContato, edicao: edicaoDoContato, apagada: apagadaPeloContato },
+    aoEvento: {
+      reacao: reacaoDoContato,
+      edicao: edicaoDoContato,
+      apagada: apagadaPeloContato,
+      entrega: ({ idExterno, status }) => atualizarStatusEntrega(idExterno, status),
+    },
   });
   client.on("qr", (codigo) => {
     console.log("No celular: WhatsApp > Aparelhos conectados > Conectar aparelho.");

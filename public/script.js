@@ -236,19 +236,19 @@ function montarBalao(mensagem) {
     if (mensagem.texto || !anexo) balao.appendChild(criarElemento("p", "balao__texto", mensagem.texto));
   }
 
-  // Hora + situação da entrega no WhatsApp (só nas mensagens que nós enviamos)
-  const marca = MARCAS_ENTREGA[mensagem.statusEntrega] ?? "";
+  // Hora + "tiques" do WhatsApp (só nas mensagens que nós enviamos)
   const editada = mensagem.editada && !mensagem.apagada ? "editada · " : "";
-  const hora = criarElemento("span", "balao__hora", `${editada}${formatarHora(mensagem.enviadaEm)} ${marca}`);
+  const hora = criarElemento("span", "balao__hora", `${editada}${formatarHora(mensagem.enviadaEm)}`);
+  const tique = montarTique(mensagem);
+  if (tique) hora.appendChild(tique);
   if (mensagem.statusEntrega === "FALHOU") {
     balao.classList.add("balao--falhou");
-    hora.textContent += mensagem.erroEntrega
-      ? ` não entregue: ${mensagem.erroEntrega}`
-      : " não entregue";
+    hora.appendChild(
+      document.createTextNode(mensagem.erroEntrega ? ` não entregue: ${mensagem.erroEntrega}` : " não entregue")
+    );
     // title = texto que aparece ao parar o mouse em cima (o motivo da Meta)
     hora.title = mensagem.erroEntrega ?? "";
   }
-  if (mensagem.statusEntrega === "LIDA") hora.classList.add("balao__hora--lida");
   balao.appendChild(hora);
 
   // Reações (👍 ❤️...) num "selinho" embaixo do balão, e a setinha ▾ do menu de ações
@@ -257,8 +257,33 @@ function montarBalao(mensagem) {
   return balao;
 }
 
-// Como no WhatsApp: ✓ enviada, ✓✓ entregue, ✓✓ azul lida, ⚠ falhou
-const MARCAS_ENTREGA = { ENVIADA: "✓", ENTREGUE: "✓✓", LIDA: "✓✓", FALHOU: "⚠" };
+// ---------- "Tiques" do WhatsApp ----------
+//   🕓 relógio = ainda saindo   ✓ = saiu   ✓✓ cinza = chegou no celular
+//   ✓✓ azul = a pessoa leu      ⚠ vermelho = não foi entregue
+// Desenhos em SVG (vetor): ficam nítidos em qualquer tamanho. O texto é fixo, escrito
+// por nós (innerHTML seguro). O aria-label diz em palavras para quem usa leitor de tela.
+const DESENHO_CHECK = '<path d="M4.5 12.5 9 17l10.5-10.5" />';
+const DESENHO_CHECK_DUPLO =
+  '<path d="M1.5 12.5 6 17 16.5 6.5" /><path d="M10.5 15.5 12 17 22.5 6.5" />';
+const TIQUES = {
+  PENDENTE: { svg: '<circle cx="12" cy="12" r="8" /><path d="M12 7.5V12l3 2" />', rotulo: "Enviando" },
+  ENVIADA: { svg: DESENHO_CHECK, rotulo: "Enviada" },
+  ENTREGUE: { svg: DESENHO_CHECK_DUPLO, rotulo: "Entregue" },
+  LIDA: { svg: DESENHO_CHECK_DUPLO, rotulo: "Lida" },
+  FALHOU: { svg: '<path d="M12 3 2 20h20L12 3z" /><path d="M12 10v4M12 17h.01" />', rotulo: "Não entregue" },
+};
+
+function montarTique(mensagem) {
+  const situacao = mensagem.pendente ? "PENDENTE" : mensagem.statusEntrega;
+  const tique = TIQUES[situacao];
+  if (!tique) return null; // mensagem do contato, ou do simulador (nada sai para o WhatsApp)
+  const caixa = criarElemento("span", `tique tique--${situacao.toLowerCase()}`, "");
+  caixa.setAttribute("role", "img");
+  caixa.setAttribute("aria-label", tique.rotulo);
+  caixa.title = tique.rotulo;
+  caixa.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${tique.svg}</svg>`;
+  return caixa;
+}
 
 // ---------- Copiar para a área de transferência (Ctrl+V depois) ----------
 async function copiarTexto(texto, aviso = "Copiado!") {
@@ -390,7 +415,20 @@ async function carregarConversa({ rolarAteOFim = false } = {}) {
   titulo.textContent = atendimento.nome;
   const perfilDiferente = nomeDoPerfilDiferente({ ...atendimento, nomePerfil: atendimento.contato.nomePerfil });
   if (perfilDiferente) titulo.appendChild(criarElemento("span", "nome-perfil", ` ${perfilDiferente}`));
-  document.querySelector("#conversa-avatar").replaceChildren(montarAvatar(atendimento, "avatar--grande"));
+  const avatar = montarAvatar(atendimento, "avatar--grande");
+  if (atendimento.foto) {
+    // Tem foto: clicar (ou Enter) abre ela grande no visualizador (midia.js)
+    avatar.removeAttribute("aria-hidden");
+    avatar.setAttribute("role", "button");
+    avatar.tabIndex = 0;
+    avatar.title = "Ver foto do perfil";
+    avatar.setAttribute("aria-label", `Ver foto do perfil de ${atendimento.nome}`);
+    avatar.classList.add("avatar--clicavel");
+    const abrir = () => abrirVisualizador(atendimento.foto, `Foto do perfil · ${atendimento.nome}`);
+    avatar.addEventListener("click", abrir);
+    avatar.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), abrir()));
+  }
+  document.querySelector("#conversa-avatar").replaceChildren(avatar);
   const perfil = NOMES_PERFIL[atendimento.perfil] ?? "Perfil a definir";
   const paciente = atendimento.paciente?.nome ?? atendimento.dados.nomePaciente;
   const encerrado = atendimento.status === "FECHADO";
@@ -779,6 +817,20 @@ formEnvio.addEventListener("submit", async function (evento) {
     campoEnvio.value = "";
     return;
   }
+  // Como no WhatsApp: o balão aparece NA HORA, com o relógio 🕓, enquanto o servidor envia.
+  // Quando a resposta chega, a conversa é redesenhada e o relógio vira ✓.
+  const provisorio = montarBalao({
+    id: -Date.now(), // id negativo = "ainda não existe no banco" (sem menu de ações)
+    remetente: "ATENDENTE",
+    autor: eu?.nome,
+    texto,
+    enviadaEm: new Date(),
+    pendente: true,
+    respondeA: respondendoA ? { id: respondendoA.id, autor: respondendoA.autor, texto: respondendoA.texto, tipo: respondendoA.tipo } : null,
+  });
+  areaMensagens.appendChild(provisorio);
+  areaMensagens.scrollTop = areaMensagens.scrollHeight;
+  campoEnvio.value = "";
   try {
     await api(`/api/atendimentos/${atendimentoAberto}/mensagens`, {
       method: "POST",
@@ -789,6 +841,9 @@ formEnvio.addEventListener("submit", async function (evento) {
     await carregarConversa({ rolarAteOFim: true });
     // Sem toast de sucesso aqui: o balão novo na conversa já mostra que foi enviado
   } catch (erro) {
+    // Não saiu: tira o balão provisório e devolve o texto ao campo (a atendente não perde o que escreveu)
+    provisorio.remove();
+    campoEnvio.value = texto;
     mostrarToast(erro.message, "erro"); // ex.: "Assuma o atendimento para responder."
   }
 });
@@ -1116,6 +1171,74 @@ function ouvirEventos() {
   });
   // Se a conexão cair, o navegador tenta reconectar sozinho.
 }
+
+// ============================================================
+// 5b. Divisória: ajustar a largura da lista × conversa
+// ============================================================
+const lateral = document.querySelector(".lateral");
+const divisoria = document.querySelector("#divisoria");
+const LARGURA_PADRAO = 340;
+const LISTA_MINIMA = 260; // a lista não fica mais estreita que isto...
+const CONVERSA_MINIMA = 520; // ...nem a conversa (cabem o nome, os botões e o campo de texto)
+
+// Aplica uma largura, sempre respeitando os dois limites
+function mudarLargura(largura) {
+  const maxima = Math.max(LISTA_MINIMA, window.innerWidth - CONVERSA_MINIMA - divisoria.offsetWidth);
+  const final = Math.round(Math.min(Math.max(largura, LISTA_MINIMA), maxima));
+  lateral.style.width = `${final}px`; // style pelo JS é permitido pela nossa CSP
+  divisoria.setAttribute("aria-valuenow", String(final));
+  return final;
+}
+
+function guardarLargura(largura) {
+  try {
+    localStorage.setItem("larguraLista", String(largura));
+  } catch {
+    // sem localStorage: vale só até fechar a aba
+  }
+}
+
+// Começa com a largura que a atendente escolheu da última vez
+try {
+  mudarLargura(Number(localStorage.getItem("larguraLista")) || LARGURA_PADRAO);
+} catch {
+  mudarLargura(LARGURA_PADRAO);
+}
+
+// Arrastar: "pointer" serve para mouse, dedo e caneta. setPointerCapture faz a divisória
+// continuar recebendo o movimento mesmo se o mouse passar por cima da conversa.
+divisoria.addEventListener("pointerdown", (evento) => {
+  divisoria.setPointerCapture(evento.pointerId);
+  document.body.classList.add("arrastando-divisoria"); // não seleciona texto enquanto arrasta
+  const inicioX = evento.clientX;
+  const inicioLargura = lateral.offsetWidth;
+  const mover = (e) => mudarLargura(inicioLargura + (e.clientX - inicioX));
+  const soltar = () => {
+    divisoria.removeEventListener("pointermove", mover);
+    document.body.classList.remove("arrastando-divisoria");
+    guardarLargura(lateral.offsetWidth);
+  };
+  divisoria.addEventListener("pointermove", mover);
+  divisoria.addEventListener("pointerup", soltar, { once: true });
+  divisoria.addEventListener("pointercancel", soltar, { once: true });
+});
+
+// Teclado: setas ← → (Shift = passo maior). Duplo clique ou Home: tamanho padrão.
+divisoria.addEventListener("keydown", (evento) => {
+  const passo = evento.shiftKey ? 60 : 20;
+  const mudancas = { ArrowLeft: -passo, ArrowRight: passo };
+  if (evento.key in mudancas) {
+    evento.preventDefault();
+    guardarLargura(mudarLargura(lateral.offsetWidth + mudancas[evento.key]));
+  } else if (evento.key === "Home") {
+    evento.preventDefault();
+    guardarLargura(mudarLargura(LARGURA_PADRAO));
+  }
+});
+divisoria.addEventListener("dblclick", () => guardarLargura(mudarLargura(LARGURA_PADRAO)));
+
+// A janela diminuiu? Reconfere os limites (a conversa não pode ficar espremida)
+window.addEventListener("resize", () => mudarLargura(lateral.offsetWidth));
 
 // ============================================================
 // 6. Começo: quando a página abre

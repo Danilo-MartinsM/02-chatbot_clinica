@@ -329,10 +329,21 @@ Guarde os dois arquivos **fora** do servidor, em lugar seguro (contêm dados de 
 - O que o contato faz no celular (reagir, responder citando, editar, apagar) também aparece no painel,
   quando o provedor avisa (a Meta avisa reações e citações; o WhatsApp Web avisa tudo).
 
+### "Tiques" das mensagens (como no WhatsApp)
+- 🕓 **relógio**: ainda saindo · **✓** saiu · **✓✓ cinza** chegou no celular · **✓✓ azul** a pessoa leu ·
+  **⚠ vermelho** não foi entregue (o motivo aparece do lado).
+- A Meta e o WhatsApp Web avisam entregue/lida. No **simulador** nada sai para o WhatsApp, então não há tiques.
+
+### Tamanho da lista × conversa
+- Arraste a **divisória** entre a lista e a conversa (o cursor vira ↔). Limites: a lista não fica menor que
+  260 px e a conversa não fica menor que 520 px. Com ela selecionada (Tab), as setas ← → também mudam
+  (Shift = passo maior). **Duplo clique** volta ao tamanho padrão. O navegador lembra a escolha.
+
 ### Perfil do contato
 - O nome em destaque é o que a pessoa **informou**; ao lado, em cinza, o nome do **perfil do WhatsApp**
   (ex.: "Carla Mendes ~Carlinha 🌻"). A foto do perfil aparece na lista e no topo da conversa
   **só com o WhatsApp Web** (a Meta não fornece); sem foto, aparecem as iniciais.
+  Clicar na foto no topo da conversa abre ela grande, no mesmo visualizador das fotos (zoom, baixar).
 
 ### Recursos do painel
 - **Copiar** (drawer "Dados"): cada informação tem um botão Copiar, e o **Copiar tudo** junta resumo,

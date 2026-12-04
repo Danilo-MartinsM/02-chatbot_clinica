@@ -255,6 +255,10 @@ rotasAtendimentos.get("/:id/mensagens", async (req, res) => {
       enviadaEm: m.enviadaEm,
       statusEntrega: m.statusEntrega, // ENVIADA / ENTREGUE / LIDA / FALHOU / null
       erroEntrega: m.erroEntrega,
+      // 🕓 "relógio": mensagem NOSSA numa conversa do WhatsApp que ainda não saiu
+      // (a Meta/WhatsApp ainda não confirmou). No simulador nada sai, então nunca fica pendente.
+      pendente:
+        a.canal === "WHATSAPP" && ["IA", "ATENDENTE"].includes(m.remetente) && !m.statusEntrega && !m.apagadaEm,
       tipo: m.tipo, // TEXTO / IMAGEM / AUDIO / VIDEO / DOCUMENTO / FIGURINHA
       // O painel abre o arquivo por esta rota (com login), nunca pela pasta direto
       anexo: m.anexoArquivo && !m.apagadaEm

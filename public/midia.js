@@ -160,7 +160,8 @@ function abrirVisualizador(url, nome) {
   fotoGrande.alt = nome || "Foto";
   visualizador.querySelector(".visualizador__nome").textContent = nome || "";
   const baixar = visualizador.querySelector('[data-acao="baixar"]');
-  baixar.href = `${url}?baixar=1`;
+  // Se o endereço já tem "?" (ex.: foto do perfil "...?v=123"), junta com "&"
+  baixar.href = `${url}${url.includes("?") ? "&" : "?"}baixar=1`;
   baixar.download = nome || "foto";
   visualizador.showModal(); // o <dialog> já escurece o fundo e fecha com Esc
 }

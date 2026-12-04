@@ -58,7 +58,8 @@ document.body.appendChild(menu);
 
 // Coloca a setinha ▾ no balão (aparece ao passar o mouse) e o botão direito do mouse
 function prepararMenu(balao, mensagem) {
-  if (mensagem.remetente === "SISTEMA" || modoSelecao) return;
+  // id negativo = balão provisório (ainda enviando): sem menu
+  if (mensagem.remetente === "SISTEMA" || modoSelecao || mensagem.id < 0) return;
   const seta = criarElemento("button", "balao__menu", "▾");
   seta.type = "button";
   seta.title = "Mais opções";
@@ -245,7 +246,7 @@ const selecionadas = new Set();
 
 // Chamado pelo montarBalao: no modo seleção, o balão ganha a caixinha e o clique marca/desmarca
 function prepararSelecao(balao, mensagem) {
-  if (!modoSelecao || mensagem.remetente === "SISTEMA" || mensagem.apagada) return;
+  if (!modoSelecao || mensagem.remetente === "SISTEMA" || mensagem.apagada || mensagem.id < 0) return;
   balao.classList.add("balao--selecionavel");
   if (selecionadas.has(mensagem.id)) balao.classList.add("balao--selecionada");
   const marcar = criarElemento("span", "balao__marcar", selecionadas.has(mensagem.id) ? "✓" : "");

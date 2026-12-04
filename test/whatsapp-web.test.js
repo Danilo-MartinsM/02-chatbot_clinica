@@ -115,3 +115,19 @@ test("WEB: manda o nome do perfil e uma função que busca a foto (só quando pe
   assert.equal(await recebidas[0].buscarFoto(), null); // sem foto = null
   assert.equal(pediuFoto, 1);
 });
+
+test("WEB: tiques — entregue e lida chegam ao sistema; mensagens do contato são ignoradas", async () => {
+  const client = new EventEmitter();
+  const entregas = [];
+  criarAdaptadorWeb({ client, permitidos: new Set(), receber: async () => {}, setorId: 1, diagnosticar: () => {}, aoEvento: { entrega: async (e) => entregas.push(e) } });
+  client.emit("message_ack", { fromMe: true, id: { _serialized: "m1" } }, 2);
+  client.emit("message_ack", { fromMe: true, id: { _serialized: "m1" } }, 3);
+  client.emit("message_ack", { fromMe: true, id: { _serialized: "m2" } }, 4); // áudio ouvido = lida
+  client.emit("message_ack", { fromMe: false, id: { _serialized: "m3" } }, 3); // do contato: ignora
+  client.emit("message_ack", { fromMe: true, id: { _serialized: "m4" } }, 0); // 0 = ainda no celular: ignora
+  assert.deepEqual(entregas, [
+    { idExterno: "web:m1", status: "delivered" },
+    { idExterno: "web:m1", status: "read" },
+    { idExterno: "web:m2", status: "read" },
+  ]);
+});
