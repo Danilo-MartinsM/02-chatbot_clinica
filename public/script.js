@@ -13,7 +13,9 @@
 // ============================================================
 
 // ---------- Estado: o que o painel precisa "lembrar" ----------
-let statusAtual = "AGUARDANDO"; // aba escolhida (começa na fila)
+// Qual lista está na tela. Nas sub-abas de "Abertas" é o status (AGUARDANDO...);
+// nas abas de cima, "RESOLVIDOS" ou "BUSCA".
+let statusAtual = "AGUARDANDO"; // começa na fila
 let atendimentoAberto = null; // id da conversa aberta na direita (ou null)
 let contatoAberto = null; // id do contato da conversa aberta (para os botões de LGPD)
 let conversaQueEuTransferi = null; // para não avisar "saiu do seu setor" de uma transferência minha
@@ -21,7 +23,11 @@ let eu = null; // quem está logada (nome, admin...)
 
 // ---------- Elementos da página (achados uma vez só) ----------
 const listaConversas = document.querySelector("#lista-conversas");
-const abas = document.querySelectorAll(".aba");
+const abas = document.querySelectorAll(".aba"); // sub-abas de "Abertas"
+const abasTopo = document.querySelectorAll(".aba-topo"); // Abertas / Resolvidos / Busca
+const subAbas = document.querySelector("#sub-abas");
+const filtroMinhas = document.querySelector("#filtro-minhas");
+const soMinhas = document.querySelector("#so-minhas");
 const areaMensagens = document.querySelector("#area_mensagens");
 const formEnvio = document.querySelector("#form_enviar");
 const campoEnvio = document.querySelector("#campo_enviar");
@@ -84,7 +90,9 @@ function formatarEspera(desde) {
   if (minutos < 1) return "agora";
   if (minutos < 60) return `${minutos} min`;
   const horas = Math.floor(minutos / 60);
-  return `${horas}h ${String(minutos % 60).padStart(2, "0")}min`;
+  if (horas < 24) return `${horas}h ${String(minutos % 60).padStart(2, "0")}min`;
+  // Mais de um dia: "5d 9h" (as horas e minutos exatos já não importam)
+  return `${Math.floor(horas / 24)}d ${horas % 24}h`;
 }
 
 // Data → "28/11 14:05" (usado no Histórico)
@@ -215,28 +223,49 @@ function mostrarDado(lista, rotulo, valor) {
 // ============================================================
 
 async function carregarLista() {
-  if (statusAtual === "HISTORICO") {
-    // encodeURIComponent: deixa o texto da busca seguro dentro do endereço (espaços, acentos...)
-    const busca = encodeURIComponent(campoBusca.value.trim());
-    const { itens, temMais } = await api(`/api/atendimentos/historico?busca=${busca}`);
+  if (statusAtual === "RESOLVIDOS") {
+    const { itens, temMais } = await api("/api/atendimentos/historico");
     mostrarLista(itens);
     if (temMais) {
       listaConversas.appendChild(
-        criarElemento("li", "lista__vazia", "Mostrando os 30 mais recentes. Use a busca para achar outros.")
+        criarElemento("li", "lista__vazia", "Mostrando as 30 mais recentes. Use a aba Busca para achar outras.")
       );
     }
     return;
   }
-  const lista = await api(`/api/atendimentos?status=${statusAtual}`);
+  if (statusAtual === "BUSCA") {
+    const texto = campoBusca.value.trim();
+    if (texto.length < 2) {
+      listaConversas.innerHTML = "";
+      listaConversas.appendChild(
+        criarElemento("li", "lista__vazia", "Digite pelo menos 2 letras: nome, telefone ou paciente.")
+      );
+      return;
+    }
+    // encodeURIComponent: deixa o texto seguro dentro do endereço (espaços, acentos...)
+    const { itens, temMais } = await api(`/api/atendimentos/busca?texto=${encodeURIComponent(texto)}`);
+    mostrarLista(itens);
+    if (temMais) {
+      listaConversas.appendChild(
+        criarElemento("li", "lista__vazia", "Mostrando as 30 mais recentes. Escreva mais para filtrar.")
+      );
+    }
+    return;
+  }
+  // "Só as minhas" vale só em "Atendendo"
+  const minhas = statusAtual === "EM_ATENDIMENTO" && soMinhas.checked ? "&minhas=1" : "";
+  const lista = await api(`/api/atendimentos?status=${statusAtual}${minhas}`);
   mostrarLista(lista);
 }
 
 async function carregarContagem() {
   const contagem = await api("/api/atendimentos/contagem");
-  // Cada aba tem data-status; o número vai no <span class="aba__contagem"> dela
+  // Cada sub-aba tem data-status; o número vai no selo (bolinha) dela, que some no zero
   for (const aba of abas) {
-    const numero = aba.querySelector(".aba__contagem");
-    if (numero) numero.textContent = contagem[aba.dataset.status]; // o Histórico não tem número
+    const selo = aba.querySelector(".aba__contagem");
+    const numero = contagem[aba.dataset.status] ?? 0;
+    selo.textContent = numero > 99 ? "99+" : String(numero);
+    selo.hidden = numero === 0;
   }
 }
 
@@ -385,20 +414,49 @@ async function atualizarTudo() {
 // 4. Cliques e envio
 // ============================================================
 
-// Abas: "apaga todas, acende a clicada" + busca a lista daquele status
-for (const aba of abas) {
-  aba.addEventListener("click", function () {
-    for (const outraAba of abas) {
-      outraAba.classList.remove("aba--ativa");
-    }
-    aba.classList.add("aba--ativa");
-    statusAtual = aba.dataset.status; // data-status="AGUARDANDO" → dataset.status
-    formBusca.hidden = statusAtual !== "HISTORICO"; // a busca só aparece no Histórico
-    carregarLista();
-  });
+// Mostra uma lista: grupo = ABERTAS / RESOLVIDOS / BUSCA; status = a sub-aba de Abertas.
+// Ex.: mostrarAba("ABERTAS", "EM_ATENDIMENTO") depois de assumir uma conversa.
+function mostrarAba(grupo, status = "AGUARDANDO") {
+  // "Apaga todas, acende a clicada" nas abas de cima...
+  for (const aba of abasTopo) aba.classList.toggle("aba-topo--ativa", aba.dataset.grupo === grupo);
+  // ...e nas sub-abas (que só aparecem em Abertas)
+  subAbas.hidden = grupo !== "ABERTAS";
+  for (const aba of abas) aba.classList.toggle("aba--ativa", aba.dataset.status === status);
+
+  statusAtual = grupo === "ABERTAS" ? status : grupo;
+  filtroMinhas.hidden = statusAtual !== "EM_ATENDIMENTO";
+  formBusca.hidden = grupo !== "BUSCA";
+  if (grupo === "BUSCA") campoBusca.focus();
+  carregarLista().catch(console.error);
 }
 
-// Busca do Histórico: espera a pessoa parar de digitar (300 ms) antes de buscar.
+for (const aba of abasTopo) {
+  aba.addEventListener("click", () => {
+    // Voltar para Abertas: mostra a sub-aba que estava escolhida antes
+    const subAtiva = document.querySelector(".aba.aba--ativa")?.dataset.status;
+    mostrarAba(aba.dataset.grupo, subAtiva);
+  });
+}
+for (const aba of abas) {
+  aba.addEventListener("click", () => mostrarAba("ABERTAS", aba.dataset.status));
+}
+
+// "Só as minhas": lembra a escolha no navegador (localStorage), como o botão de som
+try {
+  soMinhas.checked = localStorage.getItem("soMinhas") === "sim";
+} catch {
+  // sem localStorage: começa desligado
+}
+soMinhas.addEventListener("change", () => {
+  try {
+    localStorage.setItem("soMinhas", soMinhas.checked ? "sim" : "nao");
+  } catch {
+    // sem localStorage: vale só até fechar a aba
+  }
+  carregarLista().catch(console.error);
+});
+
+// Busca: espera a pessoa parar de digitar (300 ms) antes de buscar.
 // Isso se chama "debounce": evita um pedido ao servidor a cada letra.
 let esperaBusca;
 campoBusca.addEventListener("input", () => {
@@ -431,7 +489,7 @@ async function mudarStatus(acao) {
     await api(`/api/atendimentos/${atendimentoAberto}/${acao}`, { method: "PATCH" });
     // Depois de assumir, mostra a aba "Em atendimento"; depois de devolver, "Aguardando"
     const proximaAba = { assumir: "EM_ATENDIMENTO", devolver: "AGUARDANDO" }[acao];
-    if (proximaAba) document.querySelector(`.aba[data-status="${proximaAba}"]`).click();
+    if (proximaAba) mostrarAba("ABERTAS", proximaAba);
     if (acao === "fechar") fecharConversa();
     await atualizarTudo();
     mostrarToast(AVISO_DA_ACAO[acao]);

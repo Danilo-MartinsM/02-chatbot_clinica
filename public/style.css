@@ -1311,3 +1311,140 @@ textarea.login__campo {
 .numeros + .cartao__ajuda {
   margin-top: 12px;
 }
+
+/* ============================================================
+   ABAS DO PAINEL (inspiradas no Ticketz)
+   Em cima: Abertas / Resolvidos / Busca, com ícone em cima do nome.
+   Embaixo (só em Abertas): Com a IA / Aguardando / Atendendo, com um "selo"
+   (bolinha com o número). E o interruptor "Só as minhas".
+   ============================================================ */
+.abas-topo {
+  display: flex;
+  border-bottom: 1px solid var(--borda);
+  background: var(--branco);
+}
+
+.aba-topo {
+  flex: 1;
+  display: flex;
+  flex-direction: column; /* ícone em cima, texto embaixo */
+  align-items: center;
+  gap: 2px;
+  padding: 10px 4px 8px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+  cursor: pointer;
+}
+
+.aba-topo__icone {
+  width: 22px;
+  height: 22px;
+  fill: currentColor; /* o desenho usa a mesma cor do texto */
+}
+
+.aba-topo--ativa {
+  color: var(--verde-escuro);
+  border-bottom-color: var(--verde);
+}
+
+.aba-topo:hover:not(.aba-topo--ativa) {
+  color: var(--texto);
+}
+
+/* Sub-aba com o selo um pouco acima e à direita do nome, como no Ticketz */
+.aba {
+  position: relative;
+}
+
+.selo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 2px;
+  border-radius: 9px;
+  background: var(--verde);
+  color: var(--branco);
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: 6px; /* sobe um pouco, como um expoente */
+}
+
+.selo[hidden] {
+  display: none;
+}
+
+/* Aguardando: vermelho, porque é gente esperando */
+.selo--alerta {
+  background: var(--cor-urgente);
+}
+
+/* --- Interruptor "Só as minhas" (um checkbox com cara de chave) --- */
+.interruptor {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--borda);
+  font-size: 13px;
+  color: var(--texto-suave);
+  cursor: pointer;
+  user-select: none;
+}
+
+.interruptor[hidden] {
+  display: none;
+}
+
+/* O checkbox de verdade fica invisível, mas continua funcionando (teclado, leitor de tela) */
+.interruptor input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.interruptor__trilho {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--borda);
+  transition: background 0.2s;
+}
+
+/* A bolinha: um "pseudo-elemento" (::after) desenhado pelo CSS, sem HTML a mais */
+.interruptor__trilho::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--branco);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s;
+}
+
+/* "+" = o elemento logo depois. Marcado: trilho verde e bolinha para a direita */
+.interruptor input:checked + .interruptor__trilho {
+  background: var(--verde);
+}
+.interruptor input:checked + .interruptor__trilho::after {
+  transform: translateX(16px);
+}
+.interruptor input:focus-visible + .interruptor__trilho {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
+}

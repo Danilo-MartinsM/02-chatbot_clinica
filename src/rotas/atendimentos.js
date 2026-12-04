@@ -3,6 +3,8 @@
 // São as mesmas que desenhamos na fase 4:
 //
 //   GET   /api/atendimentos?status=AGUARDANDO  → lista de uma aba
+//         (&minhas=1 → só as que EU assumi; usado em "Atendendo")
+//   GET   /api/atendimentos/busca?texto=maria  → busca em TODAS (abertas e resolvidas)
 //   GET   /api/atendimentos/contagem           → números das 3 abas
 //   GET   /api/atendimentos/:id                → dados + resumo (drawer)
 //   GET   /api/atendimentos/:id/mensagens      → a conversa
@@ -60,8 +62,10 @@ rotasAtendimentos.get("/", async (req, res) => {
   if (!STATUS_DAS_ABAS.includes(status)) {
     return res.status(400).json({ erro: "Status inválido." });
   }
+  // "Só as minhas": as que EU assumi (o filtro vem do servidor, pelo cookie)
+  const soMinhas = req.query.minhas === "1" ? { atendenteId: req.atendente.id } : {};
   const lista = await prisma.atendimento.findMany({
-    where: { setorId: req.atendente.setorId, status },
+    where: { setorId: req.atendente.setorId, status, ...soMinhas },
     include: { contato: true, atendente: true },
     // A ordem da fila: urgentes primeiro, depois quem espera há mais tempo
     orderBy: [{ urgente: "desc" }, { aguardandoDesde: "asc" }, { criadoEm: "asc" }],
@@ -90,17 +94,7 @@ rotasAtendimentos.get("/historico", async (req, res) => {
   const busca = String(req.query.busca ?? "").trim();
   const pagina = Math.max(Number(req.query.pagina) || 1, 1);
   const POR_PAGINA = 30;
-
-  // "contains" + "insensitive" = contém o texto, sem diferenciar maiúscula/minúscula
-  const filtroBusca = busca
-    ? {
-        OR: [
-          { contato: { nome: { contains: busca, mode: "insensitive" } } },
-          { contato: { telefone: { contains: busca.replace(/\D/g, "") || busca } } },
-          { paciente: { nome: { contains: busca, mode: "insensitive" } } },
-        ],
-      }
-    : {};
+  const filtroBusca = filtroDeBusca(busca);
 
   const lista = await prisma.atendimento.findMany({
     where: { setorId: req.atendente.setorId, status: "FECHADO", ...filtroBusca },
@@ -115,6 +109,43 @@ rotasAtendimentos.get("/historico", async (req, res) => {
     itens: lista.slice(0, POR_PAGINA).map((a) => ({
       ...paraLista(a),
       desde: a.fechadoEm, // no histórico, o tempo mostrado é "quando foi encerrado"
+      paciente: a.paciente?.nome ?? a.dadosColetados?.nomePaciente ?? null,
+    })),
+    temMais: lista.length > POR_PAGINA,
+  });
+});
+
+// "contains" + "insensitive" = contém o texto, sem diferenciar maiúscula/minúscula.
+// Procura no nome e no telefone do contato e no nome do paciente.
+function filtroDeBusca(busca) {
+  if (!busca) return {};
+  return {
+    OR: [
+      { contato: { nome: { contains: busca, mode: "insensitive" } } },
+      { contato: { telefone: { contains: busca.replace(/\D/g, "") || busca } } },
+      { paciente: { nome: { contains: busca, mode: "insensitive" } } },
+    ],
+  };
+}
+
+// ---------- Busca em todas as conversas (abertas e resolvidas) ----------
+// GET /api/atendimentos/busca?texto=maria → as 30 mais recentes que combinam
+rotasAtendimentos.get("/busca", async (req, res) => {
+  const texto = String(req.query.texto ?? "").trim();
+  if (texto.length < 2) return res.json({ itens: [], temMais: false }); // 1 letra acharia quase tudo
+  const POR_PAGINA = 30;
+  const lista = await prisma.atendimento.findMany({
+    where: { setorId: req.atendente.setorId, ...filtroDeBusca(texto) },
+    include: { contato: true, atendente: true, paciente: true },
+    orderBy: { criadoEm: "desc" },
+    take: POR_PAGINA + 1,
+  });
+  registrar(req.atendente.id, "buscou_historico", { detalhe: `${lista.length} resultado(s)` });
+  res.json({
+    itens: lista.slice(0, POR_PAGINA).map((a) => ({
+      ...paraLista(a),
+      // Resolvida: mostra quando encerrou; aberta: há quanto tempo está na fila
+      desde: a.status === "FECHADO" ? a.fechadoEm : a.aguardandoDesde ?? a.criadoEm,
       paciente: a.paciente?.nome ?? a.dadosColetados?.nomePaciente ?? null,
     })),
     temMais: lista.length > POR_PAGINA,

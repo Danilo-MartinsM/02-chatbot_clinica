@@ -344,3 +344,26 @@ test("REGISTRO (LGPD): vem em páginas de 20 e conta só as ações do meu setor
   assert.equal(p2.dados.itens.length, 5);
   assert.equal(p2.dados.itens.at(-1).acao, "login"); // a mais antiga por último
 });
+
+test("ABAS: 'Só as minhas' em Atendendo e a Busca acha abertas e resolvidas", async () => {
+  const fernanda = await entrar(url, "fernanda");
+  const juliana = await entrar(url, "juliana");
+  const minha = await conversaNaFila(fernanda, "5511955550010");
+  const outra = await conversaNaFila(fernanda, "5511955550011");
+  await pedido(url, `/api/atendimentos/${minha.id}/assumir`, { metodo: "PATCH", cookie: fernanda });
+  await pedido(url, `/api/atendimentos/${outra.id}/assumir`, { metodo: "PATCH", cookie: juliana });
+  await pedido(url, `/api/atendimentos/${outra.id}/fechar`, { metodo: "PATCH", cookie: juliana });
+
+  const todas = await pedido(url, "/api/atendimentos?status=EM_ATENDIMENTO", { cookie: juliana });
+  const soMinhas = await pedido(url, "/api/atendimentos?status=EM_ATENDIMENTO&minhas=1", { cookie: juliana });
+  assert.deepEqual(todas.dados.map((a) => a.id), [minha.id]); // a da Fernanda
+  assert.deepEqual(soMinhas.dados, []); // a Juliana não tem nenhuma em atendimento
+
+  // Busca: acha a aberta E a resolvida pelo telefone; menos de 2 letras não busca
+  const achou = await pedido(url, "/api/atendimentos/busca?texto=55119555500", { cookie: fernanda });
+  assert.deepEqual(achou.dados.itens.map((a) => a.status).sort(), ["EM_ATENDIMENTO", "FECHADO"]);
+  assert.deepEqual((await pedido(url, "/api/atendimentos/busca?texto=5", { cookie: fernanda })).dados.itens, []);
+  // Outro setor não aparece na busca
+  const roberto = await entrar(url, "roberto");
+  assert.deepEqual((await pedido(url, "/api/atendimentos/busca?texto=55119555500", { cookie: roberto })).dados.itens, []);
+});

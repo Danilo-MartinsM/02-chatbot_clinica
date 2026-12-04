@@ -35,22 +35,52 @@
         </div>
       </div>
 
-      <!-- data-status diz ao JS qual lista cada aba busca no servidor -->
-      <nav class="abas">
-        <button class="aba" data-status="IA_ATENDENDO">
-          IA atendendo (<span class="aba__contagem">0</span>)
+      <!-- ABAS DE CIMA (inspiradas no Ticketz): Abertas / Resolvidos / Busca.
+           Os ícones são desenhos SVG (vetor) escritos aqui mesmo, sem arquivo de imagem.
+           aria-hidden: o leitor de tela ignora o desenho e lê só o texto. -->
+      <nav class="abas-topo" aria-label="Listas de conversas">
+        <button class="aba-topo aba-topo--ativa" data-grupo="ABERTAS" type="button">
+          <svg class="aba-topo__icone" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 12h-4a3 3 0 0 1-6 0H5V5h14v10zm-3-5h-2V7h-4v3H8l4 4 4-4z"/>
+          </svg>
+          Abertas
         </button>
-        <button class="aba aba--ativa" data-status="AGUARDANDO">
-          Aguardando (<span class="aba__contagem">0</span>)
+        <button class="aba-topo" data-grupo="RESOLVIDOS" type="button">
+          <svg class="aba-topo__icone" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-9 14-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+          </svg>
+          Resolvidos
         </button>
-        <button class="aba" data-status="EM_ATENDIMENTO">
-          Em atendimento (<span class="aba__contagem">0</span>)
+        <button class="aba-topo" data-grupo="BUSCA" type="button">
+          <svg class="aba-topo__icone" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+          </svg>
+          Busca
         </button>
-        <!-- Conversas encerradas (com busca). Não tem contagem. -->
-        <button class="aba" data-status="HISTORICO">Histórico</button>
       </nav>
 
-      <!-- Busca: só aparece na aba Histórico -->
+      <!-- Sub-abas de "Abertas". data-status diz ao JS qual lista buscar no servidor.
+           O número fica num "selo" (bolinha) que some quando é zero. -->
+      <div class="abas" id="sub-abas">
+        <button class="aba" data-status="IA_ATENDENDO" type="button">
+          Com a IA <span class="aba__contagem selo" hidden>0</span>
+        </button>
+        <button class="aba aba--ativa" data-status="AGUARDANDO" type="button">
+          Aguardando <span class="aba__contagem selo selo--alerta" hidden>0</span>
+        </button>
+        <button class="aba" data-status="EM_ATENDIMENTO" type="button">
+          Atendendo <span class="aba__contagem selo" hidden>0</span>
+        </button>
+      </div>
+
+      <!-- "Só as minhas" (como o "Todos" do Ticketz): só aparece em "Atendendo" -->
+      <label class="interruptor" id="filtro-minhas" hidden>
+        <input type="checkbox" id="so-minhas" />
+        <span class="interruptor__trilho" aria-hidden="true"></span>
+        Só as minhas
+      </label>
+
+      <!-- Busca: só aparece na aba Busca -->
       <form class="busca" id="form-busca" hidden>
         <input
           class="envio__campo"
