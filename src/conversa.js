@@ -322,7 +322,7 @@ async function noWhatsapp(atendimento, mensagem, acao) {
 export async function reagirComoAtendente(atendimento, mensagem, atendente, emoji) {
   const numero = await numeroDeEntrada(atendimento);
   await noWhatsapp(atendimento, mensagem, (idExterno) =>
-    reagir(numero.whatsappPhoneNumberId, atendimento.contato.telefone, idExterno, emoji)
+    reagir(numero, atendimento.contato.telefone, idExterno, emoji)
   );
   await guardarReacao(mensagem.id, false, emoji, atendente.id);
   emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
@@ -330,7 +330,8 @@ export async function reagirComoAtendente(atendimento, mensagem, atendente, emoj
 
 // Editar o texto de uma mensagem da atendente (o nome em negrito continua na frente)
 export async function editarMensagemDaAtendente(atendimento, mensagem, atendente, texto) {
-  await noWhatsapp(atendimento, mensagem, (idExterno) => editar(idExterno, `*${atendente.nome}:* ${texto}`));
+  const numero = await numeroDeEntrada(atendimento);
+  await noWhatsapp(atendimento, mensagem, (idExterno) => editar(numero, idExterno, `*${atendente.nome}:* ${texto}`));
   await prisma.mensagem.update({ where: { id: mensagem.id }, data: { texto, editadaEm: new Date() } });
   emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
 }
@@ -338,7 +339,8 @@ export async function editarMensagemDaAtendente(atendimento, mensagem, atendente
 // Apagar para todos: some do celular do contato; no painel vira "Mensagem apagada",
 // mas o texto original FICA no banco (registro do atendimento)
 export async function apagarMensagemDaAtendente(atendimento, mensagem) {
-  await noWhatsapp(atendimento, mensagem, (idExterno) => apagar(idExterno));
+  const numero = await numeroDeEntrada(atendimento);
+  await noWhatsapp(atendimento, mensagem, (idExterno) => apagar(numero, idExterno));
   await prisma.mensagem.update({ where: { id: mensagem.id }, data: { apagadaEm: new Date() } });
   emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
 }
@@ -493,7 +495,7 @@ async function enviarERegistrar(atendimento, mensagem, texto, opcoes = {}) {
   // Com anexo: manda o arquivo (o texto vai como legenda); sem anexo: só o texto
   const resultado =
     mensagem.tipo && mensagem.tipo !== "TEXTO"
-      ? await enviarAnexo(numero.whatsappPhoneNumberId, atendimento.contato.telefone, {
+      ? await enviarAnexo(numero, atendimento.contato.telefone, {
           buffer: await lerAnexo(mensagem.anexoArquivo),
           mime: mensagem.anexoMime,
           nome: mensagem.anexoNome,
@@ -501,7 +503,7 @@ async function enviarERegistrar(atendimento, mensagem, texto, opcoes = {}) {
           legenda: texto,
           respondeA,
         })
-      : await enviarTexto(numero.whatsappPhoneNumberId, atendimento.contato.telefone, texto, { respondeA });
+      : await enviarTexto(numero, atendimento.contato.telefone, texto, { respondeA });
   if (!resultado) return; // WhatsApp desligado no .env
   await prisma.mensagem.update({ where: { id: mensagem.id }, data: resultado });
 }

@@ -231,8 +231,10 @@ O painel mostra só os botões que o provedor ligado suporta. A API oficial da M
 editar/apagar mensagens enviadas nem dá a foto do perfil; a Twilio deste sistema não envia arquivos.
 
 **WhatsApp Web (teste):** passo a passo em `docs/TESTE-WHATSAPP-WEB.md`. Resumo: `npm run
-setup:whatsapp-web` (1ª vez), preencher `.env.whatsapp-web.local` (números autorizados e setor) e
-`npm run dev:whatsapp-web` → painel em **http://localhost:3001** e QR Code no terminal.
+setup:whatsapp-web` (1ª vez), preencher `.env.whatsapp-web.local` (números autorizados) e
+`npm run dev:whatsapp-web` → painel em **http://localhost:3001**. Os números da clínica (um por setor,
+vários ao mesmo tempo) são conectados no painel em **Conta > WhatsApp**: Conectar mostra o QR Code
+na tela; Desconectar tira o aparelho do celular.
 Esse servidor **não reinicia sozinho** quando o código muda: `Ctrl+C` e rode de novo.
 
 ---

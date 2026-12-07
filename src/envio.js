@@ -25,20 +25,23 @@ export const recursos = RECURSOS[provedor] ?? RECURSOS.meta;
 
 const web = () => import("./whatsapp-web.js"); // só carrega o WhatsApp Web quando ele está ligado
 
+// "setor" = o NÚMERO da clínica por onde a mensagem sai (o setor de entrada da conversa).
+// A Meta usa o ID do número (whatsappPhoneNumberId); o WhatsApp Web usa o id do setor,
+// porque cada setor tem o seu WhatsApp conectado.
 // opcoes.respondeA = idExterno da mensagem citada (a resposta aparece "em cima" dela no WhatsApp)
-export function enviarTexto(phoneNumberIdDoSetor, telefone, texto, opcoes = {}) {
-  if (provedor === "web") return web().then((w) => w.enviarTextoWeb(telefone, texto, opcoes));
+export function enviarTexto(setor, telefone, texto, opcoes = {}) {
+  if (provedor === "web") return web().then((w) => w.enviarTextoWeb(setor.id, telefone, texto, opcoes));
   if (provedor === "twilio") return enviarTextoTwilio(telefone, texto);
-  return enviarPelaMeta(phoneNumberIdDoSetor, telefone, texto, opcoes);
+  return enviarPelaMeta(setor.whatsappPhoneNumberId, telefone, texto, opcoes);
 }
 
 // anexo: { buffer, mime, nome, tipo, legenda, respondeA }
-export function enviarAnexo(phoneNumberIdDoSetor, telefone, anexo) {
-  if (provedor === "web") return web().then((w) => w.enviarAnexoWeb(telefone, anexo));
+export function enviarAnexo(setor, telefone, anexo) {
+  if (provedor === "web") return web().then((w) => w.enviarAnexoWeb(setor.id, telefone, anexo));
   if (provedor === "twilio") {
     return Promise.resolve({ statusEntrega: "FALHOU", erroEntrega: "A Twilio não envia arquivos neste sistema." });
   }
-  return enviarAnexoMeta(phoneNumberIdDoSetor, telefone, anexo);
+  return enviarAnexoMeta(setor.whatsappPhoneNumberId, telefone, anexo);
 }
 
 // ---------- Ações sobre uma mensagem que JÁ está no WhatsApp ----------
@@ -46,20 +49,20 @@ export function enviarAnexo(phoneNumberIdDoSetor, telefone, anexo) {
 const naoSuporta = (acao) => Promise.resolve({ ok: false, erro: `O WhatsApp ligado não permite ${acao}.` });
 
 // Reagir com emoji ("" = tirar a reação)
-export function reagir(phoneNumberIdDoSetor, telefone, idExterno, emoji) {
+export function reagir(setor, telefone, idExterno, emoji) {
   if (!recursos.reagir) return naoSuporta("reagir");
-  if (provedor === "web") return web().then((w) => w.reagirWeb(idExterno, emoji));
-  return reagirMeta(phoneNumberIdDoSetor, telefone, idExterno, emoji);
+  if (provedor === "web") return web().then((w) => w.reagirWeb(setor.id, idExterno, emoji));
+  return reagirMeta(setor.whatsappPhoneNumberId, telefone, idExterno, emoji);
 }
 
 // Editar o texto (só WhatsApp Web; a API oficial não permite)
-export function editar(idExterno, texto) {
+export function editar(setor, idExterno, texto) {
   if (!recursos.editar) return naoSuporta("editar");
-  return web().then((w) => w.editarWeb(idExterno, texto));
+  return web().then((w) => w.editarWeb(setor.id, idExterno, texto));
 }
 
 // Apagar para todos (só WhatsApp Web; a API oficial não permite)
-export function apagar(idExterno) {
+export function apagar(setor, idExterno) {
   if (!recursos.apagar) return naoSuporta("apagar");
-  return web().then((w) => w.apagarWeb(idExterno));
+  return web().then((w) => w.apagarWeb(setor.id, idExterno));
 }

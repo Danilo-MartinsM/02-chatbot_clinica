@@ -382,3 +382,16 @@ test("AÇÕES na API oficial (Meta): reagir e responder sim; editar e apagar nã
   assert.equal(eu.recursos.editar, false);
   assert.equal(eu.recursos.anexos, true);
 });
+
+// Seção "WhatsApp" da página Conta no provedor da Meta: não há QR Code (o número é ligado
+// no site da Meta), então a lista avisa e os botões recusam
+test("SETORES: na Meta, a seção WhatsApp avisa que não há QR Code e não conecta", async () => {
+  const juliana = await entrar(url, "juliana");
+  const lista = await pedido(url, "/api/admin/whatsapp", { cookie: juliana });
+  assert.equal(lista.status, 200);
+  assert.equal(lista.dados.modoWeb, false);
+  assert.deepEqual(lista.dados.setores.map((s) => s.nome), ["Setor de Teste", "Financeiro"]);
+  const r = await pedido(url, `/api/admin/whatsapp/${central.id}/conectar`, { metodo: "POST", cookie: juliana });
+  assert.equal(r.status, 409);
+  assert.match(r.dados.erro, /WhatsApp Web/);
+});

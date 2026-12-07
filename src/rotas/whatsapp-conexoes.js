@@ -1,0 +1,71 @@
+// ============================================================
+// rotas/whatsapp-conexoes.js — CONECTAR números de WhatsApp pelo painel (só admin).
+// Funciona no modo WhatsApp Web (teste, por QR Code): um número para cada setor.
+//
+//   GET  /api/admin/whatsapp                    → cada setor com a situação da conexão
+//                                                 (e a imagem do QR Code, quando está esperando)
+//   POST /api/admin/whatsapp/:setorId/conectar     → abre o WhatsApp do setor (gera o QR)
+//   POST /api/admin/whatsapp/:setorId/desconectar  → tira o aparelho do celular e apaga o login salvo
+//
+// Na API oficial da Meta não existe QR Code (o número é ligado no site da Meta):
+// nesse caso a lista vem com modoWeb: false e os botões respondem 409.
+// O app.js coloca exigirLogin + exigirAdmin antes de todas.
+// ============================================================
+import { Router } from "express";
+import { prisma } from "../db.js";
+import { registrar } from "../registro.js";
+import { provedor } from "../envio.js";
+
+export const rotasWhatsappConexoes = Router();
+
+const modoWeb = provedor === "web";
+// Só carrega o arquivo do WhatsApp Web quando ele está ligado (igual ao envio.js)
+const web = () => import("../whatsapp-web.js");
+
+rotasWhatsappConexoes.get("/whatsapp", async (_req, res) => {
+  const setores = await prisma.setor.findMany({
+    orderBy: { id: "asc" },
+    select: { id: true, nome: true, telefoneWhatsapp: true },
+  });
+  if (!modoWeb) {
+    return res.json({ modoWeb, setores: setores.map((s) => ({ ...s, estado: "DESCONECTADO" })) });
+  }
+  const w = await web();
+  // "..." junta os dados do setor com a situação da conexão: { estado, qr, numero, erro }
+  res.json({ modoWeb, iniciado: w.webIniciado(), setores: setores.map((s) => ({ ...s, ...w.situacaoSetorWeb(s.id) })) });
+});
+
+// Confere o pedido e devolve o setor (ou responde o erro e devolve null)
+async function setorDoPedido(req, res) {
+  if (!modoWeb) {
+    res.status(409).json({ erro: "Conectar por QR Code só funciona no modo WhatsApp Web (npm run dev:whatsapp-web)." });
+    return null;
+  }
+  const setor = await prisma.setor.findUnique({ where: { id: Number(req.params.setorId) || 0 } });
+  if (!setor) res.status(404).json({ erro: "Setor não encontrado." });
+  return setor;
+}
+
+rotasWhatsappConexoes.post("/whatsapp/:setorId/conectar", async (req, res) => {
+  const setor = await setorDoPedido(req, res);
+  if (!setor) return;
+  try {
+    const situacao = (await web()).conectarSetorWeb(setor.id);
+    registrar(req.atendente.id, "conectou_whatsapp", { detalhe: setor.nome });
+    res.json(situacao);
+  } catch (erro) {
+    res.status(409).json({ erro: erro.message });
+  }
+});
+
+rotasWhatsappConexoes.post("/whatsapp/:setorId/desconectar", async (req, res) => {
+  const setor = await setorDoPedido(req, res);
+  if (!setor) return;
+  try {
+    const situacao = await (await web()).desconectarSetorWeb(setor.id);
+    registrar(req.atendente.id, "desconectou_whatsapp", { detalhe: setor.nome });
+    res.json(situacao);
+  } catch (erro) {
+    res.status(409).json({ erro: erro.message });
+  }
+});

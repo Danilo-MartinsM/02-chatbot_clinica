@@ -1,6 +1,8 @@
-// Adaptador experimental. Importado apenas quando WHATSAPP_PROVEDOR=web.
+// Adaptador experimental (WhatsApp Web, não oficial). Importado apenas quando WHATSAPP_PROVEDOR=web.
+// Agora com VÁRIOS números ao mesmo tempo: um WhatsApp para cada setor (ver "gerente" no fim do arquivo).
 import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
+import { existsSync, renameSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
 export function localizarNavegador({ env = process.env, plataforma = process.platform, existe = existsSync, padrao } = {}) {
@@ -35,15 +37,13 @@ const TIPOS_MIDIA_WEB = new Set(["image", "video", "audio", "ptt", "document", "
 export function criarAdaptadorWeb({ client, permitidos, receber, setorId, MessageMedia, aoEvento = {}, diagnosticar = (texto) => console.log(`[WhatsApp teste] ${texto}`) }) {
   let pronto = false;
   const destinos = new Map();
-  client.on("ready", () => { pronto = true; console.log("WhatsApp de teste conectado."); });
+  // (O gerente, mais abaixo, também ouve estes eventos para mostrar a situação no painel)
+  client.on("ready", () => { pronto = true; console.log(`WhatsApp de teste conectado (setor ${setorId}).`); });
   client.on("disconnected", (motivo) => {
     pronto = false;
-    console.warn(`WhatsApp desconectado (${motivo || "motivo não informado"}).`);
-    console.warn(motivo === "LOGOUT"
-      ? "A sessão foi revogada. Pare com Ctrl+C, execute npm run reset:whatsapp-web e inicie novamente para escanear um novo QR Code."
-      : "Reinicie o teste para reconectar.");
+    console.warn(`WhatsApp do setor ${setorId} desconectado (${motivo || "motivo não informado"}). Para ligar de novo: painel > Conta > WhatsApp > Conectar.`);
   });
-  client.on("auth_failure", () => { pronto = false; console.error("Falha de autenticação do WhatsApp de teste."); });
+  client.on("auth_failure", () => { pronto = false; console.error(`Falha de autenticação do WhatsApp do setor ${setorId}.`); });
   client.on("message", (msg) => {
     processar(msg).catch((erro) => console.error("Falha ao processar mensagem de teste:", erro.message));
   });
@@ -193,29 +193,166 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
   };
 }
 
-let client;
-let adaptador;
-export async function iniciarWhatsappWeb(receber) {
+// ============================================================
+// GERENTE: vários WhatsApps ao mesmo tempo, UM POR SETOR
+//
+// Cada setor pode ter o seu número conectado. O gerente guarda, para cada setor,
+// uma "conexão": { estado, qr, numero, erro, client, adaptador }.
+//
+//   estado: "DESCONECTADO" → "INICIANDO" → "AGUARDANDO_QR" → "CONECTADO"
+//           (quem já escaneou antes pula o QR: o login fica salvo na pasta .wwebjs_auth)
+//
+// Tudo que fala com o mundo real vem por PARÂMETRO (criarCliente, gerarImagemQr,
+// temSessaoSalva, apagarSessao). Assim os testes usam peças "de mentira" e não abrem
+// nenhum navegador nem WhatsApp de verdade.
+// ============================================================
+export function criarGerenteWeb({
+  criarCliente, // (setorId) => client do whatsapp-web.js
+  gerarImagemQr, // (codigo) => Promise<"data:image/png;base64,..."> (a imagem que o painel mostra)
+  permitidos, // Set com os números de teste autorizados (WHATSAPP_TESTE_NUMEROS)
+  receber, // função do conversa.js que recebe as mensagens
+  aoEvento = {}, // reações, edições, apagadas e tiques (ver criarAdaptadorWeb)
+  MessageMedia,
+  temSessaoSalva = () => false, // (setorId) => true se já escaneou antes
+  apagarSessao = async () => {}, // (setorId) => apaga o login salvo
+  diagnosticar,
+}) {
+  const conexoes = new Map(); // setorId → conexão
+
+  // O que o painel pode ver de uma conexão (nunca o "client" inteiro)
+  function situacao(setorId) {
+    const c = conexoes.get(setorId);
+    if (!c) return { estado: "DESCONECTADO", qr: null, numero: null, erro: null };
+    return { estado: c.estado, qr: c.qr, numero: c.numero, erro: c.erro };
+  }
+
+  // A conexão "c" ainda é a atual do setor? (depois de desconectar e conectar de novo,
+  // eventos atrasados da conexão VELHA não podem bagunçar a nova)
+  const ehAtual = (setorId, c) => conexoes.get(setorId) === c;
+
+  // Fecha o navegador escondido e marca como desconectado (com o motivo, se houver)
+  async function encerrar(setorId, c, erro = null) {
+    if (!ehAtual(setorId, c)) return;
+    Object.assign(c, { estado: "DESCONECTADO", qr: null, numero: null, erro });
+    await c.client.destroy().catch(() => {});
+  }
+
+  function conectar(setorId) {
+    const atual = conexoes.get(setorId);
+    // Já está ligando ou ligado: não abre outro navegador para o mesmo setor
+    if (atual && atual.estado !== "DESCONECTADO") return situacao(setorId);
+
+    const client = criarCliente(setorId);
+    const c = { estado: "INICIANDO", qr: null, numero: null, erro: null, client };
+    conexoes.set(setorId, c);
+    c.adaptador = criarAdaptadorWeb({ client, permitidos, receber, setorId, MessageMedia, aoEvento, diagnosticar });
+
+    // O WhatsApp manda um QR novo a cada ~20 s até alguém escanear. Viramos imagem
+    // (data URL = a imagem inteira dentro de um texto) para o painel mostrar.
+    client.on("qr", async (codigo) => {
+      const imagem = await gerarImagemQr(codigo).catch(() => null);
+      if (!ehAtual(setorId, c) || c.estado === "CONECTADO") return;
+      Object.assign(c, { estado: "AGUARDANDO_QR", qr: imagem, erro: imagem ? null : "Não foi possível desenhar o QR Code." });
+    });
+    client.on("ready", () => {
+      if (!ehAtual(setorId, c)) return;
+      const numero = client.info?.wid?.user ?? null; // o número que escaneou, ex.: "5585999990000"
+      // O MESMO celular em dois setores faria cada mensagem cair duas vezes: recusamos
+      const repetido = [...conexoes].find(([id, outra]) => id !== setorId && outra.estado === "CONECTADO" && outra.numero === numero);
+      if (numero && repetido) {
+        client.logout().catch(() => {}); // tira este aparelho extra do celular
+        encerrar(setorId, c, "Este número já está conectado em outro setor. Use outro chip.");
+        return;
+      }
+      Object.assign(c, { estado: "CONECTADO", qr: null, numero, erro: null });
+    });
+    // "LOGOUT" = alguém removeu o aparelho pelo celular (WhatsApp > Aparelhos conectados)
+    client.on("disconnected", (motivo) => {
+      encerrar(setorId, c, motivo === "LOGOUT"
+        ? "O aparelho foi desconectado pelo celular. Clique em Conectar para escanear de novo."
+        : "A conexão caiu. Clique em Conectar para ligar de novo.");
+    });
+    client.on("auth_failure", () => encerrar(setorId, c, "O login salvo não vale mais. Clique em Conectar para escanear de novo."));
+
+    // initialize abre o navegador escondido. Não esperamos (demora): o painel acompanha o estado.
+    client.initialize().catch((erro) => encerrar(setorId, c, `Não foi possível iniciar: ${erro.message}`));
+    return situacao(setorId);
+  }
+
+  // Desconectar = tirar o aparelho do celular (logout) e apagar o login salvo.
+  // Da próxima vez, precisa escanear o QR Code de novo.
+  async function desconectar(setorId) {
+    const c = conexoes.get(setorId);
+    if (c && c.estado !== "DESCONECTADO") {
+      conexoes.delete(setorId); // daqui em diante, eventos desta conexão são ignorados
+      if (c.estado === "CONECTADO") await c.client.logout().catch(() => {});
+      await c.client.destroy().catch(() => {});
+    } else {
+      conexoes.delete(setorId);
+    }
+    await apagarSessao(setorId);
+    return situacao(setorId);
+  }
+
+  // Ao ligar o servidor: reconecta sozinho os setores que já tinham escaneado
+  function religarSalvos(setorIds) {
+    for (const id of setorIds) if (temSessaoSalva(id)) conectar(id);
+  }
+
+  // Desligar o servidor: fecha os navegadores, mas MANTÉM os logins salvos
+  async function pararTodos() {
+    const todas = [...conexoes.values()];
+    conexoes.clear();
+    await Promise.all(todas.map((c) => c.client.destroy().catch(() => {})));
+  }
+
+  // O "adaptador" do setor, para enviar/reagir/editar/apagar pelo número certo
+  const adaptadorDo = (setorId) => conexoes.get(setorId)?.adaptador;
+
+  return { conectar, desconectar, situacao, religarSalvos, pararTodos, adaptadorDo };
+}
+
+// ============================================================
+// Ligação com o resto do sistema (o que o server.js, o envio.js e as rotas chamam)
+// ============================================================
+const PASTA_SESSOES = join(process.cwd(), ".wwebjs_auth"); // logins salvos (fora do git)
+const pastaDoSetor = (setorId) => join(PASTA_SESSOES, `session-setor-${setorId}`);
+
+let gerente;
+
+// setorIds: os setores cadastrados (para religar os que já tinham escaneado)
+export async function iniciarWhatsappWeb(receber, setorIds = []) {
   const requireTeste = createRequire(new URL("../experiments/whatsapp-web/package.json", import.meta.url));
   const whatsapp = requireTeste("whatsapp-web.js");
-  const qr = requireTeste("qrcode-terminal");
+  const QRCode = requireTeste("qrcode"); // desenha o QR como imagem para o painel
   const puppeteer = requireTeste("puppeteer");
   let padrao;
   try { padrao = puppeteer.executablePath(); } catch { /* tenta navegador instalado */ }
   const executablePath = localizarNavegador({ padrao });
   console.log(`Navegador do WhatsApp de teste: ${executablePath}`);
-  client = new whatsapp.Client({
-    authStrategy: new whatsapp.LocalAuth({ clientId: "teste-clinica" }),
-    puppeteer: { headless: true, executablePath },
-  });
+
+  // Antes havia UM login só ("teste-clinica"). Se ele existir, passa a ser o do setor
+  // de WHATSAPP_TESTE_SETOR_ID: o chip que já estava conectado continua, sem escanear de novo.
+  const antigo = join(PASTA_SESSOES, "session-teste-clinica");
+  const setorAntigo = Number(process.env.WHATSAPP_TESTE_SETOR_ID);
+  if (setorAntigo && existsSync(antigo) && !existsSync(pastaDoSetor(setorAntigo))) {
+    renameSync(antigo, pastaDoSetor(setorAntigo));
+    console.log(`Login salvo do WhatsApp de teste passou a ser do setor ${setorAntigo}.`);
+  }
+
   const permitidos = new Set((process.env.WHATSAPP_TESTE_NUMEROS || "").split(",").map((n) => n.trim()).filter(Boolean));
   // O que o contato faz numa mensagem que já existe (reagir, editar, apagar)
   const { reacaoDoContato, edicaoDoContato, apagadaPeloContato, atualizarStatusEntrega } = await import("./conversa.js");
-  adaptador = criarAdaptadorWeb({
-    client,
+  gerente = criarGerenteWeb({
+    criarCliente: (setorId) =>
+      new whatsapp.Client({
+        // clientId diferente = pasta de login diferente = um WhatsApp por setor
+        authStrategy: new whatsapp.LocalAuth({ clientId: `setor-${setorId}`, dataPath: PASTA_SESSOES }),
+        puppeteer: { headless: true, executablePath },
+      }),
+    gerarImagemQr: (codigo) => QRCode.toDataURL(codigo, { margin: 1, width: 264 }),
     permitidos,
     receber,
-    setorId: Number(process.env.WHATSAPP_TESTE_SETOR_ID),
     MessageMedia: whatsapp.MessageMedia,
     aoEvento: {
       reacao: reacaoDoContato,
@@ -223,34 +360,49 @@ export async function iniciarWhatsappWeb(receber) {
       apagada: apagadaPeloContato,
       entrega: ({ idExterno, status }) => atualizarStatusEntrega(idExterno, status),
     },
+    temSessaoSalva: (setorId) => existsSync(pastaDoSetor(setorId)),
+    // maxRetries: no Windows o Chrome às vezes demora a soltar os arquivos
+    apagarSessao: (setorId) => rm(pastaDoSetor(setorId), { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }).catch(() => {}),
   });
-  client.on("qr", (codigo) => {
-    console.log("No celular: WhatsApp > Aparelhos conectados > Conectar aparelho.");
-    qr.generate(codigo, { small: true });
-  });
-  await client.initialize();
+  gerente.religarSalvos(setorIds);
+  console.log("Para conectar números: painel > Conta > WhatsApp (o QR Code aparece na tela).");
 }
 
-const naoIniciou = { statusEntrega: "FALHOU", erroEntrega: "WhatsApp de teste ainda não iniciou." };
-const naoIniciouAcao = { ok: false, erro: "WhatsApp de teste ainda não iniciou." };
-
-export async function enviarTextoWeb(telefone, texto, opcoes) {
-  return adaptador ? adaptador.enviar(telefone, texto, opcoes) : naoIniciou;
+// ---------- Para as rotas do painel (admin) ----------
+export const webIniciado = () => Boolean(gerente);
+export function situacaoSetorWeb(setorId) {
+  return gerente ? gerente.situacao(setorId) : { estado: "DESCONECTADO", qr: null, numero: null, erro: null };
 }
-export async function reagirWeb(idExterno, emoji) {
-  return adaptador ? adaptador.reagir(idExterno, emoji) : naoIniciouAcao;
+export function conectarSetorWeb(setorId) {
+  if (!gerente) throw new Error("WhatsApp de teste ainda não iniciou.");
+  return gerente.conectar(setorId);
 }
-export async function editarWeb(idExterno, texto) {
-  return adaptador ? adaptador.editar(idExterno, texto) : naoIniciouAcao;
-}
-export async function apagarWeb(idExterno) {
-  return adaptador ? adaptador.apagar(idExterno) : naoIniciouAcao;
+export function desconectarSetorWeb(setorId) {
+  if (!gerente) throw new Error("WhatsApp de teste ainda não iniciou.");
+  return gerente.desconectar(setorId);
 }
 
-export async function enviarAnexoWeb(telefone, anexo) {
-  return adaptador ? adaptador.enviarAnexo(telefone, anexo) : { statusEntrega: "FALHOU", erroEntrega: "WhatsApp de teste ainda não iniciou." };
+// ---------- Para o envio.js: sempre pelo número do setor (setorId) ----------
+const naoConectado = { statusEntrega: "FALHOU", erroEntrega: "O WhatsApp deste setor não está conectado." };
+const naoConectadoAcao = { ok: false, erro: "O WhatsApp deste setor não está conectado." };
+const adaptadorDo = (setorId) => gerente?.adaptadorDo(setorId);
+
+export async function enviarTextoWeb(setorId, telefone, texto, opcoes) {
+  return adaptadorDo(setorId)?.enviar(telefone, texto, opcoes) ?? naoConectado;
+}
+export async function enviarAnexoWeb(setorId, telefone, anexo) {
+  return adaptadorDo(setorId)?.enviarAnexo(telefone, anexo) ?? naoConectado;
+}
+export async function reagirWeb(setorId, idExterno, emoji) {
+  return adaptadorDo(setorId)?.reagir(idExterno, emoji) ?? naoConectadoAcao;
+}
+export async function editarWeb(setorId, idExterno, texto) {
+  return adaptadorDo(setorId)?.editar(idExterno, texto) ?? naoConectadoAcao;
+}
+export async function apagarWeb(setorId, idExterno) {
+  return adaptadorDo(setorId)?.apagar(idExterno) ?? naoConectadoAcao;
 }
 
 export async function pararWhatsappWeb() {
-  if (client) await client.destroy();
+  if (gerente) await gerente.pararTodos();
 }

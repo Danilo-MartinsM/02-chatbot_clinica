@@ -2130,3 +2130,78 @@ textarea.login__campo {
 .conversa__quem {
   min-width: 140px;
 }
+
+/* ============================================================
+   WHATSAPP (página Conta, admin): um cartão por setor com a
+   situação da conexão, o QR Code e os botões Conectar/Desconectar
+   ============================================================ */
+/* Grade que se ajusta sozinha: cabem quantos cartões de 240 px a largura deixar */
+.whatsapp-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.whatsapp-cartao {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+}
+
+.whatsapp-cartao h3 {
+  margin: 0;
+}
+
+.whatsapp-cartao p {
+  margin: 0;
+}
+
+/* Etiqueta da situação; a cor muda conforme o estado (classe modificadora) */
+.whatsapp-estado {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #eeeeee;
+  color: var(--texto-suave);
+}
+
+.whatsapp-estado--CONECTADO {
+  background: var(--verde-claro);
+  color: var(--verde-escuro);
+}
+
+.whatsapp-estado--INICIANDO,
+.whatsapp-estado--AGUARDANDO_QR {
+  background: #fff4d6;
+  color: #8a6100;
+}
+
+.whatsapp-numero {
+  font-weight: 600;
+}
+
+/* O QR precisa de fundo branco e tamanho fixo para o celular ler bem */
+.whatsapp-qr {
+  width: 220px;
+  height: 220px;
+  padding: 6px;
+  background: var(--branco);
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  image-rendering: pixelated; /* mantém os quadradinhos nítidos */
+}
+
+.whatsapp-erro {
+  color: var(--cor-urgente);
+  font-size: 13px;
+}
+
+.whatsapp-botoes {
+  margin-top: auto; /* empurra os botões para o pé do cartão */
+}

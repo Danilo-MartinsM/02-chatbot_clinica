@@ -25,11 +25,6 @@ const { provedor, envioLigado } = await import("./envio.js");
 const { iaLigada } = await import("./ia.js");
 const { agendarLimpeza } = await import("./lgpd.js");
 
-if (provedor === "web") {
-  const setor = await prisma.setor.findUnique({ where: { id: Number(process.env.WHATSAPP_TESTE_SETOR_ID) } });
-  if (!setor) throw new Error("WHATSAPP_TESTE_SETOR_ID não corresponde a um setor cadastrado.");
-}
-
 const porta = Number(process.env.PORT) || 3000;
 await new Promise((resolve, reject) => {
 app.listen(porta, (erro) => {
@@ -40,7 +35,7 @@ app.listen(porta, (erro) => {
   }
   if (simuladorLigado) console.log(`Simulador de WhatsApp: http://localhost:${porta}/simulador.html`);
   console.log(`IA (Gemini): ${iaLigada ? "ligada" : "MODO FALSO (sem GEMINI_API_KEY)"}`);
-  console.log(`WhatsApp (${provedor}): ${provedor === "web" ? "iniciando; aguarde a confirmação de conexão" : envioLigado ? "ligado" : "desligado (só simulador)"}`);
+  console.log(`WhatsApp (${provedor}): ${provedor === "web" ? "iniciando (um número por setor)" : envioLigado ? "ligado" : "desligado (só simulador)"}`);
   resolve();
 });
 }).catch(async (erro) => {
@@ -54,7 +49,9 @@ app.listen(porta, (erro) => {
 if (provedor === "web") {
   const { iniciarWhatsappWeb } = await import("./whatsapp-web.js");
   const { receberMensagemDoContato } = await import("./conversa.js");
-  iniciarWhatsappWeb(receberMensagemDoContato).catch(async (erro) => {
+  // Passa os setores cadastrados: os que já tinham escaneado o QR religam sozinhos
+  const setores = await prisma.setor.findMany({ select: { id: true } });
+  iniciarWhatsappWeb(receberMensagemDoContato, setores.map((s) => s.id)).catch(async (erro) => {
     console.error("Não foi possível iniciar o WhatsApp de teste:", erro.message);
     if (provedor === "web") {
       const { pararWhatsappWeb } = await import("./whatsapp-web.js");

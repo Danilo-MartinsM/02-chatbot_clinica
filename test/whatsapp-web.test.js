@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { criarAdaptadorWeb, localizarNavegador } from "../src/whatsapp-web.js";
+import { criarAdaptadorWeb, criarGerenteWeb, localizarNavegador } from "../src/whatsapp-web.js";
 import { conferirConfiguracao } from "../src/config.js";
 
 test("WEB: navegador explícito prevalece e caminho inválido tem erro claro", () => {
@@ -62,12 +62,13 @@ test("WEB: envio desconectado ou fora da lista falha sem enviar", async () => {
   assert.equal(enviadas.length, 0);
 });
 
-test("WEB: configuração exige lista e setor e recusa produção", () => {
+test("WEB: configuração exige lista, aceita setor vazio (números pelo painel) e recusa produção", () => {
   const env = { DATABASE_URL: "x", JWT_SEGREDO: "a".repeat(40), GEMINI_API_KEY: "x", WHATSAPP_PROVEDOR: "web", WHATSAPP_TESTE_NUMEROS: "5585999999999", WHATSAPP_TESTE_SETOR_ID: "1" };
   assert.deepEqual(conferirConfiguracao(env).erros, []);
   assert.ok(conferirConfiguracao({ ...env, NODE_ENV: "production" }).erros.length);
   assert.ok(conferirConfiguracao({ ...env, WHATSAPP_TESTE_NUMEROS: "" }).erros.length);
-  assert.ok(conferirConfiguracao({ ...env, WHATSAPP_TESTE_SETOR_ID: "" }).erros.length);
+  assert.deepEqual(conferirConfiguracao({ ...env, WHATSAPP_TESTE_SETOR_ID: "" }).erros, []); // agora é opcional
+  assert.ok(conferirConfiguracao({ ...env, WHATSAPP_TESTE_SETOR_ID: "abc" }).erros.length);
 });
 
 test("WEB: recebe foto (com legenda) e manda áudio gravado como mensagem de voz", async () => {
@@ -130,4 +131,137 @@ test("WEB: tiques — entregue e lida chegam ao sistema; mensagens do contato s�
     { idExterno: "web:m1", status: "read" },
     { idExterno: "web:m2", status: "read" },
   ]);
+});
+
+// ============================================================
+// GERENTE: vários números ao mesmo tempo (um por setor)
+// Clientes "de mentira": um EventEmitter que anota o que foi pedido a ele.
+// ============================================================
+function prepararGerente({ salvos = [] } = {}) {
+  const clientes = new Map(); // setorId → client de mentira
+  const apagadas = [];
+  const recebidas = [];
+  const gerente = criarGerenteWeb({
+    criarCliente: (setorId) => {
+      const client = new EventEmitter();
+      Object.assign(client, {
+        iniciou: 0, saiu: 0, fechou: 0,
+        initialize: async () => { client.iniciou++; },
+        logout: async () => { client.saiu++; },
+        destroy: async () => { client.fechou++; },
+        sendMessage: async (destino, texto) => ({ id: { _serialized: `saida-${setorId}` }, destino, texto }),
+      });
+      clientes.set(setorId, client);
+      return client;
+    },
+    gerarImagemQr: async (codigo) => `data:image/png;base64,${codigo}`,
+    permitidos: new Set(["5585999999999"]),
+    receber: async (m) => recebidas.push(m),
+    temSessaoSalva: (setorId) => salvos.includes(setorId),
+    apagarSessao: async (setorId) => apagadas.push(setorId),
+    diagnosticar: () => {},
+  });
+  // "Escaneou o QR": o WhatsApp avisa ready e informa o número conectado
+  const escanear = (setorId, numero) => {
+    const client = clientes.get(setorId);
+    client.info = { wid: { user: numero } };
+    client.emit("ready");
+  };
+  const esperar = () => new Promise((r) => setImmediate(r)); // deixa os "await" internos terminarem
+  return { gerente, clientes, apagadas, recebidas, escanear, esperar };
+}
+
+test("GERENTE: conectar mostra o QR, e ao escanear fica conectado com o número", async () => {
+  const { gerente, clientes, escanear, esperar } = prepararGerente();
+  assert.equal(gerente.situacao(1).estado, "DESCONECTADO");
+  assert.equal(gerente.conectar(1).estado, "INICIANDO");
+  assert.equal(clientes.get(1).iniciou, 1);
+
+  clientes.get(1).emit("qr", "CODIGO1");
+  await esperar();
+  assert.equal(gerente.situacao(1).estado, "AGUARDANDO_QR");
+  assert.equal(gerente.situacao(1).qr, "data:image/png;base64,CODIGO1");
+
+  // Clicar de novo enquanto espera não abre um 2º navegador
+  gerente.conectar(1);
+  assert.equal(clientes.get(1).iniciou, 1);
+
+  escanear(1, "5585900000001");
+  assert.deepEqual(gerente.situacao(1), { estado: "CONECTADO", qr: null, numero: "5585900000001", erro: null });
+});
+
+test("GERENTE: dois setores ao mesmo tempo, e cada resposta sai pelo número do seu setor", async () => {
+  const { gerente, clientes, recebidas, escanear } = prepararGerente();
+  gerente.conectar(1);
+  gerente.conectar(2);
+  escanear(1, "5585900000001");
+  escanear(2, "5585900000002");
+  assert.equal(gerente.situacao(1).estado, "CONECTADO");
+  assert.equal(gerente.situacao(2).estado, "CONECTADO");
+
+  // Mensagem que chega no número do setor 2 entra no setor 2
+  await gerente.adaptadorDo(2).processar({ from: "5585999999999@c.us", type: "chat", body: "Oi", id: { _serialized: "e1" } });
+  assert.equal(recebidas[0].setorId, 2);
+
+  // Envio pelo setor 1 usa o client do setor 1
+  const r = await gerente.adaptadorDo(1).enviar("5585999999999", "Olá");
+  assert.equal(r.idExterno, "web:saida-1");
+  assert.equal(gerente.adaptadorDo(3), undefined); // setor sem WhatsApp: nada para enviar
+  assert.ok(clientes.get(1) !== clientes.get(2));
+});
+
+test("GERENTE: o mesmo celular não pode ficar em dois setores", async () => {
+  const { gerente, clientes, escanear } = prepararGerente();
+  gerente.conectar(1);
+  escanear(1, "5585900000001");
+  gerente.conectar(2);
+  escanear(2, "5585900000001"); // escaneou com o mesmo celular
+  assert.equal(gerente.situacao(2).estado, "DESCONECTADO");
+  assert.match(gerente.situacao(2).erro, /outro setor/);
+  assert.equal(clientes.get(2).saiu, 1); // tirou o aparelho extra do celular
+  assert.equal(gerente.situacao(1).estado, "CONECTADO"); // o primeiro continua
+});
+
+test("GERENTE: desconectar tira o aparelho, fecha o navegador e apaga o login salvo", async () => {
+  const { gerente, clientes, apagadas, escanear } = prepararGerente();
+  gerente.conectar(1);
+  escanear(1, "5585900000001");
+  const client = clientes.get(1);
+  assert.equal((await gerente.desconectar(1)).estado, "DESCONECTADO");
+  assert.equal(client.saiu, 1);
+  assert.equal(client.fechou, 1);
+  assert.deepEqual(apagadas, [1]);
+  // Eventos atrasados da conexão velha não "ressuscitam" o setor
+  client.emit("ready");
+  assert.equal(gerente.situacao(1).estado, "DESCONECTADO");
+});
+
+test("GERENTE: removido pelo celular vira desconectado com o motivo; ao ligar, religa só quem tem login salvo", async () => {
+  const { gerente, clientes, escanear } = prepararGerente({ salvos: [2] });
+  gerente.religarSalvos([1, 2, 3]);
+  assert.deepEqual([...clientes.keys()], [2]); // só o setor 2 já tinha escaneado
+  escanear(2, "5585900000002");
+  clientes.get(2).emit("disconnected", "LOGOUT");
+  assert.equal(gerente.situacao(2).estado, "DESCONECTADO");
+  assert.match(gerente.situacao(2).erro, /pelo celular/);
+  assert.equal(clientes.get(2).fechou, 1);
+});
+
+test("GERENTE: falha ao abrir o navegador aparece como erro no painel", async () => {
+  let fechou = 0;
+  const gerente = criarGerenteWeb({
+    criarCliente: () => Object.assign(new EventEmitter(), {
+      initialize: async () => { throw new Error("sem navegador"); },
+      destroy: async () => { fechou++; },
+    }),
+    gerarImagemQr: async () => null,
+    permitidos: new Set(),
+    receber: async () => {},
+    diagnosticar: () => {},
+  });
+  gerente.conectar(1);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(gerente.situacao(1).estado, "DESCONECTADO");
+  assert.match(gerente.situacao(1).erro, /sem navegador/);
+  assert.equal(fechou, 1);
 });

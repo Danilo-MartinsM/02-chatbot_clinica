@@ -10,6 +10,7 @@ import { rotasAdmin } from "./rotas/admin.js";
 import { rotasRespostas, rotasConfiguracoesAdmin } from "./rotas/configuracoes.js";
 import { rotasAtendimentos } from "./rotas/atendimentos.js";
 import { rotasSetoresAdmin } from "./rotas/setores.js";
+import { rotasWhatsappConexoes } from "./rotas/whatsapp-conexoes.js";
 import { rotasMetricas } from "./rotas/metricas.js";
 import { rotasAnexos, rotasContatos } from "./rotas/anexos.js";
 import { rotasMensagens } from "./rotas/mensagens.js";
@@ -77,7 +78,7 @@ app.get("/saude", async (_req, res) => {
 app.use("/api", rotasAuth); // /api/login, /api/logout, /api/eu
 app.use("/api/atendimentos", exigirLogin, rotasAtendimentos);
 app.get("/api/eventos", exigirLogin, rotaEventos);
-app.use("/api/admin", exigirLogin, exigirAdmin, rotasAdmin, rotasConfiguracoesAdmin, rotasSetoresAdmin);
+app.use("/api/admin", exigirLogin, exigirAdmin, rotasAdmin, rotasConfiguracoesAdmin, rotasSetoresAdmin, rotasWhatsappConexoes);
 app.use("/api/respostas-rapidas", exigirLogin, rotasRespostas);
 app.use("/api/mensagens", exigirLogin, rotasMensagens); // reagir, editar, apagar, encaminhar
 app.use("/api/anexos", exigirLogin, rotasAnexos);

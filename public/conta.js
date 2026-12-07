@@ -336,6 +336,132 @@ formSetor.addEventListener("submit", async (evento) => {
   }
 });
 
+// ---------- WhatsApp: conectar os números (admin) ----------
+// O servidor diz a situação de cada setor; aqui só desenhamos e ligamos os botões.
+// Enquanto algum setor está iniciando ou esperando o QR, perguntamos de novo a cada
+// 3 segundos (o QR do WhatsApp troca sozinho a cada ~20 s). Quando está tudo parado,
+// a cada 15 s (para notar se alguém desconectou pelo celular).
+const NOMES_ESTADOS = {
+  DESCONECTADO: "Desconectado",
+  INICIANDO: "Iniciando…",
+  AGUARDANDO_QR: "Aguardando o QR Code",
+  CONECTADO: "Conectado",
+};
+let ultimoWhatsapp = ""; // o último desenho (em texto): só redesenha se algo mudou
+let timerWhatsapp = null;
+
+async function carregarWhatsapp() {
+  clearTimeout(timerWhatsapp);
+  let dados;
+  try {
+    dados = await api("/api/admin/whatsapp");
+  } catch (erro) {
+    timerWhatsapp = setTimeout(carregarWhatsapp, 15000);
+    return console.warn(erro.message);
+  }
+  // Comparar o JSON evita redesenhar a cada 3 s (a imagem do QR "piscaria")
+  const textoNovo = JSON.stringify(dados);
+  if (textoNovo !== ultimoWhatsapp) {
+    ultimoWhatsapp = textoNovo;
+    desenharWhatsapp(dados);
+  }
+  const mudando = dados.setores.some((s) => s.estado === "INICIANDO" || s.estado === "AGUARDANDO_QR");
+  if (dados.modoWeb) timerWhatsapp = setTimeout(carregarWhatsapp, mudando || !dados.iniciado ? 3000 : 15000);
+}
+
+function desenharWhatsapp({ modoWeb, iniciado, setores: lista }) {
+  const aviso = document.querySelector("#whatsapp-aviso");
+  aviso.hidden = modoWeb && iniciado;
+  aviso.textContent = !modoWeb
+    ? "Este servidor usa a API oficial da Meta: os números são ligados no site da Meta (veja o ID da Meta em Setores). Para conectar por QR Code, rode o modo de teste: npm run dev:whatsapp-web (porta 3001)."
+    : "O WhatsApp de teste ainda está iniciando no servidor. Aguarde alguns segundos.";
+
+  const grade = document.querySelector("#whatsapp-grade");
+  grade.innerHTML = "";
+  for (const setor of lista) {
+    const cartao = criarElemento("article", "whatsapp-cartao");
+    cartao.appendChild(criarElemento("h3", "", setor.nome));
+
+    // Etiqueta colorida com a situação (a cor vem do CSS: whatsapp-estado--CONECTADO etc.)
+    const estado = criarElemento("span", "whatsapp-estado", NOMES_ESTADOS[setor.estado] ?? setor.estado);
+    estado.classList.add(`whatsapp-estado--${setor.estado}`);
+    cartao.appendChild(estado);
+
+    if (setor.estado === "CONECTADO") {
+      cartao.appendChild(criarElemento("p", "whatsapp-numero", `Número: +${setor.numero}`));
+      // O número conectado é outro? Avisa: o cadastro do setor pode estar desatualizado
+      if (setor.numero && setor.numero !== setor.telefoneWhatsapp) {
+        cartao.appendChild(
+          criarElemento("p", "cartao__ajuda", `Atenção: no cadastro do setor o número é ${setor.telefoneWhatsapp}. Atualize em Setores, se for o caso.`)
+        );
+      }
+    } else {
+      cartao.appendChild(criarElemento("p", "cartao__ajuda", `Número do cadastro: ${setor.telefoneWhatsapp}`));
+    }
+
+    // A imagem do QR já vem pronta do servidor (data:image/png...)
+    if (setor.estado === "AGUARDANDO_QR" && setor.qr) {
+      const qr = document.createElement("img");
+      qr.className = "whatsapp-qr";
+      qr.src = setor.qr;
+      qr.alt = `QR Code para conectar o WhatsApp do setor ${setor.nome}`;
+      cartao.appendChild(qr);
+      cartao.appendChild(criarElemento("p", "cartao__ajuda", "No celular: WhatsApp → Aparelhos conectados → Conectar aparelho."));
+    }
+    if (setor.erro) cartao.appendChild(criarElemento("p", "whatsapp-erro", setor.erro));
+
+    if (modoWeb && iniciado) {
+      const botoes = criarElemento("div", "whatsapp-botoes");
+      if (setor.estado === "DESCONECTADO") {
+        const conectar = criarElemento("button", "botao", "Conectar");
+        conectar.classList.add("botao--principal");
+        conectar.addEventListener("click", () => conectarWhatsapp(setor, conectar));
+        botoes.appendChild(conectar);
+      } else {
+        // "Cancelar" enquanto espera o QR; "Desconectar" quando já está conectado
+        const texto = setor.estado === "CONECTADO" ? "Desconectar" : "Cancelar";
+        const desconectar = criarElemento("button", "botao", texto);
+        desconectar.classList.add("botao--perigo");
+        desconectar.addEventListener("click", () => desconectarWhatsapp(setor, desconectar));
+        botoes.appendChild(desconectar);
+      }
+      cartao.appendChild(botoes);
+    }
+    grade.appendChild(cartao);
+  }
+}
+
+async function conectarWhatsapp(setor, botao) {
+  botao.disabled = true; // evita clicar duas vezes
+  try {
+    await api(`/api/admin/whatsapp/${setor.id}/conectar`, { method: "POST" });
+    mostrarToast(`Abrindo o WhatsApp de ${setor.nome}. O QR Code aparece em alguns segundos.`);
+  } catch (erro) {
+    mostrarToast(erro.message, "erro");
+  }
+  await carregarWhatsapp();
+}
+
+async function desconectarWhatsapp(setor, botao) {
+  if (setor.estado === "CONECTADO") {
+    const ok = await confirmar({
+      titulo: `Desconectar o WhatsApp de ${setor.nome}?`,
+      mensagem: "O aparelho sai da lista do celular e as mensagens deste número param de chegar no painel até alguém escanear o QR Code de novo.",
+      textoBotao: "Desconectar",
+      perigo: true,
+    });
+    if (!ok) return;
+  }
+  botao.disabled = true;
+  try {
+    await api(`/api/admin/whatsapp/${setor.id}/desconectar`, { method: "POST" });
+    mostrarToast(`WhatsApp de ${setor.nome} desconectado.`);
+  } catch (erro) {
+    mostrarToast(erro.message, "erro");
+  }
+  await carregarWhatsapp();
+}
+
 // ---------- Respostas rápidas (admin) ----------
 async function carregarRespostasAdmin() {
   const lista = await api("/api/respostas-rapidas");
@@ -440,6 +566,8 @@ const NOMES_ACOES = {
   encaminhou: "Encaminhou mensagens",
   criou_setor: "Criou setor",
   alterou_setor: "Alterou setor",
+  conectou_whatsapp: "Conectou o WhatsApp de um setor",
+  desconectou_whatsapp: "Desconectou o WhatsApp de um setor",
   buscou_historico: "Fez uma busca de conversas",
   criou_atendente: "Criou conta",
   alterou_atendente: "Alterou conta",
@@ -481,12 +609,12 @@ async function iniciar() {
     document.querySelector("#link-voltar").hidden = true; // primeiro troca a senha
   }
   if (eu.admin && !eu.precisaTrocarSenha) {
-    for (const id of ["#secao-atendentes", "#secao-setores", "#secao-respostas", "#secao-horario", "#secao-registros"]) {
+    for (const id of ["#secao-atendentes", "#secao-setores", "#secao-whatsapp", "#secao-respostas", "#secao-horario", "#secao-registros"]) {
       document.querySelector(id).hidden = false;
     }
     // Setores primeiro: a tabela de atendentes usa a lista para o botão "Mudar setor"
     await carregarSetores();
-    await Promise.all([carregarAtendentes(), carregarRespostasAdmin(), carregarHorario(), carregarRegistros()]);
+    await Promise.all([carregarAtendentes(), carregarWhatsapp(), carregarRespostasAdmin(), carregarHorario(), carregarRegistros()]);
   }
 }
 

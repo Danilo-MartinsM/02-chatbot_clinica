@@ -30,7 +30,9 @@ export function conferirConfiguracao(env = process.env) {
     if (producao) erros.push("WhatsApp Web experimental: use somente em desenvolvimento.");
     const numeros = (env.WHATSAPP_TESTE_NUMEROS || "").split(",").map((n) => n.trim());
     if (!numeros.length || numeros.some((n) => !/^\d{10,15}$/.test(n))) erros.push("Preencha WHATSAPP_TESTE_NUMEROS com números de teste (DDI e DDD, separados por vírgula).");
-    if (!/^[1-9]\d*$/.test(env.WHATSAPP_TESTE_SETOR_ID || "")) erros.push("Preencha WHATSAPP_TESTE_SETOR_ID com o ID de um setor de teste.");
+    // Opcional desde que os números são conectados pelo painel: só diz de qual setor é o
+    // login salvo antigo (de quando existia um WhatsApp só)
+    if (env.WHATSAPP_TESTE_SETOR_ID && !/^[1-9]\d*$/.test(env.WHATSAPP_TESTE_SETOR_ID)) erros.push("WHATSAPP_TESTE_SETOR_ID deve ser o ID de um setor (ou ficar vazio).");
   }
 
   // WhatsApp pela Meta ligado SEM a chave secreta = qualquer um poderia mandar
