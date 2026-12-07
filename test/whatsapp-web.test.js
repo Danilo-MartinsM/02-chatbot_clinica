@@ -36,7 +36,7 @@ test("WEB: diagnóstico identifica rejeição por lista sem expor telefone nem t
   assert.ok(!logs.join().includes("conteúdo privado"));
 });
 
-test("WEB: ignora grupos, mídia, mensagens próprias e números não autorizados", async () => {
+test("WEB: ignora grupos, tipo sem arquivo, mensagens próprias e números não autorizados", async () => {
   const { client, recebidas, adaptador, msg } = preparar();
   client.emit("ready");
   for (const mudanca of [{ from: "grupo@g.us" }, { type: "image" }, { fromMe: true }, { from: "5511999999999@c.us" }]) await adaptador.processar({ ...msg, ...mudanca });

@@ -1,5 +1,10 @@
 # Guia — rodar e ligar o Chatbot da Clínica
 
+**Índice:** 1. Rodar no computador · 2. IA (Gemini) · 3. WhatsApp oficial (Meta) · 4. Twilio ·
+4b. Qual WhatsApp usar (e o WhatsApp Web de teste) · 5. Antes de usar de verdade · 6. Colocar no ar ·
+7. Usando o painel no dia a dia.
+(A situação do projeto e o que está pendente ficam no `MENTORIA.md`.)
+
 > ⚠️ **Só dados FALSOS** enquanto o sistema roda no seu computador e com o número de teste.
 > Nada de nome, CPF ou carteirinha de paciente de verdade.
 
@@ -18,12 +23,12 @@
    npm run dev
    ```
 
-3. Abra **http://localhost:3000** e entre com (cada atendente vê só o próprio setor):
-   - **Central de Atendimento**: `danilo` (admin), `juliana` ou `fernanda`
-   - **Enfermagem**: `patricia`
-   - **Financeiro**: `roberto`
-   - senha: a do `SEED_SENHA` no arquivo `.env` (vem como `clinica123`)
-   - (contas novas só aparecem depois de rodar `npm run db:seed` de novo)
+3. Abra **http://localhost:3000** e entre com `danilo` (admin, setor Central) e a senha do
+   `SEED_SENHA` no arquivo `.env` (vem como `clinica123`).
+   Quer as contas de teste dos outros setores? Rode `npm run db:seed`: ele cria
+   `juliana` e `fernanda` (Central), `patricia` (Enfermagem) e `roberto` (Financeiro), com a mesma
+   senha — e, se o banco não tiver nenhuma conversa, 4 conversas de exemplo.
+   Cada atendente vê só as conversas do próprio setor.
 4. Para testar como se fosse o paciente: **http://localhost:3000/simulador.html**
    (abra numa outra aba, do lado do painel). No menu ao lado do nome, escolha para
    **qual número da clínica** (setor) o paciente está escrevendo.
@@ -34,9 +39,10 @@ Para ver/editar o banco numa tela visual: `npm run db:studio`.
 ```bash
 npm test
 ```
-Roda 29 testes em ~5 segundos (com o Docker ligado). Eles usam um banco SEPARADO (`clinica_teste`),
-que é apagado a cada rodada; o seu banco de desenvolvimento não é tocado. A IA fica em modo falso
-e nada é enviado ao WhatsApp. Rode sempre depois de mexer no código: se algo quebrou, aparece ✖.
+Roda **115 testes** em ~15 segundos (com o Docker ligado). Eles usam um banco SEPARADO
+(`clinica_teste`), que é apagado a cada rodada, e uma pasta de anexos separada (`uploads-teste/`);
+o seu banco de desenvolvimento não é tocado. A IA fica em modo falso e nada é enviado ao WhatsApp.
+Rode sempre depois de mexer no código: se algo quebrou, aparece ✖ com o nome do teste.
 
 ### Primeira vez num computador novo
 ```bash
@@ -116,6 +122,9 @@ Ele mostra um endereço tipo `https://palavras-aleatorias.trycloudflare.com`. **
 3. **Token de verificação**: o mesmo `WHATSAPP_VERIFY_TOKEN` do `.env`.
 4. Clique em **Verificar e salvar**. (Se falhar: o `npm run dev` e o túnel estão rodando? O token é igual?)
 5. Em **Campos do webhook**, **assine** (subscribe) o campo **`messages`**.
+6. O **app precisa estar inscrito na conta do WhatsApp** (não basta o webhook). Em 28/11/2026 só o app
+   interno da Meta estava inscrito e nenhuma mensagem chegava. O `npm run meta:verificar` avisa e
+   mostra o comando (um `POST .../subscribed_apps` com o token).
 
 ### 3.5 Testar
 Antes, confira se a Meta está pronta (token, número, conta e webhook), sem enviar nada:
@@ -132,6 +141,11 @@ Para os outros, cadastre cada número no mesmo app da Meta e coloque o **Phone n
 no setor certo: página **Conta** → **Setores** → **Editar** → campo "ID da Meta".
 A mensagem que chega num número cai no setor daquele número.
 A Twilio de teste tem um número só: tudo cai na Central.
+
+**Publicar o app (modo Live)** e o cadastro da empresa pedem uma **política de privacidade** e
+**termos de uso** públicos: estão em `docs/privacidade.html` e `docs/termos.html` (publicados pelo
+GitHub Pages; troque os trechos **[ENTRE COLCHETES]** pelos dados da clínica). Ícone do app:
+`docs/icone-1024.png`.
 
 ### Problemas comuns
 | Sintoma | Provável causa |
@@ -205,12 +219,33 @@ Para voltar para a Meta: `WHATSAPP_PROVEDOR="meta"` e reinicie o servidor.
 
 ---
 
+## 4b. Qual WhatsApp usar
+
+| `WHATSAPP_PROVEDOR` | Para quê | Situação (dez/2026) |
+|---|---|---|
+| `meta` | **O oficial, para a clínica usar de verdade** | recebe; enviar ao Brasil precisa da **empresa verificada (CNPJ)** — erro 130497 |
+| `twilio` | testar sem CNPJ | o plano trial não tem webhook; precisaria do Full access |
+| `web` | **só teste**, pelo QR Code do WhatsApp Web (não oficial) | funciona; risco de banimento: **chip separado e dados falsos** |
+
+O painel mostra só os botões que o provedor ligado suporta. A API oficial da Meta **não permite**
+editar/apagar mensagens enviadas nem dá a foto do perfil; a Twilio deste sistema não envia arquivos.
+
+**WhatsApp Web (teste):** passo a passo em `docs/TESTE-WHATSAPP-WEB.md`. Resumo: `npm run
+setup:whatsapp-web` (1ª vez), preencher `.env.whatsapp-web.local` (números autorizados e setor) e
+`npm run dev:whatsapp-web` → painel em **http://localhost:3001** e QR Code no terminal.
+Esse servidor **não reinicia sozinho** quando o código muda: `Ctrl+C` e rode de novo.
+
+---
+
 ## 5. Antes de usar de verdade (não é para o teste)
-- Hospedar num servidor com HTTPS (Bloco 8: Docker + deploy) em vez do túnel.
+- **Verificar a empresa na Meta** (CNPJ da clínica) e usar o número oficial; token **permanente**
+  (usuário do sistema, fim da seção 3); publicar o app com a política de privacidade da clínica.
+- Hospedar num servidor com HTTPS (seção 6) em vez do túnel.
 - Gemini no plano pago e contrato/termos revisados para dados de saúde (LGPD).
-- Trocar as senhas do seed, guardar o banco com backup e criptografia.
-- Verificar a empresa na Meta e usar o número oficial da clínica.
-- Revisar as instruções da IA (`src/ia.js`) com as atendentes.
+- Não usar as senhas do seed: criar as contas com `criar-admin` e pela página Conta.
+- Backup do banco **e dos anexos** (seção 6.6), servidor com disco criptografado.
+- Revisar as instruções da IA (`src/ia.js`) com as atendentes (lição de casa no `MENTORIA.md`).
+- Definir com o jurídico o prazo de guarda (`DIAS_GUARDA`).
 
 ---
 
@@ -348,7 +383,6 @@ Guarde os dois arquivos **fora** do servidor, em lugar seguro (contêm dados de 
 ### Recursos do painel
 - **Copiar** (drawer "Dados"): cada informação tem um botão Copiar, e o **Copiar tudo** junta resumo,
   contato e paciente, uma informação por linha, para colar em outro sistema.
-- **Histórico**: conversas encerradas, com busca por nome ou telefone do contato, ou nome do paciente.
 - **Respostas**: textos prontos (endereço, horários...) que o admin cadastra na página Conta.
 - **Som**: campainha "ding-dong" quando alguém entra na fila; se for **urgente**, um alarme de
   2 notas alternando (~2 s), bem diferente, para perceber sem olhar a tela. Ao ligar o botão Som,
@@ -384,7 +418,7 @@ Guarde os dois arquivos **fora** do servidor, em lugar seguro (contêm dados de 
 ### LGPD
 - **Registro de acesso** (página Conta, admin): quem entrou, abriu, assumiu, encerrou, exportou ou apagou.
   As mais recentes primeiro, **20 por página** (Anterior / Próxima).
-- **Pedido do titular** (drawer "Dados do paciente", só admin):
+- **Pedido do titular** (drawer "Dados", só admin):
   - **Gerar cópia para o titular**: baixa um arquivo de texto (.txt), legível, com tudo o que o sistema
     guarda sobre aquele contato (dados, pacientes, o que foi informado e as conversas), para entregar à pessoa.
   - **Apagar dados do contato**: apaga para sempre conversas, dados e pacientes ligados só a ele.

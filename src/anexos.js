@@ -45,11 +45,6 @@ export function mimeLimpo(mime) {
   return String(mime ?? "").split(";")[0].trim().toLowerCase();
 }
 
-// Que tipo de mensagem é este arquivo? null = não aceito
-export function tipoDoArquivo(mime) {
-  return ACEITOS[mimeLimpo(mime)]?.[0] ?? null;
-}
-
 // Guarda o arquivo e devolve os campos para salvar na Mensagem.
 //   buffer: os bytes do arquivo   mime: o tipo   nome: nome original (opcional)
 // Lança um erro com .status = 400/413 se o arquivo não pode ser aceito.

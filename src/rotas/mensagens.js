@@ -24,8 +24,8 @@ import {
 export const rotasMensagens = Router();
 
 // Os mesmos prazos do WhatsApp
-export const PRAZO_EDITAR_MS = 15 * 60 * 1000; // 15 minutos
-export const PRAZO_APAGAR_MS = 60 * 60 * 60 * 1000; // 60 horas (2 dias e meio)
+const PRAZO_EDITAR_MS = 15 * 60 * 1000; // 15 minutos
+const PRAZO_APAGAR_MS = 60 * 60 * 60 * 1000; // 60 horas (2 dias e meio)
 
 // O que a atendente PODE fazer com uma mensagem (usado aqui e na lista do painel)
 export function permissoes(mensagem, atendenteId, agora = Date.now()) {

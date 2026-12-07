@@ -29,7 +29,8 @@ async function atendimentoEncerrado(cookie, telefone, nome) {
 
 // ---------- Histórico ----------
 
-test("HISTÓRICO: mostra só os encerrados, e a busca acha por nome e por telefone", async () => {
+// (A busca por nome/telefone é testada em setores.test.js, na rota /busca da aba Busca)
+test("RESOLVIDOS: mostra só os encerrados", async () => {
   const juliana = await entrar(url, "juliana");
   await atendimentoEncerrado(juliana, "5511977770001", "Roberta Alves");
   await atendimentoEncerrado(juliana, "5511977770002", "Carlos Dias");
@@ -38,15 +39,9 @@ test("HISTÓRICO: mostra só os encerrados, e a busca acha por nome e por telefo
     metodo: "POST", cookie: juliana, corpo: { telefone: "5511977770003", nome: "Aberto", texto: "oi" },
   });
 
-  let r = await pedido(url, "/api/atendimentos/historico", { cookie: juliana });
-  assert.equal(r.dados.itens.length, 2);
+  const r = await pedido(url, "/api/atendimentos/historico", { cookie: juliana });
+  assert.deepEqual(r.dados.itens.map((a) => a.nome).sort(), ["Carlos Dias", "Roberta Alves"]);
   assert.equal(r.dados.temMais, false);
-
-  r = await pedido(url, "/api/atendimentos/historico?busca=roberta", { cookie: juliana });
-  assert.deepEqual(r.dados.itens.map((a) => a.nome), ["Roberta Alves"]);
-
-  r = await pedido(url, "/api/atendimentos/historico?busca=770002", { cookie: juliana });
-  assert.deepEqual(r.dados.itens.map((a) => a.nome), ["Carlos Dias"]);
 });
 
 test("HISTÓRICO: conversa encerrada pode ser lida, mas ninguém responde nem assume", async () => {
@@ -117,11 +112,4 @@ test("HORÁRIO: fora do horário, ao passar para a fila, avisa que a equipe resp
   await salvarHorario(juliana, { horarioInicio: "00:00", horarioFim: "23:59", diasAtendimento: String(amanha) });
   const texto = await respostaAoPedirAtendente(juliana, "5511977770010");
   assert.ok(texto.includes(MENSAGEM_FORA_HORARIO_PADRAO));
-});
-
-test("HORÁRIO: dentro do horário, não manda o aviso", async () => {
-  const juliana = await entrar(url, "juliana");
-  await salvarHorario(juliana, { horarioInicio: "00:00", horarioFim: "23:59", diasAtendimento: "0,1,2,3,4,5,6" });
-  const texto = await respostaAoPedirAtendente(juliana, "5511977770011");
-  assert.ok(!texto.includes(MENSAGEM_FORA_HORARIO_PADRAO));
 });

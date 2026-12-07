@@ -440,7 +440,7 @@ const NOMES_ACOES = {
   encaminhou: "Encaminhou mensagens",
   criou_setor: "Criou setor",
   alterou_setor: "Alterou setor",
-  buscou_historico: "Buscou no histórico",
+  buscou_historico: "Fez uma busca de conversas",
   criou_atendente: "Criou conta",
   alterou_atendente: "Alterou conta",
   redefiniu_senha: "Redefiniu senha de outra pessoa",

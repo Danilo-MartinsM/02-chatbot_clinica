@@ -115,7 +115,7 @@ async function receberDaMeta(msg, { nomePerfil, phoneNumberId }) {
 
 // A Meta não manda o arquivo no aviso: manda só um ID. Com ele, pedimos o
 // endereço (válido por 5 minutos) e baixamos — sempre com o token.
-export async function baixarMidiaMeta(idMidia) {
+async function baixarMidiaMeta(idMidia) {
   const cabecalho = { Authorization: `Bearer ${TOKEN}` };
   const info = await fetch(`https://graph.facebook.com/${VERSAO}/${idMidia}`, { headers: cabecalho });
   if (!info.ok) throw new Error(`Meta respondeu ${info.status} ao pedir a mídia.`);

@@ -22,7 +22,9 @@ O painel abre em http://localhost:3001, com os usuários do banco configurado. O
 
 Do OUTRO celular autorizado, mande um texto para o número conectado. A mensagem entra no setor escolhido, a triagem usa a mesma IA do projeto e o atendimento aparece no painel. Envie `atendente`, assuma a conversa pelo painel e responda para verificar a passagem para atendimento humano. Sem chave Gemini, vale o modo falso já existente.
 
-O teste atende texto individual. Grupos, status, canais, mensagens do próprio número e mídias são ignorados. O envio informa que o WhatsApp Web aceitou a mensagem; recibos de entrega e leitura não são sincronizados nesta versão. Mensagens enviadas manualmente pelo celular não são espelhadas no painel: faça o atendimento pelo painel.
+O teste atende conversas individuais com texto, fotos, áudios, vídeos, documentos e figurinhas. Grupos, status, canais e mensagens do próprio número são ignorados. Funciona tudo o que o painel oferece: responder citando, reagir, editar (até 15 min), apagar para todos (até 60 h), encaminhar, áudio gravado como mensagem de voz, foto e nome do perfil do contato e os tiques de entrega e leitura (✓, ✓✓, ✓✓ azul). O que o contato faz no celular (reagir, citar, editar, apagar) também aparece no painel. Mensagens enviadas manualmente pelo celular da clínica não são espelhadas no painel: faça o atendimento pelo painel.
+
+Este servidor (porta 3001) não reinicia sozinho quando o código muda: depois de atualizar o projeto, pare com Ctrl+C e rode `npm run dev:whatsapp-web` de novo. Se o painel avisar "servidor desatualizado", é isso.
 
 Não precisa de webhook público nem túnel. A sessão fica salva localmente e é ignorada pelo Git e Docker. Não execute duas instâncias com a mesma sessão. Para desconectar, use Ctrl+C; se cair a conexão, reinicie o comando. Para revogar o acesso, remova o aparelho conectado pelo WhatsApp do celular.
 
@@ -38,6 +40,6 @@ Pare o teste e execute `npm run dev`. O provedor e a porta do `.env` original co
 
 ## Verificação automatizada
 
-`npm run test:whatsapp-web` verifica filtros de entrada, resolução de identificador LID, envio, desconexão e configuração sem conectar uma conta real. O teste completo com QR Code depende da conexão manual do celular.
+`npm run test:whatsapp-web` verifica filtros de entrada, resolução de identificador LID, envio, mídia, perfil, tiques, desconexão e configuração sem conectar uma conta real. As ações (reagir, editar, apagar, encaminhar) são testadas em `test/acoes.test.js`, dentro do `npm test`. O teste completo com QR Code depende da conexão manual do celular.
 
 Referências: https://wwebjs.dev/guide/creating-your-bot/ e https://docs.wwebjs.dev/Client.html
