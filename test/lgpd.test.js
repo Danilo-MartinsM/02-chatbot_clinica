@@ -64,6 +64,56 @@ test("EXPORTAR: o admin baixa tudo o que existe sobre o contato; atendente comum
   assert.equal((await pedido(url, "/api/admin/contatos/9999/exportar", { cookie: juliana })).status, 404);
 });
 
+test("EXPORTAR: familiar NÃO recebe o cadastro do paciente (dados de terceiro); o próprio paciente recebe", async () => {
+  const juliana = await entrar(url, "juliana");
+  const mae = await prisma.paciente.create({
+    data: { nome: "Rosa Lima", cpf: "11122233344", endereco: "Rua A, 1", numeroCarteirinha: "999" },
+  });
+  // A filha está ligada à mãe ("Filha"): vê o nome e o parentesco, mas não CPF, endereço nem carteirinha
+  const { contato: filha } = await criarContatoComConversa("5511966660010", mae);
+  const r = await pedido(url, `/api/admin/contatos/${filha.id}/exportar`, { cookie: juliana });
+  assert.deepEqual(r.dados.pacientes, [{ voceMesmo: false, parentesco: "Filha", nome: "Rosa Lima" }]);
+
+  // A própria Rosa escrevendo: o cadastro é dela, entra inteiro
+  const rosa = await prisma.contato.create({ data: { telefone: "5511966660011", tipo: "PACIENTE" } });
+  await prisma.vinculo.create({ data: { contatoId: rosa.id, pacienteId: mae.id, parentesco: "o próprio paciente" } });
+  await prisma.atendimento.create({
+    data: { setorId: setor.id, setorEntradaId: setor.id, contatoId: rosa.id, pacienteId: mae.id, canal: "SIMULADOR" },
+  });
+  const r2 = await pedido(url, `/api/admin/contatos/${rosa.id}/exportar`, { cookie: juliana });
+  assert.equal(r2.dados.pacientes[0].voceMesmo, true);
+  assert.equal(r2.dados.pacientes[0].cpf, "11122233344");
+  assert.equal(r2.dados.pacientes[0].endereco, "Rua A, 1");
+});
+
+test("EXPORTAR: sem notas internas; com anexos, apagadas e o texto 'sobre estes dados'", async () => {
+  const juliana = await entrar(url, "juliana");
+  const { contato, atendimento } = await criarContatoComConversa("5511966660012");
+  await prisma.mensagem.createMany({
+    data: [
+      { atendimentoId: atendimento.id, remetente: "SISTEMA", texto: "Juliana transferiu de A para B. Motivo: teste" },
+      {
+        atendimentoId: atendimento.id,
+        remetente: "CONTATO",
+        texto: "segue o exame",
+        tipo: "DOCUMENTO",
+        anexoArquivo: "abc123.pdf",
+        anexoNome: "exame.pdf",
+      },
+      { atendimentoId: atendimento.id, remetente: "ATENDENTE", texto: "ops", apagadaEm: new Date() },
+    ],
+  });
+
+  const r = await pedido(url, `/api/admin/contatos/${contato.id}/exportar`, { cookie: juliana });
+  const mensagens = r.dados.atendimentos[0].mensagens;
+  assert.ok(!mensagens.some((m) => m.de === "SISTEMA"), "nota interna não pode ir para o titular");
+  assert.deepEqual(mensagens.find((m) => m.texto === "segue o exame").anexo, { tipo: "DOCUMENTO", nome: "exame.pdf" });
+  assert.ok(mensagens.find((m) => m.texto === "ops").apagadaEm, "apagada entra, com a data");
+  assert.ok(r.dados.sobreOsDados.finalidade);
+  assert.ok(r.dados.sobreOsDados.compartilhamento.some((c) => c.includes("Google")));
+  assert.equal(r.dados.contato.temFotoPerfil, false);
+});
+
 // ---------- Apagar ----------
 
 test("APAGAR: sem a palavra de confirmação, nada é apagado", async () => {

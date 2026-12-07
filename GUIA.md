@@ -422,7 +422,11 @@ Guarde os dois arquivos **fora** do servidor, em lugar seguro (contêm dados de 
   As mais recentes primeiro, **20 por página** (Anterior / Próxima).
 - **Pedido do titular** (drawer "Dados", só admin):
   - **Gerar cópia para o titular**: baixa um arquivo de texto (.txt), legível, com tudo o que o sistema
-    guarda sobre aquele contato (dados, pacientes, o que foi informado e as conversas), para entregar à pessoa.
+    guarda sobre aquele contato (dados, pacientes, o que foi informado e as conversas, com os anexos listados
+    pelo nome), mais o texto "Sobre estes dados" (finalidade, origem, compartilhamento com Meta e Google, prazo).
+    Não entram: o cadastro de pacientes que são OUTRA pessoa (só nome e parentesco) e as notas internas
+    de transferência. Entregue só a quem pediu, de preferência pelo mesmo número.
+    O texto "Sobre estes dados" fica em `src/lgpd.js` e deve ser revisado pelo jurídico da clínica.
   - **Apagar dados do contato**: apaga para sempre conversas, dados e pacientes ligados só a ele.
     Pede para digitar APAGAR. **Não tem como desfazer.**
 - **Prazo de guarda** (`DIAS_GUARDA` no `.env`): apaga sozinho as conversas encerradas mais antigas.

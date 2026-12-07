@@ -13,7 +13,42 @@ import { prisma } from "./db.js";
 import { registrar } from "./registro.js";
 import { apagarAnexo } from "./anexos.js";
 
-// Junta TUDO o que o sistema guarda sobre um contato, num objeto só
+// Vínculo que diz que o contato É o paciente (gravado assim pelo conversa.js).
+// Mesmo texto de ligacaoSemParentesco("PACIENTE"), em src/conversa.js.
+const O_PROPRIO_PACIENTE = "o próprio paciente";
+
+// ⚠ TEXTO PARA A CLÍNICA REVISAR com quem cuida da parte jurídica antes de usar de verdade.
+// O art. 19 da LGPD pede uma "declaração clara e completa": não basta mandar os dados,
+// é preciso dizer PARA QUE são usados, DE ONDE vieram e COM QUEM são compartilhados.
+function sobreOsDados() {
+  const dias = Number(process.env.DIAS_GUARDA);
+  return {
+    finalidade:
+      "Organizar e prestar o seu atendimento pelo WhatsApp: entender o pedido, encaminhar para a equipe certa e responder.",
+    origem:
+      "Informados por você nas conversas pelo WhatsApp. O nome e a foto do perfil vêm do próprio WhatsApp.",
+    compartilhamento: [
+      "WhatsApp (Meta): é por onde as mensagens são enviadas e recebidas.",
+      "Google (assistente virtual Gemini): o texto da conversa é enviado durante a triagem automática, " +
+        "para entender o seu pedido. Fotos, áudios e documentos não são enviados para a assistente.",
+    ],
+    guarda:
+      dias >= 1
+        ? `As conversas encerradas são apagadas automaticamente depois de ${dias} dias.`
+        : "Pelo tempo necessário ao atendimento e às obrigações legais da clínica.",
+    direitos:
+      "Você pode pedir a correção ou a eliminação destes dados escrevendo para o mesmo número.",
+  };
+}
+
+// Junta o que o sistema guarda sobre um contato, para entregar ao TITULAR (a própria pessoa).
+// Cuidados (LGPD):
+//   - Dados cadastrais de um paciente que é OUTRA pessoa (ex.: a mãe de quem escreve) NÃO entram:
+//     o cadastro do paciente é compartilhado e pode ter sido preenchido por outro familiar.
+//     O que ESTE contato informou sobre o paciente aparece nos atendimentos ("dadosColetados"),
+//     que a IA anotou só a partir das conversas dele.
+//   - Notas internas (remetente SISTEMA, ex.: "Fulana transferiu de X para Y") não entram.
+//   - Mensagens apagadas ou editadas entram, com a marcação (o texto continua guardado).
 export async function exportarDadosDoContato(contatoId) {
   const contato = await prisma.contato.findUnique({
     where: { id: contatoId },
@@ -21,11 +56,20 @@ export async function exportarDadosDoContato(contatoId) {
       vinculos: { include: { paciente: true } },
       atendimentos: {
         orderBy: { criadoEm: "asc" },
-        include: { mensagens: { orderBy: { enviadaEm: "asc" } } },
+        include: {
+          mensagens: {
+            where: { remetente: { not: "SISTEMA" } }, // nota interna da equipe, não é dado do contato
+            orderBy: { enviadaEm: "asc" },
+          },
+        },
       },
     },
   });
   if (!contato) return null;
+
+  // É o próprio paciente? Então o cadastro do paciente é sobre ELE e entra inteiro.
+  const ehOProprio = (v) =>
+    v.parentesco === O_PROPRIO_PACIENTE || (contato.tipo === "PACIENTE" && contato.vinculos.length === 1);
 
   return {
     geradoEm: new Date().toISOString(),
@@ -33,24 +77,40 @@ export async function exportarDadosDoContato(contatoId) {
       nome: contato.nome,
       nomePerfil: contato.nomePerfil, // o nome do perfil do WhatsApp também é um dado guardado
       telefone: contato.telefone,
-      perfil: contato.tipo,
+      perfil: contato.tipo, // FAMILIAR, MEDICO ou PACIENTE (a IA classifica)
       desde: contato.criadoEm,
+      temFotoPerfil: Boolean(contato.fotoArquivo), // a foto em si é um arquivo (pode ser entregue junto)
     },
-    pacientes: contato.vinculos.map((v) => ({
-      parentesco: v.parentesco,
-      nome: v.paciente.nome,
-      cpf: v.paciente.cpf,
-      carteirinha: v.paciente.numeroCarteirinha,
-      endereco: v.paciente.endereco,
-      dataNascimento: v.paciente.dataNascimento,
-    })),
+    pacientes: contato.vinculos.map((v) =>
+      ehOProprio(v)
+        ? {
+            voceMesmo: true,
+            parentesco: v.parentesco,
+            nome: v.paciente.nome,
+            cpf: v.paciente.cpf,
+            carteirinha: v.paciente.numeroCarteirinha,
+            endereco: v.paciente.endereco,
+            dataNascimento: v.paciente.dataNascimento,
+          }
+        : // Outra pessoa: só a LIGAÇÃO (que é um dado sobre o contato), sem o cadastro dela
+          { voceMesmo: false, parentesco: v.parentesco, nome: v.paciente.nome }
+    ),
     atendimentos: contato.atendimentos.map((a) => ({
       inicio: a.criadoEm,
       fim: a.fechadoEm,
       resumo: a.resumoIA,
       dadosColetados: a.dadosColetados,
-      mensagens: a.mensagens.map((m) => ({ de: m.remetente, quando: m.enviadaEm, texto: m.texto })),
+      mensagens: a.mensagens.map((m) => ({
+        de: m.remetente,
+        quando: m.enviadaEm,
+        texto: m.texto,
+        // Foto, áudio, PDF...: avisamos que existe e qual é (o arquivo fica numa pasta do servidor)
+        anexo: m.anexoArquivo ? { tipo: m.tipo, nome: m.anexoNome } : null,
+        editadaEm: m.editadaEm,
+        apagadaEm: m.apagadaEm,
+      })),
     })),
+    sobreOsDados: sobreOsDados(),
   };
 }
 

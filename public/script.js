@@ -713,6 +713,10 @@ const ROTULOS_DADOS = {
   registroProfissional: "Registro profissional",
 };
 
+// Nome em português de cada tipo de anexo
+const TIPO_ANEXO = { IMAGEM: "Foto", AUDIO: "Áudio", VIDEO: "Vídeo", DOCUMENTO: "Documento", FIGURINHA: "Figurinha" };
+const PERFIL_CONTATO = { FAMILIAR: "Familiar ou responsável", MEDICO: "Profissional de saúde", PACIENTE: "Paciente" };
+
 // Transforma os dados do servidor num texto que uma PESSOA consegue ler
 function textoParaTitular(d) {
   const data = (valor) => (valor ? new Date(valor).toLocaleString("pt-BR") : "-");
@@ -720,13 +724,15 @@ function textoParaTitular(d) {
   const QUEM = { CONTATO: "Você", IA: "Assistente virtual", ATENDENTE: "Atendente" };
   const linhas = [
     "CÓPIA DOS SEUS DADOS PESSOAIS",
-    "(Lei Geral de Proteção de Dados - Lei 13.709/2018, art. 18)",
+    "(Lei Geral de Proteção de Dados - Lei 13.709/2018, arts. 18 e 19)",
     `Gerada em: ${data(d.geradoEm)}`,
     "",
     "== SEUS DADOS DE CONTATO ==",
     `Nome: ${d.contato.nome ?? "-"}`,
     `Nome no perfil do WhatsApp: ${d.contato.nomePerfil ?? "-"}`,
+    `Foto do perfil do WhatsApp: ${d.contato.temFotoPerfil ? "guardada" : "não guardada"}`,
     `Telefone: ${d.contato.telefone}`,
+    `Você falou como: ${PERFIL_CONTATO[d.contato.perfil] ?? "-"}`,
     `Primeiro contato: ${data(d.contato.desde)}`,
   ];
 
@@ -734,10 +740,18 @@ function textoParaTitular(d) {
     linhas.push("", "== PACIENTES LIGADOS A VOCÊ ==");
     for (const p of d.pacientes) {
       linhas.push(`- ${p.nome}${p.parentesco ? ` (${p.parentesco})` : ""}`);
+      // Paciente que é OUTRA pessoa: o servidor não manda o cadastro dela (dados de terceiro)
+      if (!p.voceMesmo) continue;
       if (p.cpf) linhas.push(`  CPF: ${p.cpf}`);
       if (p.carteirinha) linhas.push(`  Carteirinha: ${p.carteirinha}`);
       if (nascimento(p.dataNascimento)) linhas.push(`  Data de nascimento: ${nascimento(p.dataNascimento)}`);
       if (p.endereco) linhas.push(`  Endereço: ${p.endereco}`);
+    }
+    if (d.pacientes.some((p) => !p.voceMesmo)) {
+      linhas.push(
+        "(Os dados cadastrais de outras pessoas não entram nesta cópia. " +
+          "O que você informou sobre elas aparece nos atendimentos abaixo.)"
+      );
     }
   }
 
@@ -752,8 +766,31 @@ function textoParaTitular(d) {
       for (const [campo, valor] of anotados) linhas.push(`  ${ROTULOS_DADOS[campo] ?? campo}: ${valor}`);
     }
     linhas.push("Conversa:");
-    for (const m of a.mensagens) linhas.push(`  [${data(m.quando)}] ${QUEM[m.de] ?? m.de}: ${m.texto}`);
+    for (const m of a.mensagens) {
+      // Ex.: "[Documento: exame.pdf] segue o exame"
+      const anexo = m.anexo ? `[${TIPO_ANEXO[m.anexo.tipo] ?? "Arquivo"}${m.anexo.nome ? `: ${m.anexo.nome}` : ""}] ` : "";
+      const marcas = [];
+      if (m.editadaEm) marcas.push(`editada em ${data(m.editadaEm)}`);
+      if (m.apagadaEm) marcas.push(`apagada em ${data(m.apagadaEm)}, o texto continua guardado`);
+      const fim = marcas.length ? ` (${marcas.join("; ")})` : "";
+      linhas.push(`  [${data(m.quando)}] ${QUEM[m.de] ?? m.de}: ${anexo}${m.texto}${fim}`);
+    }
   });
+
+  // Art. 19: além dos dados, dizer para que servem, de onde vieram e com quem são compartilhados
+  if (d.sobreOsDados) {
+    const s = d.sobreOsDados;
+    linhas.push(
+      "",
+      "== SOBRE ESTES DADOS ==",
+      `Para que usamos: ${s.finalidade}`,
+      `De onde vieram: ${s.origem}`,
+      "Com quem são compartilhados:",
+      ...s.compartilhamento.map((c) => `  - ${c}`),
+      `Por quanto tempo guardamos: ${s.guarda}`,
+      `Seus direitos: ${s.direitos}`
+    );
+  }
   return linhas.join("\r\n"); // \r\n: quebra de linha que o Bloco de Notas do Windows entende
 }
 document.querySelector("#botao-exportar").addEventListener("click", async () => {
