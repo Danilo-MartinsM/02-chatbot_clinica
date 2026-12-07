@@ -8,7 +8,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { chamarComReserva, rearmarDisjuntor, CONFIG_IA } from "../src/ia.js";
 
-const { modelo, modeloReserva, LIMITE_PRINCIPAL_MS, PAUSA_PRINCIPAL_MS } = CONFIG_IA;
+const { modelo, modeloReserva, LIMITE_PRINCIPAL_MS, PAUSA_PRINCIPAL_MS, NOVAS_TENTATIVAS } = CONFIG_IA;
 
 beforeEach(rearmarDisjuntor); // cada teste começa com o principal liberado
 
@@ -70,7 +70,37 @@ test("IA: erro que NÃO é passageiro (ex.: chave errada) não tenta o reserva e
   assert.deepEqual(chamadas.map(([m]) => m), [modelo]);
 });
 
-test("IA: se o reserva também falhar, o erro sobe (o conversa.js passa para uma atendente)", async () => {
-  const { chamar } = geminiFalso({ [modelo]: "503", [modeloReserva]: "503" });
-  await assert.rejects(() => chamarComReserva(chamar), /sobrecarregado/);
+// "Esperar" de mentira: anota quanto esperaria, mas não espera (o teste fica rápido)
+function esperaFalsa() {
+  const esperas = [];
+  return { esperar: async (ms) => esperas.push(ms), esperas };
+}
+
+test("IA: os dois sobrecarregados → espera e tenta de novo (principal, depois reserva) antes de desistir", async () => {
+  const { chamar, chamadas } = geminiFalso({ [modelo]: "503", [modeloReserva]: "503" });
+  const { esperar, esperas } = esperaFalsa();
+  await assert.rejects(() => chamarComReserva(chamar, undefined, esperar), /sobrecarregado/);
+  assert.deepEqual(chamadas.map(([m]) => m), [modelo, modeloReserva, modelo, modeloReserva]);
+  assert.deepEqual(esperas, NOVAS_TENTATIVAS.map(([, , espera]) => espera));
+});
+
+test("IA: os dois sobrecarregados, mas o reserva volta na nova tentativa → responde", async () => {
+  let vezesReserva = 0;
+  const chamar = async (nomeModelo) => {
+    if (nomeModelo === modelo) throw Object.assign(new Error("sobrecarregado"), { status: 503 });
+    vezesReserva++;
+    if (vezesReserva === 1) throw Object.assign(new Error("sobrecarregado"), { status: 503 });
+    return { text: "voltou" };
+  };
+  const { esperar } = esperaFalsa();
+  const r = await chamarComReserva(chamar, undefined, esperar);
+  assert.equal(r.text, "voltou");
+});
+
+test("IA: se o reserva DEMOROU demais, não insiste (a pessoa já esperou)", async () => {
+  const { chamar, chamadas } = geminiFalso({ [modelo]: "503", [modeloReserva]: "demorou" });
+  const { esperar, esperas } = esperaFalsa();
+  await assert.rejects(() => chamarComReserva(chamar, undefined, esperar), /cancelado/);
+  assert.equal(chamadas.length, 2);
+  assert.deepEqual(esperas, []);
 });

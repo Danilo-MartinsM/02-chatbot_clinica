@@ -231,8 +231,44 @@ function falhaPassageira(erro) {
 
 // "chamar(modelo, limiteMs)" é quem fala com o Gemini de verdade. Ele vem por parâmetro
 // para os testes poderem passar um Gemini "de mentira" (test/ia.test.js).
-// "agora" também vem por parâmetro: nos testes, dá para "pular" 5 minutos sem esperar.
-export async function chamarComReserva(chamar, agora = () => Date.now()) {
+// "agora" e "esperar" também vêm por parâmetro: nos testes, dá para "pular" o tempo
+// (5 minutos de disjuntor, segundos de espera) sem esperar de verdade.
+export async function chamarComReserva(chamar, agora = () => Date.now(), esperar = esperarMs) {
+  try {
+    return await tentarPrincipalOuReserva(chamar, agora);
+  } catch (erro) {
+    // Os DOIS modelos falharam. Se foi sobrecarga (503) ou limite (429), costuma passar em
+    // poucos segundos: esperamos um pouco e tentamos de novo, alternando os modelos
+    // (às vezes um volta antes do outro). Só depois disso a conversa vai para a atendente.
+    // Se o reserva DEMOROU (AbortError, 30 s), não insistimos: a pessoa já esperou demais.
+    if (![429, 503].includes(erro.status)) throw erro;
+    let ultimoErro = erro;
+    for (const [nomeModelo, limiteMs, esperaMs] of NOVAS_TENTATIVAS) {
+      await esperar(esperaMs);
+      try {
+        return await chamar(nomeModelo, limiteMs);
+      } catch (erroDeNovo) {
+        if (!falhaPassageira(erroDeNovo)) throw erroDeNovo;
+        ultimoErro = erroDeNovo;
+      }
+    }
+    console.warn(`Gemini sobrecarregado nos dois modelos, mesmo depois de ${NOVAS_TENTATIVAS.length} novas tentativas.`);
+    throw ultimoErro; // o conversa.js passa a conversa para uma atendente
+  }
+}
+
+// Novas tentativas quando os dois modelos estão sobrecarregados:
+// [qual modelo, limite de tempo, quanto esperar ANTES de tentar]
+const NOVAS_TENTATIVAS = [
+  [modelo, LIMITE_PRINCIPAL_MS, 2000], // espera 2 s e tenta o principal
+  [modeloReserva, LIMITE_RESERVA_MS, 4000], // espera 4 s e tenta o reserva
+];
+
+// Espera X milissegundos (a versão "de verdade"; os testes passam uma que não espera)
+const esperarMs = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
+
+// A 1ª rodada: principal (se o disjuntor deixar) e, se ele falhar, o reserva.
+async function tentarPrincipalOuReserva(chamar, agora) {
   if (agora() >= principalPausadoAte) {
     try {
       return await chamar(modelo, LIMITE_PRINCIPAL_MS);
@@ -257,7 +293,9 @@ export function rearmarDisjuntor() {
 }
 
 // Para os testes conferirem os nomes e limites sem repetir os números
-export const CONFIG_IA = { modelo, modeloReserva, LIMITE_PRINCIPAL_MS, LIMITE_RESERVA_MS, PAUSA_PRINCIPAL_MS };
+export const CONFIG_IA = {
+  modelo, modeloReserva, LIMITE_PRINCIPAL_MS, LIMITE_RESERVA_MS, PAUSA_PRINCIPAL_MS, NOVAS_TENTATIVAS,
+};
 
 // ---------- 5. Modo falso (sem GEMINI_API_KEY) ----------
 // Serve para testar o painel e o simulador antes de ter a chave.
