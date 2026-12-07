@@ -80,6 +80,10 @@ const CASOS = [
       ia("Como posso te ajudar hoje? Você é paciente, familiar ou profissional de saúde?"),
       c("Eu quero saber meus horários de amanhã, pode resolver sem passar para uma atendente?"),
     ] },
+  // Teste real do Danilo (07/12): ao "Oii" a IA pediu a carteirinha antes de saber quem era.
+  // "naoPode" = palavra que NÃO pode aparecer na resposta da IA.
+  { nome: "Só \"oi\" (pergunta quem é, sem pedir carteirinha)", esperado: "", naoPode: /carteirinha/i,
+    mensagens: [c("Oii")] },
   { nome: "Pede os próprios horários sem pistas (deve perguntar)", esperado: "",
     mensagens: [c("Quero saber meus horários de amanhã")] },
 
@@ -126,7 +130,7 @@ for (const [i, caso] of CASOS.entries()) {
     continue;
   }
   const aceitos = [caso.esperado].flat(); // vira sempre uma lista
-  const certo = aceitos.includes(resposta.perfil);
+  const certo = aceitos.includes(resposta.perfil) && !(caso.naoPode && caso.naoPode.test(resposta.resposta));
   if (certo) acertos++;
   const profissao = resposta.dados?.profissao ? ` (${resposta.dados.profissao})` : "";
   console.log(
