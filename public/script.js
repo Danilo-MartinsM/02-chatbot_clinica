@@ -43,7 +43,9 @@ const botaoGravar = document.querySelector("#botao-gravar");
 const entradaArquivo = document.querySelector("#arquivo-anexo");
 const listaRespostas = document.querySelector("#lista-respostas");
 
-const NOMES_PERFIL = { FAMILIAR: "Familiar", MEDICO: "Médico", PACIENTE: "Paciente" };
+// "MEDICO" é o nome guardado no banco, mas vale para QUALQUER profissional de saúde
+// (enfermeiro, fisioterapeuta, cuidador...). A profissão em si fica em dados.profissao.
+const NOMES_PERFIL = { FAMILIAR: "Familiar", MEDICO: "Profissional de saúde", PACIENTE: "Paciente" };
 
 // ============================================================
 // 1. Conversar com o servidor
@@ -167,7 +169,7 @@ function montarItem(atendimento) {
     atendimento.status === "FECHADO" ? formatarDataHora(atendimento.desde) : formatarEspera(atendimento.desde);
   linha1.appendChild(criarElemento("span", "conversa-item__tempo", tempo));
 
-  // "Familiar · com Juliana" / "Médico · na fila" / "Perfil ainda desconhecido · com a IA"
+  // "Familiar · com Juliana" / "Profissional de saúde · na fila" / "Perfil ainda desconhecido · com a IA"
   const perfil = NOMES_PERFIL[atendimento.perfil] ?? "Perfil a definir";
   let quem = "na fila";
   if (atendimento.status === "IA_ATENDENDO") quem = "com a IA";
@@ -503,7 +505,13 @@ function preencherDrawer(atendimento) {
   mostrarDado(contato, "Nome no WhatsApp", atendimento.contato.nomePerfil);
   mostrarDado(contato, "Telefone", atendimento.contato.telefone);
   mostrarDado(contato, "Perfil", NOMES_PERFIL[atendimento.contato.tipo]);
-  mostrarDado(contato, "Parentesco", atendimento.parentesco);
+  if (atendimento.contato.tipo === "MEDICO") {
+    // Profissional de saúde: mostramos a profissão e o registro (CRM, COREN...) no lugar do parentesco
+    mostrarDado(contato, "Profissão", dados.profissao ?? atendimento.parentesco);
+    mostrarDado(contato, "Registro", dados.registroProfissional);
+  } else {
+    mostrarDado(contato, "Parentesco", atendimento.parentesco);
+  }
 
   linhasParaCopiar.push("", "PACIENTE");
   const dl = document.querySelector("#drawer-paciente");
@@ -701,6 +709,8 @@ const ROTULOS_DADOS = {
   dataNascimento: "Data de nascimento",
   endereco: "Endereço",
   motivo: "Motivo do contato",
+  profissao: "Profissão",
+  registroProfissional: "Registro profissional",
 };
 
 // Transforma os dados do servidor num texto que uma PESSOA consegue ler

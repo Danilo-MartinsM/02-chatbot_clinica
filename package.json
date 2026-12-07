@@ -16,6 +16,7 @@
     "criar-admin": "node --env-file-if-exists=.env scripts/criar-admin.js",
     "start:producao": "prisma migrate deploy && node src/server.js",
     "meta:verificar": "node --env-file=.env scripts/meta-verificar.js",
+    "ia:avaliar-perfis": "node --env-file=.env scripts/avaliar-perfis.js",
     "dev:whatsapp-web": "node scripts/teste-whatsapp-web.js",
     "test:whatsapp-web": "node --test test/whatsapp-web.test.js test/config.test.js",
     "setup:whatsapp-web": "npm install --prefix experiments/whatsapp-web",

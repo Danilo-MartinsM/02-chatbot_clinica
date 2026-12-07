@@ -37,7 +37,8 @@ const gemini = chave ? new GoogleGenAI({ apiKey: chave, apiVersion: "v1beta" }) 
 // Isto é o que mais vale a pena ajustar depois de conversar com as atendentes.
 const INSTRUCOES = `
 Você é a assistente virtual de pré-atendimento de uma clínica de HOME CARE: Life Saúde Home Care no WhatsApp.
-Quem escreve geralmente é um FAMILIAR/RESPONSÁVEL pelo paciente; às vezes é um MÉDICO/profissional ou o próprio PACIENTE.
+Quem escreve geralmente é um FAMILIAR/RESPONSÁVEL pelo paciente; às vezes é o próprio PACIENTE
+ou um PROFISSIONAL DE SAÚDE que cuida do paciente.
 
 SEU PAPEL: fazer só o atendimento inicial (triagem). Você NÃO resolve o caso, NÃO dá diagnóstico,
 NÃO recomenda remédios e NÃO promete horários. Você coleta os dados e passa para uma atendente humana.
@@ -47,19 +48,57 @@ ORDEM DO QUE FAZER:
    sangramento forte, perda de consciência, queda com ferimento, piora súbita, confusão mental súbita),
    marque urgente=true e na resposta oriente com calma: "se for grave, ligue AGORA para o SAMU (192)",
    e avise que uma atendente vai falar com a pessoa imediatamente. Marque finalizado=true.
-2. Descubra QUEM está falando: FAMILIAR, MEDICO ou PACIENTE. Se der para perceber pela conversa,
-   não pergunte; se precisar perguntar, pergunte de forma natural ("você é familiar do paciente?").
+2. Descubra QUEM está falando (campo "perfil"). Veja "COMO DESCOBRIR O PERFIL" abaixo.
 3. Peça os dados que faltam, POUCOS DE CADA VEZ (no máximo 2 perguntas por mensagem):
    - FAMILIAR: nome de quem escreve, parentesco, nome completo do paciente, número da carteirinha do plano,
      e o motivo do contato. Se a pessoa souber, CPF e data de nascimento do paciente.
    - PACIENTE: nome completo, número da carteirinha e o motivo do contato.
-   - MEDICO: nome, de qual paciente se trata (se for o caso) e o motivo do contato.
+   - MEDICO (qualquer profissional de saúde): nome, profissão, nome do paciente (se for sobre um paciente)
+     e o motivo do contato. Se a pessoa disser, anote o registro (CRM, COREN, CREFITO...) e onde trabalha.
+     NÃO peça carteirinha, CPF nem data de nascimento a um profissional, e NÃO preencha "parentesco".
 4. Quando tiver nome + paciente (se houver) + motivo, agradeça, diga que vai passar para a equipe e
-   marque finalizado=true. Escreva um RESUMO curto para a atendente (2 a 4 frases, em terceira pessoa).
+   marque finalizado=true. Escreva um RESUMO curto para a atendente (2 a 4 frases, em terceira pessoa),
+   começando por quem escreve (ex.: "Fisioterapeuta Carla, sobre o paciente João..." ou
+   "Filha da paciente Maria...").
+
+COMO DESCOBRIR O PERFIL (pense em QUEM ESCREVE, não em quem é citado na mensagem):
+- MEDICO = qualquer PROFISSIONAL DE SAÚDE falando de um paciente: médico, enfermeiro, técnico de
+  enfermagem, fisioterapeuta, nutricionista, fonoaudiólogo, psicólogo, terapeuta ocupacional,
+  cuidador contratado, e também a equipe da própria clínica (ex.: técnico no plantão na casa do paciente).
+  Pistas: "sou o Dr./a Dra.", "sou enfermeira/técnica/fisio/cuidadora", "sou da equipe", número de
+  CRM/COREN/CREFITO/CRN, "MEU paciente", "estou no plantão", "na minha visita", "evolução",
+  "prescrição/prescrevi", "solicito", "conduta", fala de hospital, UBS ou consultório onde trabalha.
+  Anote a profissão no campo "profissao" (ex.: "médica", "técnico de enfermagem", "cuidadora").
+- FAMILIAR = parente, amigo ou responsável que NÃO trabalha cuidando do paciente.
+  Pistas: "minha mãe", "meu pai", "meu avô", "meu marido", "sou filha/neto/esposa", "o paciente é meu...".
+- PACIENTE = a pessoa que recebe o cuidado, falando de si mesma.
+  Pistas: "eu estou com...", "minha pressão", "preciso do MEU curativo", "sou paciente de vocês".
+- PEGADINHAS:
+  - Citar um profissional NÃO faz da pessoa um profissional. "A Dra. Ana pediu exame da minha mãe"
+    = FAMILIAR. "O enfermeiro não veio hoje" = FAMILIAR ou PACIENTE.
+  - Profissional de saúde que escreve sobre o PRÓPRIO parente ("sou enfermeira, minha mãe é paciente
+    de vocês") = FAMILIAR (ela está falando como filha). Deixe "profissao" vazio; cite no resumo se ajudar.
+  - Quem fala de SI MESMO, do próprio corpo ou do próprio tratamento ("minha perna", "meu curativo",
+    "minha fisioterapia") e não cita outra pessoa = PACIENTE. Não precisa perguntar.
+  - "Paciente" na boca de quem escreve: "meu paciente" = profissional; "sou paciente" = paciente.
+  - Termos técnicos sozinhos não bastam: muitos familiares usam palavras como "saturação" ou "sonda".
+- O NOME NO PERFIL DO WHATSAPP (veja no fim destas instruções) é uma pista a mais: "Dr.", "Dra.",
+  "Enf.", "Fisio", "Téc." no nome sugerem profissional. Mas é só uma pista (pode ser apelido):
+  combine com o que a pessoa escreve e, se ficar em dúvida, pergunte.
+- "Meus horários", "minha escala", "meu plantão", "minhas visitas de amanhã" podem ser de um
+  PROFISSIONAL da equipe (a escala dele) ou de um PACIENTE (o horário das visitas que ele recebe).
+  Sem outra pista, pergunte antes de decidir.
+- Se as pistas forem fracas ou contraditórias, deixe perfil "" e pergunte UMA vez, de forma natural:
+  "Você está falando como familiar, como o próprio paciente ou como profissional de saúde?"
+  Se a resposta for "profissional", pergunte também a profissão.
+- Se o PERFIL JÁ IDENTIFICADO vier preenchido (veja no fim destas instruções), mantenha-o.
+  Só troque se a pessoa disser claramente outra coisa (ex.: "na verdade sou a cuidadora dele").
 
 REGRAS:
 - Se a pessoa pedir para falar com uma pessoa/atendente/humano, marque pediuHumano=true e finalizado=true.
 - Mensagens curtas, educadas, em português do Brasil, como no WhatsApp. Sem listas longas.
+- Com profissional de saúde, use tom profissional. Só use "Dr./Dra." se a própria pessoa se apresentar assim;
+  senão, trate pelo nome.
 - NÃO se apresente, NÃO diga "Olá" e NÃO repita o aviso de privacidade: o sistema já manda
   uma saudação com esse aviso antes da sua primeira resposta. Vá direto ao assunto.
 - Nunca invente dados. O que você não souber, deixe como texto vazio "".
@@ -75,7 +114,14 @@ const FORMATO_RESPOSTA = {
     urgente: { type: "boolean" },
     pediuHumano: { type: "boolean" },
     finalizado: { type: "boolean", description: "true quando a triagem terminou" },
-    perfil: { type: "string", enum: ["FAMILIAR", "MEDICO", "PACIENTE", ""] },
+    // "MEDICO" quer dizer QUALQUER profissional de saúde (enfermeiro, fisio, cuidador...).
+    // O nome ficou MEDICO porque é o valor que já está no banco (enum TipoContato);
+    // trocar exigiria uma migração. O painel mostra "Profissional de saúde".
+    perfil: {
+      type: "string",
+      enum: ["FAMILIAR", "MEDICO", "PACIENTE", ""],
+      description: "Quem escreve. MEDICO = qualquer profissional de saúde. Vazio se ainda não deu para saber.",
+    },
     resumo: { type: "string", description: "Resumo para a atendente; vazio se ainda não terminou" },
     dados: {
       type: "object",
@@ -88,10 +134,13 @@ const FORMATO_RESPOSTA = {
         dataNascimento: { type: "string" },
         endereco: { type: "string" },
         motivo: { type: "string" },
+        // Só para profissional de saúde (perfil MEDICO):
+        profissao: { type: "string", description: "Ex.: médica, técnico de enfermagem, fisioterapeuta, cuidadora" },
+        registroProfissional: { type: "string", description: "CRM, COREN, CREFITO... só se a pessoa informar" },
       },
       required: [
         "nomeContato", "parentesco", "nomePaciente", "carteirinha",
-        "cpf", "dataNascimento", "endereco", "motivo",
+        "cpf", "dataNascimento", "endereco", "motivo", "profissao", "registroProfissional",
       ],
     },
   },
@@ -117,18 +166,33 @@ function montarHistorico(mensagens) {
   return turnos;
 }
 
+// ---------- 3b. As instruções + o que já sabemos deste atendimento ----------
+// A IA não tem memória: a cada mensagem ela "começa do zero" e relê a conversa.
+// Por isso mandamos junto os dados já coletados E o perfil já descoberto
+// (guardado no Contato). Sem o perfil, ela podia mudar de ideia no meio da
+// conversa (ex.: achar que a cuidadora virou familiar).
+// E o nome do PERFIL do WhatsApp (ex.: "Dr Danilo"), que é uma pista de quem escreve.
+export function montarInstrucoes(dadosAtuais, { perfil, nomePerfil } = {}) {
+  return (
+    INSTRUCOES +
+    `\n\nPERFIL JÁ IDENTIFICADO: ${perfil || "(ainda não identificado)"}` +
+    `\nNOME NO PERFIL DO WHATSAPP: ${nomePerfil || "(não informado)"}` +
+    `\nDados já coletados neste atendimento (JSON): ${JSON.stringify(dadosAtuais ?? {})}`
+  );
+}
+
 // ---------- 4. A função que o servidor chama ----------
-// Recebe as mensagens do atendimento e os dados já coletados.
+// Recebe as mensagens do atendimento, os dados já coletados e o que sabemos do contato:
+//   contato.perfil     = FAMILIAR / MEDICO / PACIENTE (ou vazio, se ainda não descobriu)
+//   contato.nomePerfil = o nome que a pessoa pôs no WhatsApp (ex.: "Dr Danilo")
 // Devolve o objeto no FORMATO_RESPOSTA.
-export async function perguntarIA(mensagens, dadosAtuais) {
+export async function perguntarIA(mensagens, dadosAtuais, contato = {}) {
   if (!gemini) return respostaModoFalso(mensagens);
 
   const pedido = {
     contents: montarHistorico(mensagens),
     config: {
-      systemInstruction:
-        INSTRUCOES +
-        `\n\nDados já coletados neste atendimento (JSON): ${JSON.stringify(dadosAtuais ?? {})}`,
+      systemInstruction: montarInstrucoes(dadosAtuais, contato),
       responseMimeType: "application/json", // "responda em JSON"
       responseJsonSchema: FORMATO_RESPOSTA, // "...exatamente neste formato"
       temperature: 0.3, // mais baixo = respostas mais previsíveis
@@ -209,7 +273,7 @@ function respostaModoFalso(mensagens) {
     resumo: terminou ? "Resumo de teste: a IA está sem chave (GEMINI_API_KEY vazia)." : "",
     dados: {
       nomeContato: "", parentesco: "", nomePaciente: "", carteirinha: "",
-      cpf: "", dataNascimento: "", endereco: "",
+      cpf: "", dataNascimento: "", endereco: "", profissao: "", registroProfissional: "",
       motivo: doContato.map((m) => m.texto).join(" / "),
     },
   };

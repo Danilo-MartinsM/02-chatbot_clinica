@@ -172,7 +172,13 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
   let ia;
   let iaFalhou = false; // para as métricas (triagem = ERRO_IA)
   try {
-    ia = await perguntarIA(atendimento.mensagens, atendimento.dadosColetados);
+    // Junto vão o perfil que a IA já descobriu antes (contato.tipo: FAMILIAR/MEDICO/PACIENTE),
+    // para ela não mudar de ideia no meio da conversa, e o nome do perfil do WhatsApp
+    // (ex.: "Dr Danilo"), que é uma pista de quem está escrevendo.
+    ia = await perguntarIA(atendimento.mensagens, atendimento.dadosColetados, {
+      perfil: atendimento.contato.tipo,
+      nomePerfil: atendimento.contato.nomePerfil,
+    });
   } catch (erro) {
     iaFalhou = true;
     // Se a IA falhar (sem internet, chave errada...), NÃO deixamos a pessoa sem resposta:
@@ -539,6 +545,15 @@ export async function atualizarStatusEntrega(idExterno, statusDaMeta, erro) {
 // Funções de apoio
 // ============================================================
 
+// Quando não há parentesco, o que escrever na ligação Contato ↔ Paciente (Vinculo):
+//   paciente falando de si → "o próprio paciente"
+//   profissional de saúde → a profissão (ex.: "fisioterapeuta"), ou "profissional de saúde"
+export function ligacaoSemParentesco(perfil, dados) {
+  if (perfil === "PACIENTE") return "o próprio paciente";
+  if (perfil === "MEDICO") return dados.profissao || "profissional de saúde";
+  return null;
+}
+
 // Ao fim da triagem: cria (ou reaproveita) o Paciente e liga ao Contato (Vinculo)
 async function salvarPaciente(atendimento, dados, perfil) {
   // Se quem escreve é o próprio paciente, o nome dele é o nome do paciente
@@ -564,7 +579,7 @@ async function salvarPaciente(atendimento, dados, perfil) {
     create: {
       contatoId: atendimento.contatoId,
       pacienteId: paciente.id,
-      parentesco: dados.parentesco || (perfil === "PACIENTE" ? "o próprio paciente" : null),
+      parentesco: dados.parentesco || ligacaoSemParentesco(perfil, dados),
     },
   });
 
