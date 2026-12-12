@@ -465,10 +465,27 @@ function abrirAtendimento(id) {
   document.body.classList.add("com-conversa");
   // Marca o item aberto na lista ("apaga todas, acende a clicada")
   carregarLista();
-  carregarConversa({ rolarAteOFim: true });
+  carregarConversa({ rolarAteOFim: true, focar: true });
 }
 
-async function carregarConversa({ rolarAteOFim = false } = {}) {
+// Põe o cursor onde a atendente vai usar: no campo de mensagem (se a conversa é dela)
+// ou no botão "Assumir" (se ainda não foi assumida). Assim ela já começa a digitar.
+// Não faz nada quando:
+//   - é celular/tablet (abaixo de 900 px): o teclado abriria e cobriria a conversa;
+//   - a atendente está digitando em outro campo (ex.: a busca da lista): não rouba o foco.
+// preventScroll: focar não pode fazer a página "pular".
+function focarParaResponder() {
+  if (window.matchMedia("(max-width: 899px)").matches) return;
+  const ativo = document.activeElement;
+  const digitandoEmOutroLugar =
+    ativo && ativo !== campoEnvio && (ativo.matches("input, textarea, select") || ativo.isContentEditable);
+  if (digitandoEmOutroLugar) return;
+  const botaoAssumir = document.querySelector("#botao-assumir");
+  if (!campoEnvio.disabled) campoEnvio.focus({ preventScroll: true });
+  else if (!botaoAssumir.hidden) botaoAssumir.focus({ preventScroll: true });
+}
+
+async function carregarConversa({ rolarAteOFim = false, focar = false } = {}) {
   if (!atendimentoAberto) return;
   // Guardamos QUAL conversa estamos carregando: enquanto os pedidos vão e voltam,
   // a atendente pode clicar em outra (ou a conversa pode ser fechada/transferida).
@@ -580,6 +597,8 @@ async function carregarConversa({ rolarAteOFim = false } = {}) {
     areaMensagens.appendChild(montarBalao(mensagem));
   }
   if (rolarAteOFim || estavaNoFim) areaMensagens.scrollTop = areaMensagens.scrollHeight;
+  // Acabou de abrir a conversa (clique na lista)? Cursor pronto para digitar
+  if (focar) focarParaResponder();
 
   // --- Drawer ---
   preencherDrawer(atendimento);
@@ -734,6 +753,8 @@ async function mudarStatus(acao) {
     if (acao === "fechar") fecharConversa();
     await atualizarTudo();
     mostrarToast(AVISO_DA_ACAO[acao]);
+    // Assumiu? O campo acabou de ser liberado: cursor nele para já responder
+    if (acao === "assumir") focarParaResponder();
   } catch (erro) {
     mostrarToast(erro.message, "erro"); // ex.: outra atendente assumiu antes
     await atualizarTudo().catch(() => {});
