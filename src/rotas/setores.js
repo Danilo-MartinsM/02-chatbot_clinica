@@ -100,7 +100,7 @@ rotasSetoresAdmin.post("/setores", async (req, res) => {
   if (erro) return res.status(status ?? 400).json({ erro });
 
   const setor = await prisma.setor.create({ data: dados });
-  registrar(req.atendente.id, "criou_setor", { detalhe: setor.nome });
+  await registrar(req.atendente.id, "criou_setor", { detalhe: setor.nome });
   res.status(201).json(setor);
 });
 
@@ -113,7 +113,7 @@ rotasSetoresAdmin.patch("/setores/:id", async (req, res) => {
   if (erro) return res.status(status ?? 400).json({ erro });
 
   const setor = await prisma.setor.update({ where: { id }, data: dados });
-  registrar(req.atendente.id, "alterou_setor", {
+  await registrar(req.atendente.id, "alterou_setor", {
     detalhe: `${atual.nome}: ${Object.keys(dados).join(", ") || "nada"}`,
   });
   res.json(setor);

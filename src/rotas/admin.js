@@ -114,7 +114,7 @@ rotasAdmin.post("/atendentes", async (req, res) => {
     },
     include: { setor: true },
   });
-  registrar(req.atendente.id, "criou_atendente", { detalhe: `${usuario} (${setor.nome})` });
+  await registrar(req.atendente.id, "criou_atendente", { detalhe: `${usuario} (${setor.nome})` });
   res.status(201).json(semSenha(nova));
 });
 
@@ -162,7 +162,7 @@ rotasAdmin.patch("/atendentes/:id", async (req, res) => {
     data: dados,
     include: { setor: true },
   });
-  registrar(req.atendente.id, "alterou_atendente", {
+  await registrar(req.atendente.id, "alterou_atendente", {
     detalhe: `${alvo.usuario}: ${Object.keys(dados).join(", ")}`,
   });
   res.json(semSenha(atualizado));
@@ -182,7 +182,7 @@ rotasAdmin.post("/atendentes/:id/senha", async (req, res) => {
       sessaoVersao: { increment: 1 }, // derruba os logins com a senha antiga
     },
   });
-  registrar(req.atendente.id, "redefiniu_senha", { detalhe: alvo.usuario });
+  await registrar(req.atendente.id, "redefiniu_senha", { detalhe: alvo.usuario });
   res.json({ ok: true });
 });
 
@@ -202,7 +202,7 @@ rotasAdmin.get("/contatos/:id/exportar", async (req, res) => {
   const id = await contatoDoSetor(req, res);
   if (!id) return;
   const dados = await exportarDadosDoContato(id);
-  registrar(req.atendente.id, "exportou_dados_contato", { detalhe: `contato ${id}` });
+  await registrar(req.atendente.id, "exportou_dados_contato", { detalhe: `contato ${id}` });
   // Content-Disposition: o navegador baixa como arquivo em vez de mostrar na tela
   res.set("Content-Disposition", `attachment; filename="dados-contato-${id}.json"`);
   res.json(dados);
@@ -218,7 +218,7 @@ rotasAdmin.delete("/contatos/:id", async (req, res) => {
   if (!id) return;
   const resultado = await apagarDadosDoContato(id);
   // O registro guarda SÓ os números (não o nome nem o telefone: esses foram apagados)
-  registrar(req.atendente.id, "apagou_dados_contato", {
+  await registrar(req.atendente.id, "apagou_dados_contato", {
     detalhe: `${resultado.atendimentos} atendimento(s), ${resultado.mensagens} mensagem(ns), ${resultado.pacientes} paciente(s)`,
   });
   emitir(req.atendente.setorId, "atualizou", {});

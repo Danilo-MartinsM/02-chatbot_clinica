@@ -39,7 +39,7 @@ Para ver/editar o banco numa tela visual: `npm run db:studio`.
 ```bash
 npm test
 ```
-Roda **115 testes** em ~15 segundos (com o Docker ligado). Eles usam um banco SEPARADO
+Roda **160 testes** em ~15 segundos (com o Docker ligado). Eles usam um banco SEPARADO
 (`clinica_teste`), que é apagado a cada rodada, e uma pasta de anexos separada (`uploads-teste/`);
 o seu banco de desenvolvimento não é tocado. A IA fica em modo falso e nada é enviado ao WhatsApp.
 Rode sempre depois de mexer no código: se algo quebrou, aparece ✖ com o nome do teste.

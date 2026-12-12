@@ -208,7 +208,7 @@ export async function limparAntigos(dias) {
   await apagarArquivos(arquivos);
 
   if (resultado.atendimentos) {
-    registrar(null, "limpeza_automatica", {
+    await registrar(null, "limpeza_automatica", {
       detalhe: `${resultado.atendimentos} atendimento(s) e ${resultado.contatos} contato(s) com mais de ${dias} dias`,
     });
   }

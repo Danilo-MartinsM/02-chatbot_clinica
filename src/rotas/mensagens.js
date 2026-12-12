@@ -98,7 +98,7 @@ rotasMensagens.patch("/:id", async (req, res) => {
   }
   try {
     await editarMensagemDaAtendente(mensagem.atendimento, mensagem, req.atendente, texto);
-    registrar(req.atendente.id, "editou_mensagem", { atendimentoId: mensagem.atendimentoId });
+    await registrar(req.atendente.id, "editou_mensagem", { atendimentoId: mensagem.atendimentoId });
     res.json({ ok: true });
   } catch (erro) {
     responderErro(res, erro);
@@ -114,7 +114,7 @@ rotasMensagens.delete("/:id", async (req, res) => {
   }
   try {
     await apagarMensagemDaAtendente(mensagem.atendimento, mensagem);
-    registrar(req.atendente.id, "apagou_mensagem", { atendimentoId: mensagem.atendimentoId });
+    await registrar(req.atendente.id, "apagou_mensagem", { atendimentoId: mensagem.atendimentoId });
     res.json({ ok: true });
   } catch (erro) {
     responderErro(res, erro);
@@ -146,7 +146,7 @@ rotasMensagens.post("/encaminhar", async (req, res) => {
   if (mensagens.length !== ids.length) return res.status(400).json({ erro: "Alguma mensagem não pode ser encaminhada." });
   try {
     await encaminharMensagens(mensagens, destino, req.atendente);
-    registrar(req.atendente.id, "encaminhou", { atendimentoId: destino.id, detalhe: `${mensagens.length} mensagem(ns)` });
+    await registrar(req.atendente.id, "encaminhou", { atendimentoId: destino.id, detalhe: `${mensagens.length} mensagem(ns)` });
     res.json({ ok: true, encaminhadas: mensagens.length });
   } catch (erro) {
     responderErro(res, erro);

@@ -37,7 +37,7 @@ rotasConfiguracoesAdmin.post("/respostas-rapidas", async (req, res) => {
   const nova = await prisma.respostaRapida.create({
     data: { titulo, texto, setorId: req.atendente.setorId },
   });
-  registrar(req.atendente.id, "criou_resposta_rapida", { detalhe: titulo });
+  await registrar(req.atendente.id, "criou_resposta_rapida", { detalhe: titulo });
   res.status(201).json({ id: nova.id, titulo, texto });
 });
 
@@ -47,7 +47,7 @@ rotasConfiguracoesAdmin.delete("/respostas-rapidas/:id", async (req, res) => {
     where: { id: Number(req.params.id), setorId: req.atendente.setorId },
   });
   if (!count) return res.status(404).json({ erro: "Resposta não encontrada." });
-  registrar(req.atendente.id, "apagou_resposta_rapida");
+  await registrar(req.atendente.id, "apagou_resposta_rapida");
   res.json({ ok: true });
 });
 
@@ -91,6 +91,6 @@ rotasConfiguracoesAdmin.put("/horario", async (req, res) => {
       mensagemForaHorario: mensagem || null,
     },
   });
-  registrar(req.atendente.id, "alterou_horario", { detalhe: semHorario ? "sem horário" : `${inicio}-${fim} dias ${dias}` });
+  await registrar(req.atendente.id, "alterou_horario", { detalhe: semHorario ? "sem horário" : `${inicio}-${fim} dias ${dias}` });
   res.json({ ok: true });
 });

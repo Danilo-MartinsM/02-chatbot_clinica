@@ -105,7 +105,7 @@ rotasAuth.post("/login", async (req, res) => {
 
   tentativas.delete(chave); // acertou: zera as falhas
   gravarSessao(res, atendente);
-  registrar(atendente.id, "login");
+  await registrar(atendente.id, "login");
   res.json({ nome: atendente.nome, precisaTrocarSenha: atendente.precisaTrocarSenha });
 });
 
@@ -182,6 +182,6 @@ rotasAuth.post("/minha-senha", exigirLogin, async (req, res) => {
     },
   });
   gravarSessao(res, atualizado); // mas mantém ESTE login funcionando
-  registrar(eu.id, "trocou_a_propria_senha");
+  await registrar(eu.id, "trocou_a_propria_senha");
   res.json({ ok: true });
 });
