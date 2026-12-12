@@ -47,6 +47,12 @@ const listaRespostas = document.querySelector("#lista-respostas");
 // (enfermeiro, fisioterapeuta, cuidador...). A profissão em si fica em dados.profissao.
 const NOMES_PERFIL = { FAMILIAR: "Familiar", MEDICO: "Profissional de saúde", PACIENTE: "Paciente" };
 
+// Espera na fila ("Aguardando"): a partir de quantos minutos o tempo na lista muda de cor.
+// Até ESPERA_ALERTA: cor normal · de ESPERA_ALERTA a ESPERA_ATRASADA: laranja · depois: vermelho.
+// (Para mudar, é só trocar os números. Metas diferentes por setor ficam para uma próxima versão.)
+const ESPERA_ALERTA = 10;
+const ESPERA_ATRASADA = 20;
+
 // ============================================================
 // 1. Conversar com o servidor
 // ============================================================
@@ -190,7 +196,20 @@ function montarItem(atendimento) {
   // Na fila: "há quanto tempo". No histórico: "quando foi encerrado".
   const tempo =
     atendimento.status === "FECHADO" ? formatarDataHora(atendimento.desde) : formatarEspera(atendimento.desde);
-  linha1.appendChild(criarElemento("span", "conversa-item__tempo", tempo));
+  const relogio = criarElemento("span", "conversa-item__tempo", tempo);
+  // Só na fila (esperando uma atendente): o tempo fica laranja e depois vermelho.
+  // Com a IA ou já com alguém atendendo, a pessoa não está "esperando" a equipe.
+  if (atendimento.status === "AGUARDANDO") {
+    const minutos = (Date.now() - new Date(atendimento.desde).getTime()) / 60000;
+    if (minutos >= ESPERA_ATRASADA) {
+      relogio.classList.add("conversa-item__tempo--atrasada");
+      relogio.title = `Esperando há mais de ${ESPERA_ATRASADA} min`; // não depende só da cor
+    } else if (minutos >= ESPERA_ALERTA) {
+      relogio.classList.add("conversa-item__tempo--alerta");
+      relogio.title = `Esperando há mais de ${ESPERA_ALERTA} min`;
+    }
+  }
+  linha1.appendChild(relogio);
 
   // "Familiar · com Juliana" / "Profissional de saúde · na fila" / "Perfil ainda desconhecido · com a IA"
   const perfil = NOMES_PERFIL[atendimento.perfil] ?? "Perfil a definir";

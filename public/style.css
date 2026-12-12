@@ -31,6 +31,8 @@
   --azul-lido: #2b7bd6;           /* tique azul (lida) e avisos de informação */
   --amarelo-claro: #fff4d6;       /* etiqueta "aguardando QR Code" */
   --amarelo-texto: #7a5600;       /* texto sobre o amarelo claro (contraste 4.5:1) */
+  --cor-espera-alerta: #9a4a00;   /* espera de 10-20 min na fila (laranja; contraste 5.3:1 ou mais) */
+  --cor-espera-atrasada: #a82e24; /* espera de 20 min ou mais (vermelho; contraste 5.7:1 ou mais) */
   --cinza-claro: #eeeeee;         /* etiqueta neutra */
   --cinza-estado: #5c6560;        /* texto da etiqueta neutra (contraste 4.5:1 sobre o cinza claro) */
   --preto-video: #111312;         /* fundo atrás de vídeos (quase preto, não preto puro) */
@@ -220,6 +222,19 @@ body {
 .conversa-item--nao-lida .conversa-item__tempo {
   font-weight: 700;
   color: var(--verde);
+}
+
+/* Espera longa na fila: laranja (alerta) e depois vermelho (atrasada).
+   ".conversa-item" na frente deixa a regra mais forte que a do verde de "não lida" acima:
+   esperar demais é mais importante de mostrar. */
+.conversa-item .conversa-item__tempo--alerta {
+  font-weight: 700;
+  color: var(--cor-espera-alerta);
+}
+
+.conversa-item .conversa-item__tempo--atrasada {
+  font-weight: 700;
+  color: var(--cor-espera-atrasada);
 }
 
 .etiqueta-urgente {
