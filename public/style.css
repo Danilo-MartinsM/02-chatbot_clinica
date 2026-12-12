@@ -1,3 +1,8 @@
+/* Hallmark · checked: 2026-12-12 · genre: app (inferred: painel de atendimento)
+ * floor: 0 FAIL · fixed: 9 (7a, 15, 20, 27, 34, 48, 63, 67, 26b) · structural: 1 printed (24b, espaçamentos fora da escala de 4px, mantidos)
+ * waived: 76 (a <img> da prévia do anexo recebe a foto pelo JavaScript) · 7b (o branco puro é o branco dos balões do WhatsApp)
+ * built: the project · redesign: polish · shape: app screen · v2.0.0 */
+
 /* ================================================================
    0. CORES — troque aqui e o painel inteiro muda junto.
    "var(--verde)" no resto do arquivo quer dizer "use a cor --verde".
@@ -19,6 +24,36 @@
   /* balão da atendente: verde claro*/
   --cor-urgente: #b8352a;
   /* vermelho da urgência*/
+
+  /* --- Cores que antes estavam soltas no meio do arquivo (Hallmark: toda cor passa por aqui) --- */
+  --cor-urgente-escura: #93281f;  /* vermelho do botão de perigo com o mouse em cima */
+  --cor-urgente-clara: #fdecea;   /* fundo rosado das caixas de aviso */
+  --azul-lido: #2b7bd6;           /* tique azul (lida) e avisos de informação */
+  --amarelo-claro: #fff4d6;       /* etiqueta "aguardando QR Code" */
+  --amarelo-texto: #7a5600;       /* texto sobre o amarelo claro (contraste 4.5:1) */
+  --cinza-claro: #eeeeee;         /* etiqueta neutra */
+  --cinza-estado: #5c6560;        /* texto da etiqueta neutra (contraste 4.5:1 sobre o cinza claro) */
+  --preto-video: #111312;         /* fundo atrás de vídeos (quase preto, não preto puro) */
+  --fundo-visualizador: rgba(15, 18, 16, 0.94); /* tela escura do visualizador de fotos */
+  --fundo-modal: rgba(20, 30, 25, 0.45);        /* escurecido atrás das janelas */
+  --sombra-leve: rgba(0, 0, 0, 0.05);
+  --sombra-media: rgba(0, 0, 0, 0.08);
+  --sombra-forte: rgba(0, 0, 0, 0.15);
+  --sombra-maxima: rgba(0, 0, 0, 0.25);
+  --tinta-leve: rgba(0, 0, 0, 0.05);   /* escurecer um pouco um fundo (citação, documento) */
+  --tinta-media: rgba(0, 0, 0, 0.09);
+  --branco-translucido: rgba(255, 255, 255, 0.5);
+  --branco-vidro: rgba(255, 255, 255, 0.15);
+  --cor-foco: #1f4d3a;            /* contorno de foco (teclado) = verde escuro */
+
+  /* Fonte do painel inteiro */
+  --fonte: "Segoe UI", system-ui, sans-serif;
+}
+
+/* Hallmark: nada de rolagem para o lado. "clip" corta sem criar barra de rolagem. */
+html,
+body {
+  overflow-x: clip;
 }
 
 /* Faz largura e altura incluírem a borda e o espaçamento interno */
@@ -33,7 +68,7 @@ body {
   /* ocupa a altura toda da janela */
   display: flex;
   /* filhos lado a lado */
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: var(--fonte);
   font-size: 15px;
   color: var(--texto);
   background: var(--fundo);
@@ -333,7 +368,7 @@ body {
   padding: 20px;
   background: var(--branco);
   border-left: 1px solid var(--borda);
-  box-shadow: -4px 0 12px rgba(0, 0, 0, 0.08);
+  box-shadow: -4px 0 12px var(--sombra-media);
   transform: translateX(100%);
   transition: transform 0.3s ease-in-out; 
 }
@@ -369,9 +404,7 @@ body {
 
 .drawer__secao h3 {
   margin: 0 0 8px;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 13px;
   color: var(--texto-suave);
 }
 
@@ -414,7 +447,7 @@ body {
   padding: 32px;
   border-radius: 10px;
   background: var(--branco);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 16px var(--sombra-media);
 }
 
 .login__titulo {
@@ -471,7 +504,7 @@ body {
 }
 
 .lateral__sair {
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--branco-translucido);
   border-radius: 6px;
   background: none;
   color: var(--branco);
@@ -575,7 +608,7 @@ body {
 
 /* ✓✓ azul quando a pessoa leu (o mesmo azul do WhatsApp) */
 .tique--lida {
-  color: #2b7bd6;
+  color: var(--azul-lido);
 }
 
 .tique--falhou {
@@ -632,13 +665,14 @@ a.lateral__sair {
   padding: 20px 24px;
   border-radius: 10px;
   background: var(--branco);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 2px 8px var(--sombra-leve);
 }
 
 .cartao h2 {
   margin: 0 0 16px;
   font-size: 17px;
   color: var(--verde-escuro);
+  text-wrap: balance; /* título quebrado em linhas de tamanho parecido */
 }
 
 .cartao h3 {
@@ -649,7 +683,7 @@ a.lateral__sair {
 .aviso {
   padding: 12px 16px;
   border-radius: 8px;
-  background: #fdecea;
+  background: var(--cor-urgente-clara);
   color: var(--cor-urgente);
   font-weight: 600;
 }
@@ -710,9 +744,8 @@ a.lateral__sair {
 }
 
 .tabela th {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--texto-suave);
-  text-transform: uppercase;
 }
 
 .tabela td .botao {
@@ -770,7 +803,7 @@ textarea.envio__campo {
   background: var(--branco);
   border: 1px solid var(--borda);
   border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 4px 16px var(--sombra-forte);
   z-index: 5; /* fica por cima das mensagens */
 }
 
@@ -908,7 +941,7 @@ textarea.login__campo {
   flex-direction: column;
   gap: 10px;
   z-index: 1000;
-  max-width: min(380px, calc(100vw - 40px));
+  max-width: min(380px, calc(100% - 40px));
 }
 
 .toast {
@@ -919,7 +952,7 @@ textarea.login__campo {
   border-radius: 10px;
   border-left: 5px solid var(--verde);
   background: var(--branco);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 6px 20px var(--sombra-forte);
   animation: toast-entra 0.25s ease-out;
 }
 
@@ -928,7 +961,7 @@ textarea.login__campo {
 }
 
 .toast--info {
-  border-left-color: #2b7bd6;
+  border-left-color: var(--azul-lido);
 }
 
 .toast__icone {
@@ -950,7 +983,7 @@ textarea.login__campo {
 }
 
 .toast--info .toast__icone {
-  background: #2b7bd6;
+  background: var(--azul-lido);
 }
 
 .toast__texto {
@@ -988,16 +1021,16 @@ textarea.login__campo {
 
 /* ---------- Modal ---------- */
 .modal {
-  width: min(440px, calc(100vw - 32px));
+  width: min(440px, calc(100% - 32px));
   padding: 0;
   border: none;
   border-radius: 12px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 12px 40px var(--sombra-maxima);
 }
 
 /* ::backdrop = o fundo escuro atrás do modal */
 .modal::backdrop {
-  background: rgba(20, 30, 25, 0.45);
+  background: var(--fundo-modal);
 }
 
 .modal[open] {
@@ -1056,7 +1089,7 @@ textarea.login__campo {
 }
 
 .botao--perigo-cheio:hover {
-  background: #93281f;
+  background: var(--cor-urgente-escura);
   color: var(--branco);
 }
 
@@ -1183,6 +1216,7 @@ textarea.login__campo {
   font-size: 26px;
   font-weight: 700;
   color: var(--texto);
+  font-variant-numeric: tabular-nums; /* números com a mesma largura, não "pulam" ao mudar */
 }
 
 .numero__rotulo {
@@ -1364,8 +1398,6 @@ textarea.login__campo {
   font: inherit;
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--texto-suave);
   cursor: pointer;
 }
@@ -1460,7 +1492,7 @@ textarea.login__campo {
   height: 14px;
   border-radius: 50%;
   background: var(--branco);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 1px 2px var(--sombra-maxima);
   transition: transform 0.2s;
 }
 
@@ -1535,7 +1567,7 @@ textarea.login__campo {
   max-width: 100%;
   max-height: 320px;
   border-radius: 6px;
-  background: #000;
+  background: var(--preto-video);
 }
 
 /* Cartão de documento: [PDF] nome.pdf / 120 KB · Baixar */
@@ -1545,13 +1577,13 @@ textarea.login__campo {
   gap: 10px;
   padding: 8px 10px;
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--tinta-leve);
   color: var(--texto);
   text-decoration: none;
 }
 
 .anexo__documento:hover {
-  background: rgba(0, 0, 0, 0.09);
+  background: var(--tinta-media);
 }
 
 .anexo__icone {
@@ -1651,14 +1683,14 @@ textarea.login__campo {
 
 /* --- Visualizador de fotos (tela escura por cima de tudo) --- */
 .visualizador {
-  width: 100vw;
+  width: 100%;
   height: 100vh;
   max-width: none;
   max-height: none;
   margin: 0;
   padding: 0;
   border: none;
-  background: rgba(15, 18, 16, 0.94);
+  background: var(--fundo-visualizador);
   color: var(--branco);
 }
 
@@ -1705,7 +1737,7 @@ textarea.login__campo {
 .visualizador__barra button:hover,
 .visualizador__barra a:hover,
 .visualizador__barra :focus-visible {
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--branco-vidro);
 }
 
 .visualizador__barra svg {
@@ -1770,7 +1802,7 @@ textarea.login__campo {
   padding: 6px 0;
   border-radius: 8px;
   background: var(--branco);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 6px 20px var(--sombra-forte);
 }
 
 .menu-mensagem[hidden] {
@@ -1852,7 +1884,7 @@ textarea.login__campo {
   border: none;
   border-left: 4px solid var(--verde);
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--tinta-leve);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -2096,7 +2128,6 @@ textarea.login__campo {
 /* Foto do perfil no topo da conversa: clicar abre grande */
 .avatar--clicavel {
   cursor: zoom-in;
-  transition: box-shadow 0.15s;
 }
 
 .avatar--clicavel:hover,
@@ -2167,8 +2198,8 @@ textarea.login__campo {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  background: #eeeeee;
-  color: var(--texto-suave);
+  background: var(--cinza-claro);
+  color: var(--cinza-estado);
 }
 
 .whatsapp-estado--CONECTADO {
@@ -2178,8 +2209,8 @@ textarea.login__campo {
 
 .whatsapp-estado--INICIANDO,
 .whatsapp-estado--AGUARDANDO_QR {
-  background: #fff4d6;
-  color: #8a6100;
+  background: var(--amarelo-claro);
+  color: var(--amarelo-texto);
 }
 
 .whatsapp-numero {
@@ -2204,4 +2235,35 @@ textarea.login__campo {
 
 .whatsapp-botoes {
   margin-top: auto; /* empurra os botões para o pé do cartão */
+}
+
+
+/* ================================================================
+   HALLMARK — regras de acessibilidade para o painel inteiro
+   ================================================================ */
+
+/* Contorno de foco: aparece na hora quando a pessoa navega pelo TECLADO (Tab).
+   :where() deixa a regra "fraca", então os focos próprios de cada componente continuam valendo. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--cor-foco);
+  outline-offset: 2px;
+}
+
+/* Botão "afundando" um pouco no clique, para a pessoa sentir que clicou */
+.botao:active:not(:disabled),
+.aba-topo:active {
+  transform: translateY(1px);
+}
+
+/* Quem pediu ao sistema para reduzir animações (configuração do Windows/celular)
+   não vê nada deslizando ou piscando: as mudanças acontecem direto. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
