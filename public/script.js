@@ -1438,7 +1438,23 @@ botaoAvisos.addEventListener("click", async () => {
     // Ainda não perguntou? Abre a pergunta do navegador ("Permitir / Bloquear")
     if (Notification.permission === "default") await Notification.requestPermission();
     avisosLigados = Notification.permission === "granted";
-    if (avisosLigados) mostrarToast("Avisos ligados: eles aparecem mesmo com o painel minimizado.");
+    if (avisosLigados) {
+      mostrarToast("Avisos ligados: eles aparecem mesmo com o painel minimizado.");
+      // Aviso de TESTE na hora: se ele não aparecer no canto da tela, o bloqueio está no
+      // Windows ("Não incomodar" ou Chrome desligado em Configurações > Notificações), não no painel.
+      new Notification("Avisos ligados", {
+        body: "É assim que as mensagens novas vão aparecer quando o painel estiver minimizado.",
+        tag: "teste-avisos",
+      });
+    } else {
+      // A pessoa fechou a pergunta do Chrome sem escolher (ou o Chrome escondeu a pergunta
+      // num sininho riscado na barra de endereço): explica onde liberar
+      mostrarToast(
+        "Os avisos não foram permitidos. Clique no ícone à esquerda do endereço, em Notificações " +
+          "escolha Permitir e clique em Avisos de novo.",
+        "info"
+      );
+    }
   }
   guardarPreferencia("avisosLigados", avisosLigados);
   mostrarBotaoAvisos();
