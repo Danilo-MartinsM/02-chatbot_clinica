@@ -885,39 +885,65 @@ document.querySelector("#botao-devolver").addEventListener("click", async () => 
 // Transferir: pede a lista de setores, mostra um menu e manda para o servidor
 document.querySelector("#botao-transferir").addEventListener("click", async () => {
   try {
-    const setores = await api("/api/atendimentos/setores");
-    // Todos menos o meu (não dá para transferir para o próprio setor)
-    const opcoes = setores.filter((s) => !s.meu).map((s) => ({ valor: s.id, texto: s.nome }));
-    if (opcoes.length === 0) return mostrarToast("Não há outro setor cadastrado.", "info");
+    // Os dois pedidos ao mesmo tempo: setores e atendentes ativas (menos eu)
+    const [setores, atendentes] = await Promise.all([api("/api/atendimentos/setores"), api("/api/atendimentos/atendentes")]);
+    const nomeDoSetor = new Map(setores.map((s) => [s.id, s.nome]));
+    const meuSetor = setores.find((s) => s.meu)?.id;
+
+    // Um menu só, com dois tipos de destino. O "valor" diz qual é:
+    //   "s:3"   → a FILA do setor 3 (qualquer atendente de lá assume)
+    //   "a:7:3" → direto para a atendente 7 (do setor 3), já em atendimento com ela
+    // Ordem: primeiro as FILAS dos outros setores (o caso mais comum, e o que já vem escolhido:
+    // assim ninguém manda para uma pessoa sem querer), depois as colegas do MEU setor e, por
+    // último, as pessoas dos outros setores.
+    const opcoes = [];
+    const outrosSetores = setores.filter((s) => !s.meu);
+    for (const setor of outrosSetores) opcoes.push({ valor: `s:${setor.id}`, texto: `${setor.nome} · fila do setor` });
+    for (const p of atendentes.filter((p) => p.setorId === meuSetor)) {
+      opcoes.push({ valor: `a:${p.id}:${p.setorId}`, texto: `${p.nome} (meu setor)` });
+    }
+    for (const setor of outrosSetores) {
+      for (const p of atendentes.filter((p) => p.setorId === setor.id)) {
+        opcoes.push({ valor: `a:${p.id}:${p.setorId}`, texto: `${setor.nome} · ${p.nome}` });
+      }
+    }
+    if (opcoes.length === 0) return mostrarToast("Não há outro setor nem outra atendente para receber.", "info");
 
     const escolha = await escolherOpcao({
-      titulo: "Transferir para outro setor",
+      titulo: "Transferir conversa",
       mensagem:
-        "A conversa vai para a fila do setor escolhido e sai da sua. " +
-        "O contato recebe um aviso; o motivo fica só como nota interna.",
+        "Para a fila de um setor (qualquer atendente de lá assume) ou direto para uma atendente " +
+        "(a conversa já fica com ela, que recebe um aviso). Se mudar de setor, o contato recebe um aviso; " +
+        "o motivo fica só como nota interna.",
       opcoes,
       placeholder: "Motivo (opcional, só a equipe vê)",
       textoBotao: "Transferir",
     });
     if (!escolha) return; // cancelou
 
+    // Desmonta o valor escolhido ("a:7:3" → atendente 7 do setor 3)
+    const [tipo, primeiro, segundo] = escolha.opcao.split(":");
+    const corpo =
+      tipo === "a"
+        ? { setorId: Number(segundo), atendenteId: Number(primeiro), motivo: escolha.texto }
+        : { setorId: Number(primeiro), motivo: escolha.texto };
+    const mudaDeSetor = corpo.setorId !== meuSetor;
+
     // O aviso em tempo real (SSE) pode chegar ANTES da resposta deste pedido;
     // guardamos o id para o carregarConversa não mostrar "não está mais no seu setor"
-    conversaQueEuTransferi = atendimentoAberto;
-    await api(`/api/atendimentos/${atendimentoAberto}/transferir`, {
-      method: "PATCH",
-      corpo: { setorId: Number(escolha.opcao), motivo: escolha.texto },
-    });
-    const destino = opcoes.find((o) => String(o.valor) === escolha.opcao)?.texto;
-    // A conversa agora é de outro setor: este painel não pode mais abri-la
-    fecharConversa();
+    if (mudaDeSetor) conversaQueEuTransferi = atendimentoAberto;
+    await api(`/api/atendimentos/${atendimentoAberto}/transferir`, { method: "PATCH", corpo });
+    const destino = opcoes.find((o) => o.valor === escolha.opcao)?.texto.replace(" (meu setor)", "");
+    // Foi para outro setor: este painel não pode mais abri-la. Mesmo setor: continua aberta (só leitura).
+    if (mudaDeSetor) fecharConversa();
     await atualizarTudo();
-    mostrarToast(`Conversa transferida para ${destino}.`);
+    mostrarToast(`Conversa transferida para ${destino ?? nomeDoSetor.get(corpo.setorId)}.`);
   } catch (erro) {
     mostrarToast(erro.message, "erro");
     await atualizarTudo().catch(() => {});
   }
 });
+
 
 document.querySelector("#botao-encerrar").addEventListener("click", async () => {
   const ok = await confirmar({
@@ -1685,6 +1711,20 @@ function ouvirEventos() {
     carregarEtiquetas()
       .then(atualizarTudo)
       .catch(console.error);
+  });
+  // Uma colega passou uma conversa DIRETO para mim: campainha + aviso na tela (e do Windows).
+  // O evento vai para o setor todo; só o painel da atendente escolhida reage.
+  fonte.addEventListener("transferida_para_voce", (evento) => {
+    const dados = JSON.parse(evento.data);
+    if (dados.atendenteId !== eu?.id) return;
+    tocarAviso(dados.urgente);
+    mostrarToast(`${dados.de} passou uma conversa para você. Ela está em "Atendendo".`, "info", 8000);
+    mostrarAvisoDoWindows({
+      atendimentoId: dados.atendimentoId,
+      titulo: dados.urgente ? "Urgente · conversa para você" : "Conversa para você",
+      corpo: `${dados.de} passou uma conversa para você.`,
+      urgente: dados.urgente,
+    });
   });
   // Alguém entrou na sala de espera: campainha (alarme, se for urgente)
   fonte.addEventListener("nova_na_fila", (evento) => {

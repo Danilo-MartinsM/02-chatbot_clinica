@@ -16,6 +16,8 @@
 //   PATCH /api/atendimentos/:id/fechar         → FECHADO
 //   PATCH /api/atendimentos/:id/transferir     → vai para a fila de outro setor
 //                                                corpo: { "setorId": 3, "motivo": "..." }
+//                                                (+ "atendenteId": 7 → direto para uma atendente)
+//   GET   /api/atendimentos/atendentes         → atendentes ativas (para o menu de transferir)
 //   GET   /api/atendimentos/setores            → lista de setores (para o menu de transferir)
 //   PUT   /api/atendimentos/:id/etiquetas/:etiquetaId → aplica uma etiqueta do setor na conversa
 //   DELETE /api/atendimentos/:id/etiquetas/:etiquetaId → tira a etiqueta
@@ -300,6 +302,17 @@ rotasAtendimentos.get("/busca", async (req, res) => {
 rotasAtendimentos.get("/setores", async (req, res) => {
   const setores = await prisma.setor.findMany({ select: { id: true, nome: true }, orderBy: { id: "asc" } });
   res.json(setores.map((s) => ({ ...s, meu: s.id === req.atendente.setorId })));
+});
+
+// ---------- Atendentes (para o menu "Transferir") ----------
+// Só as ATIVAS, de todos os setores, menos eu. (Antes da "/:id", como a de setores.) Só id, nome e setor (nada de usuário ou e-mail).
+rotasAtendimentos.get("/atendentes", async (req, res) => {
+  const lista = await prisma.atendente.findMany({
+    where: { ativo: true, id: { not: req.atendente.id } },
+    select: { id: true, nome: true, setorId: true },
+    orderBy: { nome: "asc" },
+  });
+  res.json(lista);
 });
 
 // ---------- Dados de um atendimento (cabeçalho + drawer) ----------
@@ -610,7 +623,10 @@ rotasAtendimentos.patch("/:id/fechar", (req, res) =>
   })
 );
 
-// ---------- Transferir para outro setor ----------
+// ---------- Transferir para outro setor (ou para uma atendente) ----------
+// Para uma atendente ESPECÍFICA ("atendenteId"): ela precisa estar ATIVA e ser do setor de
+// destino (que pode ser o MEU: passar a conversa para uma colega). A conversa vai direto para
+// o "Atendendo" dela.
 // Quem pode transferir:
 //   - na fila (AGUARDANDO): qualquer atendente do setor (ex.: "isto é do Financeiro")
 //   - EM_ATENDIMENTO: só quem assumiu (ou um admin)
@@ -622,7 +638,22 @@ rotasAtendimentos.patch("/:id/transferir", async (req, res) => {
   // Number("abc") = NaN; Number.isInteger barra NaN, 2.5, texto...
   const setorId = Number(req.body?.setorId);
   if (!Number.isInteger(setorId)) return res.status(400).json({ erro: "Escolha o setor de destino." });
-  if (setorId === a.setorId) return res.status(400).json({ erro: "A conversa já está neste setor." });
+
+  // Atendente específica (opcional)
+  let atendenteDestino = null;
+  if (req.body?.atendenteId != null) {
+    atendenteDestino = await prisma.atendente.findFirst({
+      where: { id: Number(req.body.atendenteId), ativo: true, setorId },
+    });
+    if (!atendenteDestino) return res.status(400).json({ erro: "Essa atendente não está ativa nesse setor." });
+    if (atendenteDestino.id === req.atendente.id) {
+      return res.status(400).json({ erro: "Para ficar com a conversa, use Assumir." });
+    }
+  }
+  // Mesmo setor só faz sentido passando para uma colega
+  if (setorId === a.setorId && !atendenteDestino) {
+    return res.status(400).json({ erro: "A conversa já está neste setor." });
+  }
   const destino = await prisma.setor.findUnique({ where: { id: setorId } });
   if (!destino) return res.status(400).json({ erro: "Setor de destino não existe." });
 
@@ -639,7 +670,7 @@ rotasAtendimentos.patch("/:id/transferir", async (req, res) => {
         ],
       };
 
-  const ok = await transferirAtendimento(a, req.atendente, destino, motivo, filtro);
+  const ok = await transferirAtendimento(a, req.atendente, destino, motivo, filtro, atendenteDestino);
   if (!ok) {
     return res.status(409).json({
       erro: "Não foi possível transferir: a conversa precisa estar na fila ou com você.",
@@ -647,7 +678,7 @@ rotasAtendimentos.patch("/:id/transferir", async (req, res) => {
   }
   registrar(req.atendente.id, "transferiu", {
     atendimentoId: a.id,
-    detalhe: `${a.setor.nome} → ${destino.nome}`,
+    detalhe: `${a.setor.nome} → ${destino.nome}` + (atendenteDestino ? ` (${atendenteDestino.nome})` : ""),
   });
   res.json({ ok: true });
 });

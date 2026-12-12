@@ -470,42 +470,63 @@ async function numeroDeEntrada(atendimento) {
 //   3. avisa o familiar pelo WhatsApp (sem o motivo: ele é interno)
 //   4. avisa os painéis dos DOIS setores (o antigo tira da lista, o novo mostra)
 // Devolve false se outra pessoa mexeu no atendimento antes (a rota responde 409).
-export async function transferirAtendimento(atendimento, atendente, setorDestino, motivo, filtro) {
+export async function transferirAtendimento(atendimento, atendente, setorDestino, motivo, filtro, atendenteDestino = null) {
+  // atendenteDestino (opcional): uma atendente ESPECÍFICA. Aí a conversa não vai para a fila:
+  // vai direto para o "Atendendo" dela (como se ela tivesse assumido), e ela recebe um aviso.
+  const mudaDeSetor = setorDestino.id !== atendimento.setorId;
+
   // updateMany com o status antigo no where: o mesmo truque do "assumir" contra
   // dois cliques ao mesmo tempo. O "filtro" vem da rota (quais status / quem assumiu).
+  const agora = new Date();
   const { count } = await prisma.atendimento.updateMany({
     where: { id: atendimento.id, setorId: atendimento.setorId, ...filtro },
-    data: {
-      setorId: setorDestino.id,
-      status: "AGUARDANDO",
-      atendenteId: null,
-      aguardandoDesde: new Date(),
-    },
+    data: atendenteDestino
+      ? { setorId: setorDestino.id, status: "EM_ATENDIMENTO", atendenteId: atendenteDestino.id, assumidoEm: agora }
+      : { setorId: setorDestino.id, status: "AGUARDANDO", atendenteId: null, aguardandoDesde: agora },
   });
   if (count === 0) return false;
 
+  // Nota interna (só a equipe vê): quem transferiu, para onde/quem e o motivo
+  const para = atendenteDestino
+    ? `${atendenteDestino.nome}${mudaDeSetor ? ` (${setorDestino.nome})` : ""}`
+    : setorDestino.nome;
   await prisma.mensagem.create({
     data: {
       atendimentoId: atendimento.id,
       remetente: "SISTEMA",
       atendenteId: atendente.id,
       texto:
-        `${atendente.nome} transferiu de ${atendimento.setor.nome} para ${setorDestino.nome}.` +
-        (motivo ? ` Motivo: ${motivo}` : ""),
+        (mudaDeSetor
+          ? `${atendente.nome} transferiu de ${atendimento.setor.nome} para ${para}.`
+          : `${atendente.nome} passou a conversa para ${para}.`) + (motivo ? ` Motivo: ${motivo}` : ""),
     },
   });
 
-  const aviso =
-    `Sua conversa foi encaminhada para o setor *${setorDestino.nome}*. ` +
-    "Em breve uma atendente de lá vai te responder por aqui mesmo.";
-  const mensagemAviso = await prisma.mensagem.create({
-    data: { atendimentoId: atendimento.id, remetente: "IA", texto: aviso },
-  });
-  await enviarERegistrar(atendimento, mensagemAviso, aviso);
+  // O contato só recebe aviso quando muda de SETOR (passar para uma colega do mesmo setor
+  // é uma troca interna: a próxima resposta já sai com o nome da nova atendente)
+  if (mudaDeSetor) {
+    const aviso =
+      `Sua conversa foi encaminhada para o setor *${setorDestino.nome}*. ` +
+      "Em breve uma atendente de lá vai te responder por aqui mesmo.";
+    const mensagemAviso = await prisma.mensagem.create({
+      data: { atendimentoId: atendimento.id, remetente: "IA", texto: aviso },
+    });
+    await enviarERegistrar(atendimento, mensagemAviso, aviso);
+  }
 
   emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id }); // setor antigo
-  emitir(setorDestino.id, "atualizou", { atendimentoId: atendimento.id }); // setor novo
-  emitir(setorDestino.id, "nova_na_fila", { atendimentoId: atendimento.id, urgente: atendimento.urgente });
+  if (mudaDeSetor) emitir(setorDestino.id, "atualizou", { atendimentoId: atendimento.id }); // setor novo
+  if (atendenteDestino) {
+    // Vai para o setor todo, mas só o painel DELA reage (confere o atendenteId)
+    emitir(setorDestino.id, "transferida_para_voce", {
+      atendimentoId: atendimento.id,
+      atendenteId: atendenteDestino.id,
+      de: atendente.nome,
+      urgente: atendimento.urgente,
+    });
+  } else {
+    emitir(setorDestino.id, "nova_na_fila", { atendimentoId: atendimento.id, urgente: atendimento.urgente });
+  }
   return true;
 }
 

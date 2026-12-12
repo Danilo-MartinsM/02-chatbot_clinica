@@ -174,6 +174,58 @@ test("TRANSFERIR: pedidos inválidos são recusados", async () => {
   assert.equal(igual.setorId, central.id);
 });
 
+test("TRANSFERIR PARA ATENDENTE: vai direto para o Atendendo dela (mesmo setor ou outro)", async () => {
+  const fernanda = await entrar(url, "fernanda");
+  const juliana = await prisma.atendente.findUnique({ where: { usuario: "juliana" } });
+  const roberto = await prisma.atendente.findUnique({ where: { usuario: "roberto" } });
+
+  // A lista do menu: só ativas, sem eu mesma
+  const lista = await pedido(url, "/api/atendimentos/atendentes", { cookie: fernanda });
+  assert.deepEqual(lista.dados.map((p) => p.nome), ["Juliana", "Roberto"]);
+
+  // Para uma colega do MESMO setor: fica no setor, em atendimento com ela, sem aviso ao contato
+  const a = await conversaNaFila(fernanda, "5511955550101");
+  const enviadasAntes = await prisma.mensagem.count({ where: { atendimentoId: a.id, remetente: "IA" } });
+  const r = await transferir(fernanda, a.id, { setorId: central.id, atendenteId: juliana.id, motivo: "Ela conhece o caso" });
+  assert.equal(r.status, 200);
+  let depois = await prisma.atendimento.findUnique({ where: { id: a.id } });
+  assert.equal(depois.status, "EM_ATENDIMENTO");
+  assert.equal(depois.atendenteId, juliana.id);
+  assert.equal(depois.setorId, central.id);
+  assert.equal(await prisma.mensagem.count({ where: { atendimentoId: a.id, remetente: "IA" } }), enviadasAntes);
+  const nota = await prisma.mensagem.findFirst({ where: { atendimentoId: a.id, remetente: "SISTEMA" } });
+  assert.match(nota.texto, /Fernanda passou a conversa para Juliana\. Motivo: Ela conhece o caso/);
+
+  // Para uma atendente de OUTRO setor: muda de setor e já fica com ela
+  const b = await conversaNaFila(fernanda, "5511955550102");
+  assert.equal((await transferir(fernanda, b.id, { setorId: financeiro.id, atendenteId: roberto.id })).status, 200);
+  depois = await prisma.atendimento.findUnique({ where: { id: b.id } });
+  assert.deepEqual([depois.status, depois.setorId, depois.atendenteId], ["EM_ATENDIMENTO", financeiro.id, roberto.id]);
+  const registro = await prisma.registroAcesso.findFirst({ where: { atendimentoId: b.id, acao: "transferiu" } });
+  assert.match(registro.detalhe, /\(Roberto\)$/);
+});
+
+test("TRANSFERIR PARA ATENDENTE: desativada, de outro setor ou eu mesma são recusadas", async () => {
+  const fernanda = await entrar(url, "fernanda");
+  const eu = await prisma.atendente.findUnique({ where: { usuario: "fernanda" } });
+  const juliana = await prisma.atendente.findUnique({ where: { usuario: "juliana" } });
+  const roberto = await prisma.atendente.findUnique({ where: { usuario: "roberto" } });
+  const a = await conversaNaFila(fernanda, "5511955550103");
+
+  // Roberto é do Financeiro: não pode receber "no setor Central"
+  assert.equal((await transferir(fernanda, a.id, { setorId: central.id, atendenteId: roberto.id })).status, 400);
+  assert.equal((await transferir(fernanda, a.id, { setorId: central.id, atendenteId: eu.id })).status, 400);
+  // Desativada: some do menu e é recusada
+  await prisma.atendente.update({ where: { id: juliana.id }, data: { ativo: false } });
+  const lista = await pedido(url, "/api/atendimentos/atendentes", { cookie: fernanda });
+  assert.ok(!lista.dados.some((p) => p.id === juliana.id));
+  assert.equal((await transferir(fernanda, a.id, { setorId: central.id, atendenteId: juliana.id })).status, 400);
+
+  // Nada mudou
+  const igual = await prisma.atendimento.findUnique({ where: { id: a.id } });
+  assert.deepEqual([igual.status, igual.atendenteId], ["AGUARDANDO", null]);
+});
+
 test("SETORES: o mesmo contato escrevendo para 2 números diferentes = 2 conversas", async () => {
   const fernanda = await entrar(url, "fernanda");
   await conversaNaFila(fernanda);
