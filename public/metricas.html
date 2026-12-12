@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-titulo="Métricas">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Métricas · Atendimento da clínica</title>
+    <title>Métricas · Atendimento</title>
     <!-- Tema claro/escuro: antes do CSS, para a página já nascer com a cor certa -->
     <script src="tema.js"></script>
     <link rel="stylesheet" href="style.css" />
@@ -81,6 +81,8 @@
     <!-- Caixinha que aparece ao passar o mouse numa barra -->
     <div class="dica-grafico" id="dica" role="tooltip" hidden></div>
 
+    <!-- Nome e logo da clínica (vêm do servidor: CLINICA_NOME e public/logo.*) -->
+    <script src="marca.js"></script>
     <script src="ui.js"></script>
     <script src="metricas.js"></script>
   </body>

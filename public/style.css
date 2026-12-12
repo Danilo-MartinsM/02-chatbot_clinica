@@ -557,6 +557,41 @@ body {
   margin: 0;
   font-size: 26px;
   color: var(--verde-texto);
+  text-align: center; /* nome da clínica centralizado acima do formulário */
+}
+
+.login__subtitulo {
+  text-align: center;
+}
+
+/* Logo da clínica no login (só aparece se existir public/logo.svg ou .png) */
+.login__logo {
+  display: block;
+  max-width: 200px;
+  max-height: 80px;
+  margin: 0 auto 14px;
+  object-fit: contain;
+}
+
+/* Marca no topo da lateral do painel: logo pequeno + nome da clínica, acima do setor */
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.marca__logo {
+  max-width: 120px;
+  max-height: 32px;
+  object-fit: contain;
+}
+
+.marca__logo[hidden] {
+  display: none;
 }
 
 .login__subtitulo {

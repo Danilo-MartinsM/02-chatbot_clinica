@@ -17,6 +17,7 @@ import { rotasMensagens } from "./rotas/mensagens.js";
 import { rotasWhatsapp } from "./whatsapp.js";
 import { rotasTwilio } from "./twilio.js";
 import { rotasSimulador } from "./simulador.js";
+import { rotasClinica } from "./clinica.js";
 import { rotaEventos } from "./eventos.js";
 import { prisma } from "./db.js";
 
@@ -75,6 +76,7 @@ app.get("/saude", async (_req, res) => {
   }
 });
 
+app.use("/api/clinica", rotasClinica); // nome e logo da clínica (sem login: a tela de login usa)
 app.use("/api", rotasAuth); // /api/login, /api/logout, /api/eu
 app.use("/api/atendimentos", exigirLogin, rotasAtendimentos);
 app.get("/api/eventos", exigirLogin, rotaEventos);

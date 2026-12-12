@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-titulo="Entrar">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Entrar · Atendimento da clínica</title>
+    <title>Entrar · Atendimento</title>
     <!-- Usa o mesmo CSS do painel: as cores e os botões já estão lá -->
     <!-- Tema claro/escuro: antes do CSS, para a página já nascer com a cor certa -->
     <script src="tema.js"></script>
@@ -13,7 +13,9 @@
   <!-- A classe "pagina-login" serve para estilizar só o body desta página -->
   <body class="pagina-login">
     <main class="login">
-      <h1 class="login__titulo">Atendimento da clínica</h1>
+      <!-- Logo (se houver) e nome da clínica, centralizados acima do formulário (marca.js) -->
+      <img class="login__logo" data-clinica-logo hidden alt="" />
+      <h1 class="login__titulo" data-clinica-nome>Atendimento</h1>
       <p class="login__subtitulo">Entre com seu usuário e senha</p>
 
       <form class="login__form" id="form-login">
@@ -38,6 +40,8 @@
     </main>
 
     <!-- A tela de login tem o seu próprio JS (o script.js é só do painel) -->
+    <!-- Nome e logo da clínica (vêm do servidor: CLINICA_NOME e public/logo.*) -->
+    <script src="marca.js"></script>
     <script src="login.js"></script>
   </body>
 </html>

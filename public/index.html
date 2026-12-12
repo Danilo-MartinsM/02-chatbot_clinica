@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-titulo="Painel">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Painel de Atendimento</title>
+    <title>Painel · Atendimento</title>
     <!-- Tema claro/escuro: antes do CSS, para a página já nascer com a cor certa -->
     <script src="tema.js"></script>
     <link rel="stylesheet" href="style.css" />
@@ -21,6 +21,11 @@
       <div class="lateral__topo">
         <div>
           <!-- O JS troca pelo nome do setor de quem entrou (ex.: "Enfermagem") -->
+          <!-- Marca da clínica: logo (se houver public/logo.svg ou .png) + nome (marca.js) -->
+          <p class="marca">
+            <img class="marca__logo" data-clinica-logo hidden alt="" />
+            <span class="marca__nome" data-clinica-nome>Atendimento</span>
+          </p>
           <h1 class="lateral__titulo" id="titulo-setor">Atendimento</h1>
           <!-- preenchido pelo JS com "Nome · atendente" -->
           <p class="lateral__usuario" id="usuario-nome">Carregando…</p>
@@ -256,6 +261,8 @@
     </main>
 
     <!-- ui.js primeiro: modais e toasts usados pelo script.js -->
+    <!-- Nome e logo da clínica (vêm do servidor: CLINICA_NOME e public/logo.*) -->
+    <script src="marca.js"></script>
     <script src="ui.js"></script>
     <script src="midia.js"></script>
     <script src="script.js"></script>

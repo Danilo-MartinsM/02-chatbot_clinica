@@ -1519,12 +1519,16 @@ function mostrarAvisoDoWindows({ atendimentoId, titulo, corpo, urgente }) {
 }
 
 // Título da aba com "(●)" até a atendente voltar para a janela
-const tituloOriginal = document.title;
+// (O título muda depois de abrir: o marca.js coloca o nome da clínica. Por isso não
+//  guardamos uma cópia: só pomos e tiramos o "(●) " do começo do título que estiver lá.)
+const MARCA_AVISO = "(●) ";
 function avisarNoTitulo() {
-  if (document.hasFocus()) return;
-  document.title = `(●) ${tituloOriginal}`;
+  if (document.hasFocus() || document.title.startsWith(MARCA_AVISO)) return;
+  document.title = MARCA_AVISO + document.title;
 }
-window.addEventListener("focus", () => (document.title = tituloOriginal));
+window.addEventListener("focus", () => {
+  if (document.title.startsWith(MARCA_AVISO)) document.title = document.title.slice(MARCA_AVISO.length);
+});
 
 // Sair
 document.querySelector("#botao-sair").addEventListener("click", async () => {
