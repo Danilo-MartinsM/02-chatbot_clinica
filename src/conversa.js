@@ -132,7 +132,7 @@ async function processarMensagem({
       texto = `[O contato enviou um arquivo que o sistema não aceita: ${erro.message}]` + (texto ? ` ${texto}` : "");
     }
   }
-  await prisma.mensagem.create({
+  const recebida = await prisma.mensagem.create({
     data: {
       atendimentoId: atendimento.id,
       remetente: "CONTATO",
@@ -150,8 +150,16 @@ async function processarMensagem({
   });
   // Avisa o setor que CUIDA da conversa (pode não ser o do número)
   emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
-  // E um aviso só para o SOM curto de "mensagem nova" no painel (veja public/script.js)
-  emitir(atendimento.setorId, "mensagem_do_contato", { atendimentoId: atendimento.id });
+  // E um aviso para o SOM curto de "mensagem nova" e para a NOTIFICAÇÃO do Windows
+  // (veja public/script.js). Vai só o necessário para o aviso: quem escreveu e o começo
+  // da mensagem (a mesma prévia que a lista já mostra para quem é do setor).
+  emitir(atendimento.setorId, "mensagem_do_contato", {
+    atendimentoId: atendimento.id,
+    nome: contato.nome || contato.nomePerfil || contato.telefone,
+    texto: (recebida.texto ?? "").slice(0, 100),
+    tipo: recebida.tipo, // TEXTO / IMAGEM / AUDIO... ("📷 Foto" no aviso)
+    urgente: atendimento.urgente,
+  });
 
   // Se uma atendente já está cuidando (ou está na fila), a IA fica quieta.
   if (atendimento.status === "IA_ATENDENDO") {

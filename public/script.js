@@ -1382,6 +1382,89 @@ function tocarMensagemNova() {
   if (agora !== null) tocarPlim(agora);
 }
 
+// ---------- Avisos do Windows (notificações do navegador) ----------
+// A "Notification API" mostra um aviso no canto da tela (o mesmo do WhatsApp Web),
+// mesmo com o painel minimizado ou atrás de outra janela.
+// Regras do navegador: ele só mostra avisos se a pessoa PERMITIR, e só deixa pedir a
+// permissão depois de um clique dela. Por isso o pedido fica no botão, nunca ao abrir a página.
+// A escolha ligado/desligado é separada do Som e fica guardada no navegador (localStorage).
+const botaoAvisos = document.querySelector("#botao-avisos");
+const temAvisos = "Notification" in window; // navegador muito antigo não tem
+let avisosLigados = lerPreferencia("avisosLigados", false);
+
+// Lê "sim"/"nao" guardado no navegador (com um valor padrão se não houver nada)
+function lerPreferencia(chave, padrao) {
+  try {
+    const valor = localStorage.getItem(chave);
+    return valor === null ? padrao : valor === "sim";
+  } catch {
+    return padrao; // navegador bloqueou o localStorage
+  }
+}
+
+function guardarPreferencia(chave, ligado) {
+  try {
+    localStorage.setItem(chave, ligado ? "sim" : "nao");
+  } catch {
+    // sem localStorage: vale só até fechar a aba
+  }
+}
+
+// Os avisos só funcionam de verdade com as duas coisas: ligados aqui E permitidos no navegador
+function avisosAtivos() {
+  return temAvisos && avisosLigados && Notification.permission === "granted";
+}
+
+function mostrarBotaoAvisos() {
+  botaoAvisos.hidden = !temAvisos;
+  if (!temAvisos) return;
+  if (Notification.permission === "denied") botaoAvisos.textContent = "Avisos: bloqueados";
+  else botaoAvisos.textContent = avisosAtivos() ? "Avisos: ligados" : "Avisos: desligados";
+}
+
+botaoAvisos.addEventListener("click", async () => {
+  // Bloqueado antes: o site não pode pedir de novo, só a pessoa libera nas configurações
+  if (Notification.permission === "denied") {
+    mostrarToast(
+      "O navegador bloqueou os avisos deste site. Clique no cadeado ao lado do endereço, " +
+        "em Notificações escolha Permitir e recarregue a página.",
+      "info"
+    );
+    return;
+  }
+  if (avisosAtivos()) {
+    avisosLigados = false; // estava ligado: desliga
+  } else {
+    // Ainda não perguntou? Abre a pergunta do navegador ("Permitir / Bloquear")
+    if (Notification.permission === "default") await Notification.requestPermission();
+    avisosLigados = Notification.permission === "granted";
+    if (avisosLigados) mostrarToast("Avisos ligados: eles aparecem mesmo com o painel minimizado.");
+  }
+  guardarPreferencia("avisosLigados", avisosLigados);
+  mostrarBotaoAvisos();
+});
+
+// Mostra um aviso do Windows. tag = um "nome" por conversa: um aviso novo da mesma
+// conversa SUBSTITUI o anterior em vez de empilhar vários.
+function mostrarAvisoDoWindows({ atendimentoId, titulo, corpo, urgente }) {
+  if (!avisosAtivos()) return;
+  // Com a atendente olhando para o painel, o som e a bolinha já bastam
+  if (document.hasFocus() && document.visibilityState === "visible") return;
+  const aviso = new Notification(titulo, {
+    body: corpo,
+    tag: `conversa-${atendimentoId}`,
+    renotify: true, // mesmo substituindo o anterior, avisa de novo (som do Windows)
+    // Urgência: o aviso fica na tela até a atendente clicar ou fechar
+    requireInteraction: Boolean(urgente),
+  });
+  // Clicar no aviso traz o painel para a frente e abre a conversa
+  aviso.addEventListener("click", () => {
+    window.focus();
+    abrirAtendimento(atendimentoId);
+    aviso.close();
+  });
+}
+
 // Título da aba com "(●)" até a atendente voltar para a janela
 const tituloOriginal = document.title;
 function avisarNoTitulo() {
@@ -1407,17 +1490,34 @@ function ouvirEventos() {
   });
   // Alguém entrou na sala de espera: campainha (alarme, se for urgente)
   fonte.addEventListener("nova_na_fila", (evento) => {
-    const { urgente } = JSON.parse(evento.data);
+    const { urgente, atendimentoId } = JSON.parse(evento.data);
     tocarAviso(urgente);
     avisarNoTitulo();
+    // Urgência na fila: aviso do Windows que fica na tela até alguém ver
+    if (urgente) {
+      mostrarAvisoDoWindows({
+        atendimentoId,
+        titulo: "Urgente",
+        corpo: "Uma conversa URGENTE entrou na fila.",
+        urgente: true,
+      });
+    }
   });
   // O contato mandou mensagem (em qualquer conversa do setor): "plim".
   // Só vem para mensagens do CONTATO: as da IA e das atendentes não tocam nada.
   // Se a atendente já está OLHANDO essa conversa (aberta e com a janela em foco), não toca:
   // ela já está vendo a mensagem chegar (o WhatsApp faz igual).
   fonte.addEventListener("mensagem_do_contato", (evento) => {
-    const { atendimentoId } = JSON.parse(evento.data);
-    if (atendimentoId === atendimentoAberto && document.hasFocus()) return;
+    const dados = JSON.parse(evento.data);
+    // Aviso do Windows: o nome e a prévia (mesmo formato da lista: "📷 Foto · legenda").
+    // A função só mostra se os avisos estão ligados e a janela está sem foco/minimizada.
+    mostrarAvisoDoWindows({
+      atendimentoId: dados.atendimentoId,
+      titulo: dados.urgente ? `Urgente · ${dados.nome}` : dados.nome,
+      corpo: textoDaPrevia({ remetente: "CONTATO", tipo: dados.tipo, texto: dados.texto }) || "Nova mensagem",
+      urgente: dados.urgente,
+    });
+    if (dados.atendimentoId === atendimentoAberto && document.hasFocus()) return;
     tocarMensagemNova();
     avisarNoTitulo();
   });
@@ -1504,6 +1604,7 @@ async function iniciar() {
   document.querySelector("#usuario-nome").textContent = `${eu.nome} · ${eu.setor}`;
   document.querySelector("#titulo-setor").textContent = eu.setor; // cada setor vê o próprio nome no topo
   mostrarBotaoSom();
+  mostrarBotaoAvisos();
   await Promise.all([carregarContagem(), carregarLista(), carregarRespostas()]);
   ouvirEventos();
   // A cada 30 s, atualiza a lista para o "tempo de espera" não ficar parado

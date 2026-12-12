@@ -684,6 +684,7 @@ body {
    ================================================================ */
 .lateral__links {
   display: flex;
+  flex-wrap: wrap; /* lista estreita: os botões descem para a linha de baixo em vez de sumir */
   gap: 7px;
 }
 
