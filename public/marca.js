@@ -6,8 +6,29 @@
 //   <span data-clinica-nome>       → recebe o nome
 //   <img data-clinica-logo hidden> → recebe o logo (e aparece só se ele existir)
 //   <html data-titulo="Métricas">  → o título da aba vira "Métricas · Nome da clínica"
+//   <html data-titulo="">          → só o nome da clínica (o painel: "(3) Life Saúde Home Care")
 // Usado no login, no painel, na Conta e nas Métricas.
+//
+// Também cuida do NÚMERO no começo do título, como o WhatsApp Web: "(3) Life Saúde Home Care"
+// = 3 conversas com mensagens não lidas. Quem sabe o número é o painel (script.js), que chama
+// mostrarNumeroNoTitulo(n). O número fica guardado aqui porque o nome da clínica pode chegar
+// DEPOIS do número (os dois pedidos ao servidor correm juntos): quem chegar por último
+// redesenha o título com as duas partes.
 // ============================================================
+let numeroNoTitulo = 0; // conversas com não lidas (0 = sem número)
+let tituloBase = document.title; // até o servidor responder, fica o <title> do HTML
+
+function desenharTitulo() {
+  const numero = numeroNoTitulo > 99 ? "99+" : String(numeroNoTitulo);
+  document.title = (numeroNoTitulo > 0 ? `(${numero}) ` : "") + tituloBase;
+}
+
+// Chamado pelo painel sempre que a contagem chega (no começo e a cada atualização em tempo real)
+function mostrarNumeroNoTitulo(numero) {
+  numeroNoTitulo = numero;
+  desenharTitulo();
+}
+
 (async function () {
   let clinica = { nome: "Atendimento", logo: null }; // o mesmo padrão do servidor
   try {
@@ -26,10 +47,10 @@
     img.hidden = false;
   }
 
-  // O "(●) " do aviso de mensagem nova (script.js) é mantido se já estiver no título
+  // data-titulo="" (vazio) = só o nome da clínica; sem data-titulo = não mexe no título
   const titulo = document.documentElement.dataset.titulo;
-  if (titulo) {
-    const aviso = document.title.startsWith("(●) ") ? "(●) " : "";
-    document.title = `${aviso}${titulo} · ${clinica.nome}`;
+  if (titulo !== undefined) {
+    tituloBase = titulo ? `${titulo} · ${clinica.nome}` : clinica.nome;
+    desenharTitulo();
   }
 })();

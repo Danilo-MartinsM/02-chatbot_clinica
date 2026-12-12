@@ -99,3 +99,25 @@ test("PRÉVIA: a lista traz a última mensagem (sem as notas internas)", async (
   assert.equal(comigo.ultima.atendente, "Juliana");
   assert.equal(comigo.ultima.apagada, false);
 });
+
+test("NÃO LIDAS: a contagem diz quantas conversas abertas do setor têm não lidas (título da aba)", async () => {
+  const fernanda = await entrar(url, "fernanda");
+  const setor = await prisma.setor.findFirst();
+  const outro = await prisma.setor.create({ data: { nome: "Financeiro", telefoneWhatsapp: "15550000008" } });
+  // Cria conversas direto no banco: [status, não lidas, setor]
+  const casos = [
+    ["AGUARDANDO", 3, setor.id], // conta
+    ["IA_ATENDENDO", 1, setor.id], // conta
+    ["EM_ATENDIMENTO", 0, setor.id], // sem não lidas: não conta
+    ["FECHADO", 2, setor.id], // resolvida: não conta
+    ["AGUARDANDO", 5, outro.id], // outro setor: não conta
+  ];
+  for (const [i, [status, naoLidas, setorId]] of casos.entries()) {
+    const contato = await prisma.contato.create({ data: { telefone: `550093000000${i}` } });
+    await prisma.atendimento.create({
+      data: { status, naoLidas, setorId, setorEntradaId: setorId, contatoId: contato.id, canal: "SIMULADOR" },
+    });
+  }
+  const r = await pedido(url, "/api/atendimentos/contagem", { cookie: fernanda });
+  assert.equal(r.dados.naoLidas, 2); // conversas, e não mensagens (3 + 1 mensagens = 2 conversas)
+});

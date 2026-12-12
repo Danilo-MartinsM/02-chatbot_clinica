@@ -193,7 +193,7 @@ test("TRAVA: devolver volta para a fila sem atendente; encerrar tira das abas", 
   assert.ok(a.fechadoEm);
 
   const contagem = await pedido(url, "/api/atendimentos/contagem", { cookie: juliana });
-  assert.deepEqual(contagem.dados, { IA_ATENDENDO: 0, AGUARDANDO: 0, EM_ATENDIMENTO: 0 });
+  assert.deepEqual(contagem.dados, { IA_ATENDENDO: 0, AGUARDANDO: 0, EM_ATENDIMENTO: 0, naoLidas: 0 });
 });
 
 test("TRAVA: depois de encerrado, uma mensagem nova abre um atendimento NOVO", async () => {

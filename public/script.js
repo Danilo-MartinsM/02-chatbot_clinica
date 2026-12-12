@@ -484,6 +484,8 @@ async function carregarContagem() {
     selo.textContent = numero > 99 ? "99+" : String(numero);
     selo.hidden = numero === 0;
   }
+  // "(3) Life Saúde Home Care" no título da aba: conversas com mensagem não lida (marca.js)
+  mostrarNumeroNoTitulo(contagem.naoLidas ?? 0);
 }
 
 // irPara: id de uma mensagem para mostrar (a achada pela busca); sem ele, vai para o fim
@@ -1600,17 +1602,9 @@ function mostrarAvisoDoWindows({ atendimentoId, titulo, corpo, urgente }) {
   });
 }
 
-// Título da aba com "(●)" até a atendente voltar para a janela
-// (O título muda depois de abrir: o marca.js coloca o nome da clínica. Por isso não
-//  guardamos uma cópia: só pomos e tiramos o "(●) " do começo do título que estiver lá.)
-const MARCA_AVISO = "(●) ";
-function avisarNoTitulo() {
-  if (document.hasFocus() || document.title.startsWith(MARCA_AVISO)) return;
-  document.title = MARCA_AVISO + document.title;
-}
-window.addEventListener("focus", () => {
-  if (document.title.startsWith(MARCA_AVISO)) document.title = document.title.slice(MARCA_AVISO.length);
-});
+// Título da aba: o número de conversas com não lidas, "(3) Life Saúde Home Care", vem do
+// carregarContagem() (que roda a cada evento de tempo real) e é desenhado pelo marca.js.
+// (Antes era um "(●)" que só aparecia com a janela sem foco; o número diz mais e some sozinho.)
 
 // Sair
 document.querySelector("#botao-sair").addEventListener("click", async () => {
@@ -1637,7 +1631,6 @@ function ouvirEventos() {
   fonte.addEventListener("nova_na_fila", (evento) => {
     const { urgente, atendimentoId } = JSON.parse(evento.data);
     tocarAviso(urgente);
-    avisarNoTitulo();
     // Urgência na fila: aviso do Windows que fica na tela até alguém ver
     if (urgente) {
       mostrarAvisoDoWindows({
@@ -1664,7 +1657,6 @@ function ouvirEventos() {
     });
     if (dados.atendimentoId === atendimentoAberto && document.hasFocus()) return;
     tocarMensagemNova();
-    avisarNoTitulo();
   });
   // Se a conexão cair, o navegador tenta reconectar sozinho.
 }

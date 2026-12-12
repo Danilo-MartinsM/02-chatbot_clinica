@@ -6,7 +6,7 @@
 //         (&minhas=1 → só as que EU assumi; usado em "Atendendo")
 //   GET   /api/atendimentos/busca?texto=maria  → busca em TODAS (abertas e resolvidas),
 //         pelo nome/telefone/paciente E pelo texto das mensagens (&pagina=2 → mais resultados)
-//   GET   /api/atendimentos/contagem           → números das 3 abas
+//   GET   /api/atendimentos/contagem           → números das 3 abas (+ naoLidas, para o título da aba)
 //   GET   /api/atendimentos/:id                → dados + resumo (drawer)
 //   GET   /api/atendimentos/:id/mensagens      → a conversa
 //   POST  /api/atendimentos/:id/mensagens      → atendente responde
@@ -171,6 +171,12 @@ rotasAtendimentos.get("/contagem", async (req, res) => {
   });
   const contagem = { IA_ATENDENDO: 0, AGUARDANDO: 0, EM_ATENDIMENTO: 0 };
   for (const grupo of grupos) contagem[grupo.status] = grupo._count;
+  // Quantas conversas ABERTAS do setor têm mensagem do contato que ninguém abriu.
+  // Vira o "(3)" no título da aba do navegador, como no WhatsApp Web.
+  // (Só as abertas: uma resolvida esquecida com não lidas deixaria o número preso.)
+  contagem.naoLidas = await prisma.atendimento.count({
+    where: { setorId: req.atendente.setorId, status: { in: STATUS_DAS_ABAS }, naoLidas: { gt: 0 } },
+  });
   res.json(contagem);
 });
 
