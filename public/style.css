@@ -69,7 +69,7 @@ body {
   display: flex;
   /* filhos lado a lado */
   font-family: var(--fonte);
-  font-size: 15px;
+  font-size: 17px;
   color: var(--texto);
   background: var(--fundo);
 }
@@ -79,7 +79,7 @@ body {
    1. COLUNA DA ESQUERDA
    ================================================================ */
 .lateral {
-  width: 340px;
+  width: 400px;
   /* largura fixa */
   display: flex;
   flex-direction: column;
@@ -96,12 +96,12 @@ body {
 
 .lateral__titulo {
   margin: 0;
-  font-size: 18px;
+  font-size: 20px;
 }
 
 .lateral__usuario {
   margin: 4px 0 0;
-  font-size: 13px;
+  font-size: 15px;
   opacity: 0.8;
 }
 
@@ -119,7 +119,7 @@ body {
   border-bottom: 3px solid transparent;
   background: none;
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--texto-suave);
   cursor: pointer;
 }
@@ -174,20 +174,20 @@ body {
 }
 
 .conversa-item__tempo {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--texto-suave);
 }
 
 .conversa-item__detalhe {
   margin-top: 4px;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--texto-suave);
 }
 
 .etiqueta-urgente {
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--branco);
   background: var(--cor-urgente);
@@ -222,12 +222,12 @@ body {
 
 .conversa__nome {
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .conversa__info {
   margin: 2px 0 0;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--texto-suave);
 }
 
@@ -244,7 +244,7 @@ body {
   background: var(--branco);
   color: var(--verde-escuro);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   cursor: pointer;
 }
 
@@ -285,7 +285,7 @@ body {
 .balao__autor {
   display: block;
   margin-bottom: 2px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--verde-escuro);
 }
@@ -299,7 +299,7 @@ body {
   display: block;
   margin-top: 4px;
   text-align: right;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--texto-suave);
 }
 
@@ -326,7 +326,7 @@ body {
   background: transparent;
   border-style: dashed;
   color: var(--texto-suave);
-  font-size: 13px;
+  font-size: 15px;
   text-align: center;
 }
 
@@ -363,7 +363,7 @@ body {
   right: 0;
   bottom: 0;
   /* preso no topo, na direita e embaixo da .conversa */
-  width: 320px;
+  width: 400px;
   overflow-y: auto;
   padding: 20px;
   background: var(--branco);
@@ -386,14 +386,14 @@ body {
 
 .drawer__titulo {
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .drawer__fechar {
   border: none;
   background: none;
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--verde);
   cursor: pointer;
 }
@@ -404,7 +404,7 @@ body {
 
 .drawer__secao h3 {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--texto-suave);
 }
 
@@ -422,7 +422,7 @@ body {
 }
 
 .dados dt {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--texto-suave);
 }
 
@@ -443,7 +443,7 @@ body {
 
 /* O cartão branco com o formulário */
 .login {
-  width: 360px;
+  width: 420px;
   padding: 32px;
   border-radius: 10px;
   background: var(--branco);
@@ -452,13 +452,13 @@ body {
 
 .login__titulo {
   margin: 0;
-  font-size: 20px;
+  font-size: 23px;
   color: var(--verde-escuro);
 }
 
 .login__subtitulo {
   margin: 4px 0 24px;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--texto-suave);
 }
 
@@ -470,7 +470,7 @@ body {
 }
 
 .login__rotulo {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -509,7 +509,7 @@ body {
   background: none;
   color: var(--branco);
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
   padding: 4px 10px;
   cursor: pointer;
 }
@@ -550,7 +550,7 @@ body {
 }
 
 .simulador {
-  width: 420px;
+  width: 480px;
   display: flex;
   flex-direction: column;
   background: var(--fundo);
@@ -578,7 +578,7 @@ body {
 
 .simulador__digitando {
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--texto-suave);
 }
 
@@ -655,7 +655,7 @@ a.lateral__sair {
 }
 
 .conta {
-  max-width: 980px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 24px 16px 48px;
 }
@@ -670,14 +670,14 @@ a.lateral__sair {
 
 .cartao h2 {
   margin: 0 0 16px;
-  font-size: 17px;
+  font-size: 20px;
   color: var(--verde-escuro);
   text-wrap: balance; /* título quebrado em linhas de tamanho parecido */
 }
 
 .cartao h3 {
   margin: 24px 0 10px;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .aviso {
@@ -692,7 +692,7 @@ a.lateral__sair {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 380px;
+  max-width: 520px;
 }
 
 /* Formulário com os campos lado a lado (quebra a linha se faltar espaço) */
@@ -709,7 +709,7 @@ a.lateral__sair {
 }
 
 .formulario label {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -721,7 +721,7 @@ a.lateral__sair {
 
 .formulario__msg {
   margin: 4px 0 0;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--verde);
 }
 
@@ -732,7 +732,7 @@ a.lateral__sair {
 .tabela {
   width: 100%;
   border-collapse: collapse; /* bordas das células "grudadas" */
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .tabela th,
@@ -744,14 +744,14 @@ a.lateral__sair {
 }
 
 .tabela th {
-  font-size: 13px;
+  font-size: 15px;
   color: var(--texto-suave);
 }
 
 .tabela td .botao {
   margin: 0 4px 4px 0;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .tabela__linha--inativa {
@@ -794,7 +794,7 @@ textarea.envio__campo {
   position: absolute;
   bottom: calc(100% + 6px); /* logo acima do botão */
   left: 0;
-  width: 280px;
+  width: 340px;
   max-height: 260px;
   overflow-y: auto;
   margin: 0;
@@ -818,19 +818,19 @@ textarea.envio__campo {
 
 .respostas__vazia {
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--texto-suave);
 }
 
 /* A coluna das abas agora tem 4 abas: letra um pouco menor */
 .aba {
-  font-size: 12px;
+  font-size: 14px;
 }
 
 /* ---------- Conta: respostas rápidas e horário ---------- */
 .cartao__ajuda {
   margin: -8px 0 16px;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--texto-suave);
 }
 
@@ -851,7 +851,7 @@ textarea.envio__campo {
 
 .lista-simples__texto {
   margin: 4px 0 0;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--texto-suave);
   white-space: pre-wrap;
 }
@@ -878,7 +878,7 @@ textarea.envio__campo {
 }
 
 .dias legend {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -911,7 +911,7 @@ textarea.login__campo {
 /* ---------- Drawer: LGPD ---------- */
 .drawer__ajuda {
   margin: 0 0 8px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--texto-suave);
 }
 
@@ -972,7 +972,7 @@ textarea.login__campo {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--branco);
   background: var(--verde);
@@ -988,14 +988,14 @@ textarea.login__campo {
 
 .toast__texto {
   flex: 1;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.4;
 }
 
 .toast__fechar {
   border: none;
   background: none;
-  font-size: 18px;
+  font-size: 20px;
   line-height: 1;
   color: var(--texto-suave);
   cursor: pointer;
@@ -1057,7 +1057,7 @@ textarea.login__campo {
 
 .modal__titulo {
   margin: 0;
-  font-size: 18px;
+  font-size: 20px;
   color: var(--verde-escuro);
 }
 
@@ -1070,7 +1070,7 @@ textarea.login__campo {
 
 .modal__erro {
   margin: 0;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--cor-urgente);
 }
 
@@ -1105,7 +1105,7 @@ textarea.login__campo {
 
 .botao--pequeno {
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 /* Título da seção com o botão "Copiar" na mesma linha */
@@ -1140,7 +1140,7 @@ textarea.login__campo {
   border-radius: 4px;
   background: none;
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--verde);
   cursor: pointer;
 }
@@ -1162,7 +1162,7 @@ textarea.login__campo {
 }
 
 .paginacao__texto {
-  font-size: 13px;
+  font-size: 15px;
   color: var(--texto-suave);
 }
 
@@ -1187,7 +1187,7 @@ textarea.login__campo {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--texto-suave);
 }
 
@@ -1213,19 +1213,19 @@ textarea.login__campo {
 }
 
 .numero__valor {
-  font-size: 26px;
+  font-size: 30px;
   font-weight: 700;
   color: var(--texto);
   font-variant-numeric: tabular-nums; /* números com a mesma largura, não "pulam" ao mudar */
 }
 
 .numero__rotulo {
-  font-size: 13px;
+  font-size: 15px;
   color: var(--texto-suave);
 }
 
 .numero__detalhe {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--texto-suave);
 }
 
@@ -1280,14 +1280,14 @@ textarea.login__campo {
 
 .grafico-barras__valor {
   margin-bottom: 2px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--texto);
 }
 
 .grafico-barras__dia {
   height: 18px;
   margin-top: 4px;
-  font-size: 11px;
+  font-size: 13px;
   text-align: center;
   white-space: nowrap;
   color: var(--texto-suave);
@@ -1305,7 +1305,7 @@ textarea.login__campo {
   grid-template-columns: 190px 1fr 90px;
   align-items: center;
   gap: 12px;
-  font-size: 14px;
+  font-size: 16px;
   outline-offset: 2px;
 }
 
@@ -1336,7 +1336,7 @@ textarea.login__campo {
 
 .tabela-dados {
   margin-top: 12px;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .tabela-dados summary {
@@ -1352,7 +1352,7 @@ textarea.login__campo {
   border-radius: 6px;
   background: var(--texto);
   color: var(--branco);
-  font-size: 13px;
+  font-size: 15px;
   white-space: nowrap;
   pointer-events: none; /* a dica não "rouba" o mouse da barra */
   z-index: 10;
@@ -1396,7 +1396,7 @@ textarea.login__campo {
   border-bottom: 3px solid transparent;
   background: none;
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--texto-suave);
   cursor: pointer;
@@ -1433,7 +1433,7 @@ textarea.login__campo {
   border-radius: 9px;
   background: var(--verde);
   color: var(--branco);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   vertical-align: 6px; /* sobe um pouco, como um expoente */
 }
@@ -1455,7 +1455,7 @@ textarea.login__campo {
   gap: 8px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--borda);
-  font-size: 13px;
+  font-size: 15px;
   color: var(--texto-suave);
   cursor: pointer;
   user-select: none;
@@ -1595,7 +1595,7 @@ textarea.login__campo {
   border-radius: 4px;
   background: var(--cor-urgente);
   color: var(--branco);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -1609,11 +1609,11 @@ textarea.login__campo {
   overflow: hidden;
   text-overflow: ellipsis; /* nome comprido termina em "..." */
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .anexo__detalhe {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--texto-suave);
 }
 
@@ -1643,7 +1643,7 @@ textarea.login__campo {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 /* --- Barra "Gravando 0:12" --- */
@@ -1654,7 +1654,7 @@ textarea.login__campo {
   padding: 12px 20px;
   background: var(--branco);
   border-top: 1px solid var(--borda);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .gravacao[hidden] {
@@ -1716,7 +1716,7 @@ textarea.login__campo {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 16px;
   opacity: 0.8;
 }
 
@@ -1784,7 +1784,7 @@ textarea.login__campo {
   border-radius: 6px;
   background: inherit;
   color: var(--texto-suave);
-  font-size: 14px;
+  font-size: 16px;
   cursor: pointer;
   opacity: 0;
   transition: opacity 0.15s;
@@ -1823,7 +1823,7 @@ textarea.login__campo {
   border: none;
   border-radius: 50%;
   background: transparent;
-  font-size: 20px;
+  font-size: 23px;
   cursor: pointer;
   transition: transform 0.1s;
 }
@@ -1845,7 +1845,7 @@ textarea.login__campo {
   border: none;
   background: none;
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   text-align: left;
   color: var(--texto);
   cursor: pointer;
@@ -1864,7 +1864,7 @@ textarea.login__campo {
 .balao__encaminhada {
   display: block;
   margin-bottom: 2px;
-  font-size: 12px;
+  font-size: 14px;
   font-style: italic;
   color: var(--texto-suave);
 }
@@ -1891,7 +1891,7 @@ textarea.login__campo {
 }
 
 .citacao__autor {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--verde-escuro);
 }
@@ -1901,7 +1901,7 @@ textarea.login__campo {
   overflow: hidden;
   -webkit-line-clamp: 2; /* no máximo 2 linhas, depois "..." */
   -webkit-box-orient: vertical;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--texto-suave);
 }
 
@@ -1931,7 +1931,7 @@ textarea.login__campo {
   border: 1px solid var(--borda);
   border-radius: 12px;
   background: var(--branco);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 18px;
 }
 
@@ -1969,7 +1969,7 @@ textarea.login__campo {
   border-left: 4px solid var(--verde);
   border-radius: 6px;
   background: var(--fundo);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .respondendo__citacao span {
@@ -1995,7 +1995,7 @@ textarea.login__campo {
 
 .barra-selecao #selecao-contagem {
   flex: 1;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .balao--selecionavel {
@@ -2017,7 +2017,7 @@ textarea.login__campo {
   border-radius: 4px;
   background: var(--branco);
   color: var(--branco);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -2061,7 +2061,7 @@ textarea.login__campo {
   border-radius: 50%;
   background: var(--verde-claro);
   color: var(--verde-escuro);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -2074,7 +2074,7 @@ textarea.login__campo {
 .avatar--grande {
   width: 44px;
   height: 44px;
-  font-size: 16px;
+  font-size: 18px;
 }
 
 /* "~Mari 🌸" em cinza, mais leve que o nome */
@@ -2196,7 +2196,7 @@ textarea.login__campo {
 .whatsapp-estado {
   padding: 2px 10px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   background: var(--cinza-claro);
   color: var(--cinza-estado);
@@ -2230,7 +2230,7 @@ textarea.login__campo {
 
 .whatsapp-erro {
   color: var(--cor-urgente);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .whatsapp-botoes {
