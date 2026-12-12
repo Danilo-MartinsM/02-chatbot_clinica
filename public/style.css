@@ -820,7 +820,58 @@ textarea.envio__campo {
 }
 
 .envio {
+  position: relative; /* a lista da "/" se posiciona em relação ao formulário */
   align-items: flex-end; /* botões alinhados embaixo quando a caixa cresce */
+}
+
+/* Lista da barra "/": abre para CIMA do campo, na largura do formulário */
+.barra-respostas {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 23px;
+  right: 23px;
+  max-height: 322px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 5px 0;
+  list-style: none;
+  background: var(--branco);
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px var(--sombra-forte);
+  z-index: 5; /* por cima das mensagens */
+}
+
+.barra-respostas__item {
+  display: flex;
+  gap: 12px;
+  padding: 9px 14px;
+  cursor: pointer;
+}
+
+/* A destacada (setas do teclado) e a que está com o mouse em cima */
+.barra-respostas__item[aria-selected="true"],
+.barra-respostas__item:hover {
+  background: var(--verde-claro);
+}
+
+.barra-respostas__titulo {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--verde-escuro);
+}
+
+/* O texto da resposta numa linha, cortado com "…" */
+.barra-respostas__texto {
+  overflow: hidden;
+  color: var(--texto-suave);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barra-respostas__vazia {
+  padding: 9px 14px;
+  color: var(--texto-suave);
 }
 
 /* Respostas rápidas: a lista abre para CIMA do botão */

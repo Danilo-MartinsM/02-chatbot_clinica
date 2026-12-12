@@ -178,12 +178,19 @@
         </button>
         <!-- textarea (e não input) para aceitar várias linhas.
              Enter envia; Shift+Enter pula linha (como no WhatsApp Web). -->
+        <!-- Atalho "/": escrever "/" no começo do campo abre esta listinha com as respostas
+             rápidas do setor, filtradas pelo que vem depois da barra (script.js, "Barra /").
+             role="listbox" + role="option": o leitor de tela anuncia como uma lista de escolhas. -->
+        <ul class="barra-respostas" id="barra-respostas" role="listbox" aria-label="Respostas rápidas" hidden></ul>
         <textarea
           class="envio__campo"
           id="campo_enviar"
           rows="1"
-          placeholder="Escreva uma mensagem"
+          placeholder="Escreva uma mensagem (/ para respostas rápidas)"
           autocomplete="off"
+          aria-autocomplete="list"
+          aria-controls="barra-respostas"
+          aria-expanded="false"
         ></textarea>
         <!-- 🎤 Gravar áudio (sai no WhatsApp como mensagem de voz) -->
         <button class="botao botao--icone" id="botao-gravar" type="button" title="Gravar áudio" aria-label="Gravar áudio">

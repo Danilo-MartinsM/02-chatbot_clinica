@@ -506,7 +506,7 @@ async function carregarConversa({ rolarAteOFim = false } = {}) {
   botaoGravar.disabled = !comigo || gravando();
   if (!comigo) tirarAnexoPendente();
   if (!comigo) listaRespostas.hidden = true;
-  if (comigo) campoEnvio.placeholder = "Escreva uma mensagem (Enter envia, Shift+Enter pula linha)";
+  if (comigo) campoEnvio.placeholder = "Escreva uma mensagem (/ para respostas rápidas; Enter envia)";
   else if (encerrado) campoEnvio.placeholder = "Atendimento encerrado: só leitura";
   else if (atendimento.status === "EM_ATENDIMENTO") {
     campoEnvio.placeholder = `Em atendimento com ${atendimento.atendente}: você só pode ler`;
@@ -948,6 +948,8 @@ formEnvio.addEventListener("submit", async function (evento) {
 
 // Enter envia; Shift+Enter pula linha (a caixa de texto aceita várias linhas)
 campoEnvio.addEventListener("keydown", (evento) => {
+  // Lista da "/" aberta: as setas, o Enter, o Tab e o Esc são dela (veja "Barra /")
+  if (teclaNaBarraDeRespostas(evento)) return;
   if (evento.key === "Enter" && !evento.shiftKey) {
     evento.preventDefault(); // não pula linha
     formEnvio.requestSubmit(); // dispara o "submit" do formulário
@@ -1019,7 +1021,7 @@ botaoAnexar.addEventListener("click", () => entradaArquivo.click());
 entradaArquivo.addEventListener("change", () => escolherArquivo(entradaArquivo.files[0]));
 document.querySelector("#anexo-cancelar").addEventListener("click", () => {
   tirarAnexoPendente();
-  campoEnvio.placeholder = "Escreva uma mensagem (Enter envia, Shift+Enter pula linha)";
+  campoEnvio.placeholder = "Escreva uma mensagem (/ para respostas rápidas; Enter envia)";
 });
 
 // Colar uma foto copiada (print da tela, foto de outro programa): Ctrl+V no campo
@@ -1119,6 +1121,7 @@ document.querySelector("#gravacao-enviar").addEventListener("click", async () =>
 // ---------- Respostas rápidas ----------
 async function carregarRespostas() {
   const respostas = await api("/api/respostas-rapidas");
+  respostasDoSetor = respostas; // a "barra /" usa a mesma lista (logo abaixo)
   listaRespostas.innerHTML = "";
   if (respostas.length === 0) {
     listaRespostas.appendChild(
@@ -1141,6 +1144,109 @@ async function carregarRespostas() {
 botaoRespostas.addEventListener("click", () => {
   listaRespostas.hidden = !listaRespostas.hidden; // abre/fecha
 });
+
+// ---------- Barra "/": respostas rápidas pelo teclado ----------
+// Escreveu "/" no começo do campo? Abre uma listinha acima dele com as respostas do setor.
+// O que vem depois da barra filtra (pelo título e pelo texto): "/ende" acha "Endereço".
+// ↑ ↓ escolhem, Enter ou Tab colocam o texto no campo, Esc fecha. Clicar também coloca.
+const barraRespostas = document.querySelector("#barra-respostas");
+let respostasDoSetor = []; // preenchida por carregarRespostas()
+let encontradas = []; // as que combinam com o que foi digitado
+let escolhida = 0; // posição da que está destacada
+
+// "Endereço" → "endereco": sem acento e minúsculo, para "endereco" achar "Endereço".
+// normalize("NFD") separa a letra do acento ("ç" vira "c" + "¸"); o replace tira os acentos.
+function semAcento(texto) {
+  return texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+function barraAberta() {
+  return !barraRespostas.hidden;
+}
+
+function fecharBarra() {
+  barraRespostas.hidden = true;
+  campoEnvio.setAttribute("aria-expanded", "false");
+  campoEnvio.removeAttribute("aria-activedescendant");
+}
+
+// Desenha a lista com o que combina com o texto depois da "/"
+function atualizarBarra() {
+  const valor = campoEnvio.value;
+  // Só quando a mensagem COMEÇA com "/" e ainda é uma linha só
+  if (!valor.startsWith("/") || valor.includes("\n") || campoEnvio.disabled) return fecharBarra();
+
+  const busca = semAcento(valor.slice(1).trim());
+  encontradas = respostasDoSetor.filter((r) => semAcento(`${r.titulo} ${r.texto}`).includes(busca));
+  escolhida = Math.min(escolhida, Math.max(encontradas.length - 1, 0));
+
+  barraRespostas.innerHTML = "";
+  if (encontradas.length === 0) {
+    const vazio = criarElemento("li", "barra-respostas__vazia", "Nenhuma resposta rápida com esse nome");
+    barraRespostas.appendChild(vazio);
+  }
+  encontradas.forEach((resposta, posicao) => {
+    const item = criarElemento("li", "barra-respostas__item", "");
+    item.id = `resposta-opcao-${posicao}`;
+    item.setAttribute("role", "option");
+    item.setAttribute("aria-selected", String(posicao === escolhida));
+    item.appendChild(criarElemento("span", "barra-respostas__titulo", resposta.titulo));
+    item.appendChild(criarElemento("span", "barra-respostas__texto", resposta.texto));
+    // mousedown (e não click): acontece ANTES do campo perder o foco
+    item.addEventListener("mousedown", (evento) => {
+      evento.preventDefault();
+      usarResposta(resposta);
+    });
+    barraRespostas.appendChild(item);
+  });
+
+  barraRespostas.hidden = false;
+  campoEnvio.setAttribute("aria-expanded", "true");
+  // aria-activedescendant: diz ao leitor de tela qual opção está destacada (o foco fica no campo)
+  if (encontradas.length) campoEnvio.setAttribute("aria-activedescendant", `resposta-opcao-${escolhida}`);
+  else campoEnvio.removeAttribute("aria-activedescendant");
+  barraRespostas.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+}
+
+// Troca o "/ende..." pelo texto da resposta (sem enviar: a atendente pode ajustar antes)
+function usarResposta(resposta) {
+  campoEnvio.value = resposta.texto;
+  fecharBarra();
+  campoEnvio.focus();
+}
+
+// Teclas com a lista aberta. Devolve true quando a tecla foi "usada" pela lista
+// (aí o Enter NÃO envia a mensagem).
+function teclaNaBarraDeRespostas(evento) {
+  if (!barraAberta()) return false;
+  if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+    evento.preventDefault();
+    if (encontradas.length) {
+      const passo = evento.key === "ArrowDown" ? 1 : -1;
+      // % = "resto da divisão": depois da última volta para a primeira (e vice-versa)
+      escolhida = (escolhida + passo + encontradas.length) % encontradas.length;
+      atualizarBarra();
+    }
+    return true;
+  }
+  if (evento.key === "Enter" || evento.key === "Tab") {
+    evento.preventDefault();
+    if (encontradas[escolhida]) usarResposta(encontradas[escolhida]);
+    return true;
+  }
+  if (evento.key === "Escape") {
+    evento.preventDefault();
+    fecharBarra();
+    return true;
+  }
+  return false;
+}
+
+campoEnvio.addEventListener("input", () => {
+  escolhida = 0; // digitou algo novo: volta a destacar a primeira
+  atualizarBarra();
+});
+campoEnvio.addEventListener("blur", fecharBarra);
 
 // ---------- Aviso sonoro de conversa nova na fila ----------
 // A escolha (ligado/desligado) fica guardada no navegador (localStorage).
