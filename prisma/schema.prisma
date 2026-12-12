@@ -216,6 +216,10 @@ model Atendimento {
   assumidoEm      DateTime?
   fechadoEm       DateTime?
   triagem         ResultadoTriagem? // como a triagem da IA terminou (métricas)
+  // Mensagens do contato que ninguém da clínica abriu ainda (a bolinha verde da lista,
+  // como no WhatsApp). É da CONVERSA, não de cada atendente (igual ao Ticketz):
+  // sobe a cada mensagem do contato e volta a 0 quando alguém abre a conversa no painel.
+  naoLidas        Int       @default(0)
 
   mensagens Mensagem[]
 

@@ -44,6 +44,43 @@ function fotoDoContato(contato) {
   return contato.fotoArquivo ? `/api/contatos/${contato.id}/foto?v=${contato.fotoAtualizadaEm?.getTime() ?? 0}` : null;
 }
 
+// O que as listas pedem ao banco junto com cada conversa.
+// "ultima": só a mensagem MAIS RECENTE (take: 1), e só os campos da prévia (select),
+// para a lista não carregar a conversa inteira. As notas internas (SISTEMA) ficam de fora:
+// a prévia mostra o que foi conversado com o contato, como no WhatsApp.
+const INCLUIR_NA_LISTA = {
+  contato: true,
+  atendente: true,
+  mensagens: {
+    where: { remetente: { not: "SISTEMA" } },
+    orderBy: { enviadaEm: "desc" },
+    take: 1,
+    select: {
+      remetente: true,
+      tipo: true,
+      texto: true,
+      apagadaEm: true,
+      atendenteId: true,
+      atendente: { select: { nome: true } },
+    },
+  },
+};
+
+// A prévia da última mensagem, no formato do painel (o painel decide "Você:" ou o nome)
+function previaDaUltima(a) {
+  const m = a.mensagens?.[0];
+  if (!m) return null;
+  return {
+    remetente: m.remetente, // CONTATO / IA / ATENDENTE
+    tipo: m.tipo, // TEXTO / IMAGEM / AUDIO / VIDEO / DOCUMENTO / FIGURINHA
+    // Só o começo: a lista mostra uma linha (o resto o CSS corta com "…")
+    texto: m.apagadaEm ? "" : (m.texto ?? "").slice(0, 140),
+    apagada: Boolean(m.apagadaEm),
+    atendenteId: m.atendenteId,
+    atendente: m.atendente?.nome ?? null,
+  };
+}
+
 // Transforma o registro do banco no formato que o painel usa na lista
 function paraLista(a) {
   return {
@@ -58,6 +95,8 @@ function paraLista(a) {
     atendenteId: a.atendenteId,
     // Tempo de espera: a partir de quando entrou na fila (ou de quando começou)
     desde: a.aguardandoDesde ?? a.criadoEm,
+    naoLidas: a.naoLidas, // a bolinha verde com o número
+    ultima: previaDaUltima(a), // a prévia embaixo do nome (null quando não veio do banco)
   };
 }
 
@@ -82,7 +121,7 @@ rotasAtendimentos.get("/", async (req, res) => {
   const soMinhas = req.query.minhas === "1" ? { atendenteId: req.atendente.id } : {};
   const lista = await prisma.atendimento.findMany({
     where: { setorId: req.atendente.setorId, status, ...soMinhas },
-    include: { contato: true, atendente: true },
+    include: INCLUIR_NA_LISTA,
     // A ordem da fila: urgentes primeiro, depois quem espera há mais tempo
     orderBy: [{ urgente: "desc" }, { aguardandoDesde: "asc" }, { criadoEm: "asc" }],
   });
@@ -112,7 +151,7 @@ rotasAtendimentos.get("/historico", async (req, res) => {
 
   const lista = await prisma.atendimento.findMany({
     where: { setorId: req.atendente.setorId, status: "FECHADO" },
-    include: { contato: true, atendente: true, paciente: true },
+    include: { ...INCLUIR_NA_LISTA, paciente: true },
     orderBy: { fechadoEm: "desc" },
     skip: (pagina - 1) * POR_PAGINA, // pula as páginas anteriores
     take: POR_PAGINA + 1, // pega 1 a mais só para saber se existe próxima página
@@ -149,7 +188,7 @@ rotasAtendimentos.get("/busca", async (req, res) => {
   const POR_PAGINA = 30;
   const lista = await prisma.atendimento.findMany({
     where: { setorId: req.atendente.setorId, ...filtroDeBusca(texto) },
-    include: { contato: true, atendente: true, paciente: true },
+    include: { ...INCLUIR_NA_LISTA, paciente: true },
     orderBy: { criadoEm: "desc" },
     take: POR_PAGINA + 1,
   });
@@ -335,6 +374,22 @@ rotasAtendimentos.post("/:id/anexos", lerArquivo, async (req, res) => {
     if (erro.status) return res.status(erro.status).json({ erro: erro.message });
     throw erro;
   }
+});
+
+// ---------- Marcar como lida ----------
+// PATCH /api/atendimentos/:id/lida → zera a bolinha verde (alguém abriu a conversa).
+// Vale para qualquer atendente do setor (o contador é da conversa, como no Ticketz),
+// mesmo sem ter assumido: quem abriu já VIU as mensagens.
+// O "naoLidas: { gt: 0 }" (gt = maior que) faz o banco só mexer se havia não lidas: assim
+// só avisamos os outros painéis quando algo mudou (e não criamos um vai-e-vem de avisos).
+rotasAtendimentos.patch("/:id/lida", async (req, res) => {
+  const id = Number(req.params.id);
+  const { count } = await prisma.atendimento.updateMany({
+    where: { id, setorId: req.atendente.setorId, naoLidas: { gt: 0 } },
+    data: { naoLidas: 0 },
+  });
+  if (count > 0) emitir(req.atendente.setorId, "atualizou", { atendimentoId: id });
+  res.json({ ok: true });
 });
 
 // ---------- Mudar o status ----------

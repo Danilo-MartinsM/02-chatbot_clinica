@@ -142,8 +142,16 @@ async function processarMensagem({
       ...camposAnexo,
     },
   });
+  // Mais uma mensagem que ninguém abriu: a bolinha verde da lista sobe 1.
+  // "increment" soma no próprio banco (seguro mesmo com duas mensagens chegando juntas).
+  await prisma.atendimento.update({
+    where: { id: atendimento.id },
+    data: { naoLidas: { increment: 1 } },
+  });
   // Avisa o setor que CUIDA da conversa (pode não ser o do número)
   emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
+  // E um aviso só para o SOM curto de "mensagem nova" no painel (veja public/script.js)
+  emitir(atendimento.setorId, "mensagem_do_contato", { atendimentoId: atendimento.id });
 
   // Se uma atendente já está cuidando (ou está na fila), a IA fica quieta.
   if (atendimento.status === "IA_ATENDENDO") {

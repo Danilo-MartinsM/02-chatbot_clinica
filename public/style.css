@@ -184,6 +184,44 @@ body {
   color: var(--texto-suave);
 }
 
+/* Prévia da última mensagem: UMA linha só; o que não cabe vira "…" (text-overflow) */
+.conversa-item__previa {
+  flex: 1;
+  min-width: 0;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 15px;
+  color: var(--texto-suave);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Bolinha verde com o número de mensagens não lidas (como no WhatsApp) */
+.conversa-item__nao-lidas {
+  flex-shrink: 0;
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--verde);
+  color: var(--branco);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Conversa com não lidas: nome, prévia e hora em destaque até alguém abrir */
+.conversa-item--nao-lida .conversa-item__nome,
+.conversa-item--nao-lida .conversa-item__previa {
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.conversa-item--nao-lida .conversa-item__tempo {
+  font-weight: 700;
+  color: var(--verde);
+}
+
 .etiqueta-urgente {
   padding: 2px 6px;
   border-radius: 4px;

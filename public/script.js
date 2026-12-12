@@ -153,9 +153,32 @@ function nomeDoPerfilDiferente(atendimento) {
   return perfil && perfil !== atendimento.nome ? `~${perfil}` : "";
 }
 
+// Mídia na prévia da lista: o mesmo jeito que a citação ("responder") já mostra (acoes.js)
+const ROTULO_MIDIA = { IMAGEM: "📷 Foto", AUDIO: "🎤 Áudio", VIDEO: "🎬 Vídeo", DOCUMENTO: "📄 Documento", FIGURINHA: "Figurinha" };
+
+// Prévia da última mensagem, embaixo do nome (como no WhatsApp):
+//   do contato: "Bom dia, preciso remarcar"     minha: "Você: Pode sim!"
+//   de outra atendente: "Juliana: ..."           da IA: "Assistente: ..."
+//   foto com legenda: "📷 Foto · olha o exame"   apagada: "🚫 Mensagem apagada"
+function textoDaPrevia(ultima) {
+  if (!ultima) return "";
+  let quem = "";
+  if (ultima.remetente === "IA") quem = "Assistente: ";
+  if (ultima.remetente === "ATENDENTE") {
+    quem = ultima.atendenteId === eu?.id ? "Você: " : `${ultima.atendente ?? "Atendente"}: `;
+  }
+  if (ultima.apagada) return `${quem}🚫 Mensagem apagada`;
+  const midia = ROTULO_MIDIA[ultima.tipo] ?? "";
+  // Texto com quebras de linha vira uma linha só (a prévia tem uma linha; o CSS corta com "…")
+  const texto = (ultima.texto ?? "").replace(/\s+/g, " ").trim();
+  return quem + [midia, texto].filter(Boolean).join(" · ");
+}
+
 function montarItem(atendimento) {
   const item = criarElemento("li", "conversa-item", "");
   if (atendimento.id === atendimentoAberto) item.classList.add("conversa-item--aberta");
+  // Tem mensagem que ninguém abriu: nome e prévia em negrito (classe no CSS)
+  if (atendimento.naoLidas > 0) item.classList.add("conversa-item--nao-lida");
   item.appendChild(montarAvatar(atendimento));
   const corpo = criarElemento("div", "conversa-item__corpo", "");
 
@@ -187,7 +210,19 @@ function montarItem(atendimento) {
     linha2.appendChild(criarElemento("span", "etiqueta-urgente", "URGENTE"));
   }
 
+  // Linha do meio: prévia da última mensagem + bolinha verde com quantas não foram lidas
+  const linhaPrevia = criarElemento("div", "conversa-item__linha", "");
+  linhaPrevia.appendChild(criarElemento("span", "conversa-item__previa", textoDaPrevia(atendimento.ultima)));
+  if (atendimento.naoLidas > 0) {
+    const n = atendimento.naoLidas;
+    const bolinha = criarElemento("span", "conversa-item__nao-lidas", n > 99 ? "99+" : String(n));
+    // Quem usa leitor de tela ouve a frase inteira, e não só "3"
+    bolinha.setAttribute("aria-label", n === 1 ? "1 mensagem não lida" : `${n} mensagens não lidas`);
+    linhaPrevia.appendChild(bolinha);
+  }
+
   corpo.appendChild(linha1);
+  corpo.appendChild(linhaPrevia);
   corpo.appendChild(linha2);
   item.appendChild(corpo);
 
@@ -404,6 +439,10 @@ async function carregarConversa({ rolarAteOFim = false } = {}) {
   // Enquanto esperávamos, a atendente abriu outra conversa? Então não desenha esta.
   if (id !== atendimentoAberto) return;
 
+  // A atendente está VENDO esta conversa: zera a bolinha verde (para todo o setor).
+  // Só com a aba do navegador visível: aberta, mas escondida atrás de outra aba, não conta.
+  if (atendimento.naoLidas > 0 && document.visibilityState === "visible") marcarComoLida(id);
+
   // Mostra as partes que estavam escondidas
   document.querySelector("#conversa-vazia").hidden = true;
   document.querySelector("#conversa-cabecalho").hidden = false;
@@ -536,6 +575,18 @@ function preencherDrawer(atendimento) {
   contatoAberto = atendimento.contato.id;
   document.querySelector("#drawer-lgpd").hidden = !eu?.admin;
 }
+
+// Avisa o servidor que a conversa foi lida. Ele zera o contador e manda "atualizou"
+// para todos os painéis do setor: a bolinha some da lista de todo mundo.
+function marcarComoLida(id) {
+  api(`/api/atendimentos/${id}/lida`, { method: "PATCH" }).catch(console.error);
+}
+
+// Voltou para a aba do painel (estava em outra aba ou minimizado)? Recarrega a conversa
+// aberta: se chegou mensagem enquanto estava fora, agora ela conta como lida.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && atendimentoAberto) carregarConversa().catch(console.error);
+});
 
 // Atualiza números das abas, a lista e (se tiver) a conversa aberta
 async function atualizarTudo() {
@@ -1176,15 +1227,34 @@ function tocarAlarme(agora) {
   }
 }
 
-// Chamado quando alguém entra na fila (e ao ligar o som, para a pessoa ouvir como é)
-function tocarAviso(urgente) {
-  if (!somLigado) return;
+// Mensagem nova do contato: um "plim" curto e baixinho (duas notas subindo, Sol → Dó),
+// menos de meio segundo. Bem mais discreto que a campainha da fila, porque toca muito mais vezes.
+function tocarPlim(agora) {
+  tocarNota(784, agora, 0.25, 0.25, "sine", true);
+  tocarNota(1047, agora + 0.12, 0.35, 0.25, "sine", true);
+}
+
+// Prepara o "aparelho de som" e devolve o momento de começar (ou null com o som desligado)
+function prepararSom() {
+  if (!somLigado) return null;
   contexto ??= new AudioContext(); // ??= cria só na primeira vez
   // O navegador pode "adormecer" o som de uma aba parada: acorda antes de tocar
   if (contexto.state === "suspended") contexto.resume();
-  const agora = contexto.currentTime + 0.05;
+  return contexto.currentTime + 0.05;
+}
+
+// Chamado quando alguém entra na fila (e ao ligar o som, para a pessoa ouvir como é)
+function tocarAviso(urgente) {
+  const agora = prepararSom();
+  if (agora === null) return;
   if (urgente) tocarAlarme(agora);
   else tocarCampainha(agora);
+}
+
+// Chamado a cada mensagem nova do contato (evento "mensagem_do_contato")
+function tocarMensagemNova() {
+  const agora = prepararSom();
+  if (agora !== null) tocarPlim(agora);
 }
 
 // Título da aba com "(●)" até a atendente voltar para a janela
@@ -1214,6 +1284,16 @@ function ouvirEventos() {
   fonte.addEventListener("nova_na_fila", (evento) => {
     const { urgente } = JSON.parse(evento.data);
     tocarAviso(urgente);
+    avisarNoTitulo();
+  });
+  // O contato mandou mensagem (em qualquer conversa do setor): "plim".
+  // Só vem para mensagens do CONTATO: as da IA e das atendentes não tocam nada.
+  // Se a atendente já está OLHANDO essa conversa (aberta e com a janela em foco), não toca:
+  // ela já está vendo a mensagem chegar (o WhatsApp faz igual).
+  fonte.addEventListener("mensagem_do_contato", (evento) => {
+    const { atendimentoId } = JSON.parse(evento.data);
+    if (atendimentoId === atendimentoAberto && document.hasFocus()) return;
+    tocarMensagemNova();
     avisarNoTitulo();
   });
   // Se a conexão cair, o navegador tenta reconectar sozinho.
