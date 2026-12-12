@@ -88,6 +88,10 @@ model Setor {
   diasAtendimento    String  @default("1,2,3,4,5") // 0=domingo ... 6=sábado
   mensagemForaHorario String?
 
+  // Avaliação de 1 a 5: ao encerrar uma conversa com atendente, o robô pergunta a nota.
+  // Desligada por padrão (o admin liga em Conta > Setores).
+  pedirAvaliacao Boolean @default(false)
+
   atendentes      Atendente[]
   // Dois "papéis" do setor num atendimento (por isso os nomes entre aspas, abaixo):
   atendimentos          Atendimento[] @relation("SetorResponsavel") // conversas que ele cuida AGORA
@@ -221,6 +225,12 @@ model Atendimento {
   // como no WhatsApp). É da CONVERSA, não de cada atendente (igual ao Ticketz):
   // sobe a cada mensagem do contato e volta a 0 quando alguém abre a conversa no painel.
   naoLidas        Int       @default(0)
+
+  // Avaliação do atendimento (só nas conversas que uma atendente encerrou, e se o setor pede).
+  // A atendente avaliada é a do campo atendenteId (quem encerrou fica com a conversa).
+  avaliacaoPedidaEm DateTime? // quando o robô perguntou a nota (vale por 24 h)
+  avaliacao         Int?      // 1 (ruim) a 5 (ótimo)
+  avaliadoEm        DateTime? // quando o contato respondeu (as métricas contam por esta data)
 
   mensagens Mensagem[]
   etiquetas AtendimentoEtiqueta[] // etiquetas aplicadas nesta conversa

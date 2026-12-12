@@ -269,6 +269,7 @@ async function carregarSetores() {
     linha.appendChild(criarElemento("td", "", setor.telefoneWhatsapp));
     linha.appendChild(criarElemento("td", "", setor.whatsappPhoneNumberId ?? "— (não ligado)"));
     linha.appendChild(criarElemento("td", "", String(setor.atendentesAtivas)));
+    linha.appendChild(celulaAvaliacao(setor));
     const acoes = document.createElement("td");
     const editar = criarElemento("button", "botao", "Editar");
     editar.addEventListener("click", () => editarSetor(setor));
@@ -287,6 +288,36 @@ async function carregarSetores() {
     menu.appendChild(opcao);
   }
   menu.value = escolhido;
+}
+
+// Liga/desliga a avaliação de 1 a 5 do setor. Salva na hora (sem botão "Salvar").
+function celulaAvaliacao(setor) {
+  const celula = document.createElement("td");
+  const rotulo = criarElemento("label", "formulario__check");
+  const caixa = document.createElement("input");
+  caixa.type = "checkbox";
+  caixa.checked = setor.pedirAvaliacao;
+  caixa.setAttribute("aria-label", `Pedir nota no setor ${setor.nome}`);
+  caixa.addEventListener("change", async () => {
+    caixa.disabled = true; // evita dois cliques seguidos
+    try {
+      await api(`/api/admin/setores/${setor.id}`, { method: "PATCH", corpo: { pedirAvaliacao: caixa.checked } });
+      setor.pedirAvaliacao = caixa.checked;
+      mostrarToast(
+        caixa.checked
+          ? `${setor.nome}: o robô vai pedir a nota ao encerrar.`
+          : `${setor.nome}: avaliação desligada.`
+      );
+    } catch (erro) {
+      caixa.checked = !caixa.checked; // não salvou: volta como estava
+      mostrarToast(erro.message, "erro");
+    } finally {
+      caixa.disabled = false;
+    }
+  });
+  rotulo.append(caixa, " Pedir nota");
+  celula.appendChild(rotulo);
+  return celula;
 }
 
 // Coloca os dados do setor no formulário e troca para o modo "editar"

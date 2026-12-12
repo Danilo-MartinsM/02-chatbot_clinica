@@ -5,6 +5,7 @@
 //   GET   /api/admin/setores       → lista, com quantas atendentes ativas cada um tem
 //   POST  /api/admin/setores       → cria   { nome, telefoneWhatsapp, whatsappPhoneNumberId }
 //   PATCH /api/admin/setores/:id   → altera os mesmos campos (só os que vierem)
+//                                     + pedirAvaliacao (true/false): nota de 1 a 5 ao encerrar
 //
 // Não existe "apagar setor": as conversas antigas apontam para ele (mesma ideia
 // de desativar atendente em vez de apagar).
@@ -53,6 +54,12 @@ async function validar(corpo, { parcial = false, idAtual = null } = {}) {
     dados.whatsappPhoneNumberId = idMeta || null;
   }
 
+  // Avaliação de 1 a 5 depois do atendimento (liga/desliga). Só aceita true ou false.
+  if (corpo.pedirAvaliacao !== undefined) {
+    if (typeof corpo.pedirAvaliacao !== "boolean") return { erro: "Avaliação: ligada ou desligada." };
+    dados.pedirAvaliacao = corpo.pedirAvaliacao;
+  }
+
   // Número e ID da Meta são únicos: cada número pertence a UM setor
   const conflito = await prisma.setor.findFirst({
     where: {
@@ -82,6 +89,7 @@ rotasSetoresAdmin.get("/setores", async (_req, res) => {
       nome: s.nome,
       telefoneWhatsapp: s.telefoneWhatsapp,
       whatsappPhoneNumberId: s.whatsappPhoneNumberId,
+      pedirAvaliacao: s.pedirAvaliacao,
       atendentesAtivas: s._count.atendentes,
     }))
   );

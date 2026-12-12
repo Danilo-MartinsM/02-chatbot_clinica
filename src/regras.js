@@ -83,3 +83,19 @@ export function dentroDoHorario(setor, data = new Date(), fuso = FUSO) {
 export const MENSAGEM_FORA_HORARIO_PADRAO =
   "Nossa equipe está fora do horário de atendimento agora. Sua mensagem ficou registrada e " +
   "vamos responder assim que possível. Em caso de emergência, ligue para o SAMU (192).";
+
+// ---------- Avaliação do atendimento (nota de 1 a 5) ----------
+export const PERGUNTA_AVALIACAO =
+  "Como você avalia este atendimento? Responda com um número de 1 (ruim) a 5 (ótimo).";
+export const AGRADECIMENTO_AVALIACAO = "Obrigado pela sua avaliação! 😊";
+export const HORAS_PARA_AVALIAR = 24;
+
+// Lê a nota de uma resposta do contato. Aceita "5", "nota 5", "5 estrelas", "5!",
+// "Nota: 4". Qualquer outra coisa ("5 dias", "obrigado", "10") devolve null:
+// aí a mensagem segue o fluxo normal (vira uma conversa nova) e a nota é ignorada.
+export function lerNotaDaAvaliacao(texto) {
+  const t = normalizar(String(texto ?? "")).trim();
+  // ^ e $ = a mensagem inteira tem que ser só isso (não pega "tenho 5 perguntas")
+  const achou = t.match(/^(?:nota\s*:?\s*)?([1-5])\s*(?:estrelas?)?\s*[.!]*$/);
+  return achou ? Number(achou[1]) : null;
+}

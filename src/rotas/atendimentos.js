@@ -31,7 +31,12 @@ import express, { Router } from "express";
 import { prisma } from "../db.js";
 import { COM_ACENTO, SEM_ACENTO, padraoParaLike, trechoComTermo } from "../trecho.js";
 import { emitir } from "../eventos.js";
-import { enviarMensagemDaAtendente, enviarAnexoDaAtendente, transferirAtendimento } from "../conversa.js";
+import {
+  enviarMensagemDaAtendente,
+  enviarAnexoDaAtendente,
+  transferirAtendimento,
+  pedirAvaliacao,
+} from "../conversa.js";
 import { TAMANHO_MAXIMO } from "../anexos.js";
 import { recursos } from "../envio.js";
 import { permissoes } from "./mensagens.js";
@@ -563,7 +568,8 @@ rotasAtendimentos.patch("/:id/lida", async (req, res) => {
 // ---------- Mudar o status ----------
 // Usamos updateMany com o status ANTIGO no "where": se duas atendentes clicarem
 // em "Assumir" ao mesmo tempo, só a primeira consegue (a segunda recebe 409).
-async function mudarStatus(req, res, { acao, de, dados, soQuemAssumiu }) {
+// depois (opcional): o que fazer quando deu certo (ex.: pedir a avaliação ao encerrar)
+async function mudarStatus(req, res, { acao, de, dados, soQuemAssumiu, depois }) {
   const id = Number(req.params.id);
   const where = { id, setorId: req.atendente.setorId, status: { in: de } };
   if (soQuemAssumiu && !req.atendente.admin) where.atendenteId = req.atendente.id;
@@ -574,6 +580,10 @@ async function mudarStatus(req, res, { acao, de, dados, soQuemAssumiu }) {
   }
   emitir(req.atendente.setorId, "atualizou", { atendimentoId: id });
   registrar(req.atendente.id, acao, { atendimentoId: id });
+  // Um erro aqui (ex.: WhatsApp fora do ar) não desfaz a mudança: só fica no log
+  if (depois) {
+    await depois(id).catch((erro) => console.warn(`Depois de "${acao}":`, erro.message));
+  }
   res.json({ ok: true });
 }
 
@@ -620,6 +630,7 @@ rotasAtendimentos.patch("/:id/fechar", (req, res) =>
     de: ["EM_ATENDIMENTO"],
     soQuemAssumiu: true,
     dados: { status: "FECHADO", fechadoEm: new Date() },
+    depois: pedirAvaliacao, // se o setor ligou a avaliação, o robô pergunta a nota
   })
 );
 

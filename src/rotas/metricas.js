@@ -13,6 +13,8 @@
 //
 // Atenção às HORAS: o banco guarda tudo em UTC (horário de Londres, sem verão).
 // Para saber "que dia foi" no Brasil, convertemos para o fuso da clínica.
+//
+// Avaliações: média, quantas, quantas de cada nota (1 a 5) e média por atendente.
 // ============================================================
 import { Router } from "express";
 import { prisma } from "../db.js";
@@ -107,6 +109,26 @@ rotasMetricas.get("/", async (req, res) => {
     WHERE "setorId" = ${setorId}
       AND ("criadoEm" >= ${inicio} OR "assumidoEm" >= ${inicio} OR "fechadoEm" >= ${inicio})`;
 
+  // ---------- 4. Avaliações (notas de 1 a 5) respondidas no período ----------
+  // Conta pela data da RESPOSTA (avaliadoEm). "Por atendente" = quem encerrou a conversa.
+  const notas = await prisma.$queryRaw`
+    SELECT avaliacao AS nota, count(*)::int AS quantas
+    FROM "Atendimento"
+    WHERE "setorId" = ${setorId} AND "avaliadoEm" >= ${inicio}
+    GROUP BY avaliacao`;
+  const porAtendente = await prisma.$queryRaw`
+    SELECT at.nome, count(*)::int AS quantas, avg(a.avaliacao)::float8 AS media
+    FROM "Atendimento" a
+    JOIN "Atendente" at ON at.id = a."atendenteId"
+    WHERE a."setorId" = ${setorId} AND a."avaliadoEm" >= ${inicio}
+    GROUP BY at.id, at.nome
+    ORDER BY media DESC, quantas DESC, at.nome`;
+  const distribuicao = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  for (const n of notas) distribuicao[n.nota] = n.quantas;
+  const quantasNotas = notas.reduce((soma, n) => soma + n.quantas, 0);
+  const somaNotas = notas.reduce((soma, n) => soma + n.nota * n.quantas, 0);
+  const umaCasa = (valor) => (valor == null ? null : Math.round(valor * 10) / 10); // 4.25 → 4.3
+
   const minutos = (segundos) => (segundos == null ? null : Math.round((segundos / 60) * 10) / 10);
 
   res.json({
@@ -121,6 +143,13 @@ rotasMetricas.get("/", async (req, res) => {
     volume: { total: t.total, encerradas: t.encerradas, urgentes: t.urgentes, porDia },
     espera: { quantas: t.espera_qtd, mediaMin: minutos(t.espera_media_s), maiorMin: minutos(t.espera_max_s) },
     duracao: { quantas: t.duracao_qtd, mediaMin: minutos(t.duracao_media_s) },
+    avaliacao: {
+      ligada: setor.pedirAvaliacao,
+      quantas: quantasNotas,
+      media: quantasNotas ? umaCasa(somaNotas / quantasNotas) : null,
+      distribuicao, // { 1: 0, 2: 1, ... 5: 7 }
+      porAtendente: porAtendente.map((p) => ({ nome: p.nome, quantas: p.quantas, media: umaCasa(p.media) })),
+    },
     triagem: {
       CONCLUIDA: t.concluida,
       PEDIU_HUMANO: t.pediu_humano,

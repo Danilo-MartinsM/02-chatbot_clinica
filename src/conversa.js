@@ -22,6 +22,10 @@ import {
   converterData,
   dentroDoHorario,
   MENSAGEM_FORA_HORARIO_PADRAO,
+  lerNotaDaAvaliacao,
+  PERGUNTA_AVALIACAO,
+  AGRADECIMENTO_AVALIACAO,
+  HORAS_PARA_AVALIAR,
 } from "./regras.js";
 
 // Mandado UMA vez, no começo de cada atendimento (LGPD + como pedir humano).
@@ -123,6 +127,13 @@ async function processarMensagem({
     where: { contatoId: contato.id, setorEntradaId: setor.id, status: { not: "FECHADO" } },
     orderBy: { criadoEm: "desc" },
   });
+  // Sem conversa aberta e a mensagem é só uma nota ("5", "nota 4")? Pode ser a resposta
+  // da avaliação da conversa que acabou de ser encerrada. Se for, guarda e para aqui
+  // (não abre conversa nova). Se não for, segue o fluxo normal.
+  if (!atendimento && !anexo) {
+    const nota = lerNotaDaAvaliacao(texto);
+    if (nota && (await guardarAvaliacao(contato, setor, nota, texto, idExterno))) return;
+  }
   const ehNovo = !atendimento;
   if (ehNovo) {
     // No começo, quem recebe e quem cuida é o mesmo setor
@@ -453,6 +464,58 @@ async function idDaCitada(idExternoCitada, atendimentoId) {
   if (!idExternoCitada) return null;
   const citada = await prisma.mensagem.findUnique({ where: { idExterno: idExternoCitada } });
   return citada?.atendimentoId === atendimentoId ? citada.id : null;
+}
+
+// ============================================================
+// Avaliação de 1 a 5 (depois que uma atendente encerra a conversa)
+// ============================================================
+// Chamado pela rota de encerrar. Só pergunta se o setor que CUIDA da conversa
+// ligou a avaliação (Conta > Setores). A pergunta fica guardada na conversa encerrada.
+export async function pedirAvaliacao(atendimentoId) {
+  const atendimento = await prisma.atendimento.findUnique({
+    where: { id: atendimentoId },
+    include: { setor: true, contato: true },
+  });
+  if (!atendimento?.setor.pedirAvaliacao || atendimento.status !== "FECHADO") return;
+
+  const pergunta = await prisma.mensagem.create({
+    data: { atendimentoId, remetente: "IA", texto: PERGUNTA_AVALIACAO },
+  });
+  await prisma.atendimento.update({ where: { id: atendimentoId }, data: { avaliacaoPedidaEm: new Date() } });
+  await enviarERegistrar(atendimento, pergunta, PERGUNTA_AVALIACAO);
+  emitir(atendimento.setorId, "atualizou", { atendimentoId });
+}
+
+// A resposta da avaliação. Vale só se a ÚLTIMA conversa do contato (neste número)
+// pediu nota há menos de 24 h e ainda não foi avaliada. Devolve true se guardou.
+async function guardarAvaliacao(contato, setor, nota, texto, idExterno) {
+  const ultima = await prisma.atendimento.findFirst({
+    where: { contatoId: contato.id, setorEntradaId: setor.id },
+    orderBy: { criadoEm: "desc" },
+    include: { contato: true },
+  });
+  if (!ultima?.avaliacaoPedidaEm || ultima.avaliacao != null) return false;
+  const prazo = HORAS_PARA_AVALIAR * 60 * 60 * 1000;
+  if (Date.now() - ultima.avaliacaoPedidaEm.getTime() > prazo) return false;
+
+  // "avaliacao: null" no where: se chegarem duas notas juntas, só a primeira vale
+  // (e o contato recebe UM agradecimento só)
+  const { count } = await prisma.atendimento.updateMany({
+    where: { id: ultima.id, avaliacao: null },
+    data: { avaliacao: nota, avaliadoEm: new Date() },
+  });
+  if (count === 0) return false;
+
+  // A nota e o agradecimento ficam no histórico da conversa encerrada
+  await prisma.mensagem.create({
+    data: { atendimentoId: ultima.id, remetente: "CONTATO", texto, idExterno },
+  });
+  const obrigado = await prisma.mensagem.create({
+    data: { atendimentoId: ultima.id, remetente: "IA", texto: AGRADECIMENTO_AVALIACAO },
+  });
+  await enviarERegistrar(ultima, obrigado, AGRADECIMENTO_AVALIACAO);
+  emitir(ultima.setorId, "atualizou", { atendimentoId: ultima.id });
+  return true;
 }
 
 // O número da clínica por onde a conversa chegou (é por ele que tudo sai)

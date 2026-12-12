@@ -132,17 +132,17 @@ const NOMES_TRIAGEM = [
   ["COM_A_IA", "Ainda com a IA"],
 ];
 
-function desenharTriagem(triagem) {
-  const grafico = document.querySelector("#grafico-triagem");
+// Desenha barras deitadas. itens: [[nome, quantas], ...] (na ordem em que aparecem).
+// vazio = o texto quando não há nada para contar.
+function desenharBarras(grafico, itens, vazio) {
   grafico.innerHTML = "";
-  const total = Object.values(triagem).reduce((s, n) => s + n, 0);
+  const total = itens.reduce((soma, [, n]) => soma + n, 0);
   if (total === 0) {
-    grafico.appendChild(criarElemento("p", "cartao__ajuda", "Nenhuma conversa no período."));
+    grafico.appendChild(criarElemento("p", "cartao__ajuda", vazio));
     return;
   }
-  const maior = Math.max(...Object.values(triagem), 1);
-  for (const [chave, nome] of NOMES_TRIAGEM) {
-    const quantas = triagem[chave] ?? 0;
+  const maior = Math.max(...itens.map(([, n]) => n), 1);
+  for (const [nome, quantas] of itens) {
     const porcento = Math.round((quantas / total) * 100);
     const linha = criarElemento("div", "barras-horizontais__linha");
     linha.appendChild(criarElemento("span", "barras-horizontais__nome", nome));
@@ -158,6 +158,42 @@ function desenharTriagem(triagem) {
   }
 }
 
+function desenharTriagem(triagem) {
+  desenharBarras(
+    document.querySelector("#grafico-triagem"),
+    NOMES_TRIAGEM.map(([chave, nome]) => [nome, triagem[chave] ?? 0]),
+    "Nenhuma conversa no período."
+  );
+}
+
+// ---------- Avaliações (notas de 1 a 5) ----------
+// "4,3" (vírgula, como se escreve no Brasil)
+const nota = (valor) => (valor == null ? "—" : valor.toLocaleString("pt-BR", { minimumFractionDigits: 1 }));
+
+function desenharAvaliacoes(av) {
+  document.querySelector("#avaliacao-desligada").hidden = av.ligada;
+  mostrarNumeros(document.querySelector("#numeros-avaliacao"), [
+    { rotulo: "Nota média", valor: nota(av.media), detalhe: "de 1 (ruim) a 5 (ótimo)" },
+    { rotulo: "Avaliações", valor: String(av.quantas) },
+  ]);
+  // Do 5 para o 1: as boas notas em cima
+  desenharBarras(
+    document.querySelector("#grafico-notas"),
+    [5, 4, 3, 2, 1].map((n) => [`Nota ${n}`, av.distribuicao[n] ?? 0]),
+    "Nenhuma avaliação no período."
+  );
+  const corpo = document.querySelector("#tabela-notas-atendentes");
+  corpo.innerHTML = "";
+  for (const p of av.porAtendente) {
+    const linha = document.createElement("tr");
+    linha.appendChild(criarElemento("td", "", p.nome));
+    linha.appendChild(criarElemento("td", "", nota(p.media)));
+    linha.appendChild(criarElemento("td", "", String(p.quantas)));
+    corpo.appendChild(linha);
+  }
+  document.querySelector("#notas-atendentes").hidden = av.porAtendente.length === 0;
+}
+
 // ---------- Carregar e desenhar tudo ----------
 const filtroDias = document.querySelector("#filtro-dias");
 const filtroSetor = document.querySelector("#filtro-setor");
@@ -169,6 +205,7 @@ async function carregar() {
   // Blocos cinza nos quadros de números enquanto o servidor calcula (ui.js → mostrarEsqueleto)
   mostrarEsqueleto(document.querySelector("#numeros-agora"), "numeros", 4);
   mostrarEsqueleto(document.querySelector("#numeros-periodo"), "numeros", 5);
+  mostrarEsqueleto(document.querySelector("#numeros-avaliacao"), "numeros", 2);
   const consulta = new URLSearchParams({ dias: filtroDias.value });
   if (!filtroSetor.closest("label").hidden) consulta.set("setorId", filtroSetor.value);
   let m;
@@ -177,7 +214,7 @@ async function carregar() {
   } catch (erro) {
     if (typeof mostrarToast === "function") mostrarToast(erro.message, "erro");
     // Tira os blocos cinza e diz o que aconteceu (senão ficariam "carregando" para sempre)
-    for (const id of ["#numeros-agora", "#numeros-periodo"]) {
+    for (const id of ["#numeros-agora", "#numeros-periodo", "#numeros-avaliacao"]) {
       const caixa = document.querySelector(id);
       caixa.replaceChildren(criarElemento("p", "lista__erro", "Não foi possível carregar os números."));
       terminarEsqueleto(caixa);
@@ -210,6 +247,7 @@ async function carregar() {
 
   desenharDias(m.volume.porDia, m.volume.total);
   desenharTriagem(m.triagem);
+  desenharAvaliacoes(m.avaliacao);
 }
 
 filtroDias.addEventListener("change", carregar);

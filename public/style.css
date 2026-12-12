@@ -976,6 +976,7 @@ a.lateral__sair {
   display: flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap; /* "Pedir nota" numa linha só, mesmo em coluna estreita */
 }
 
 .formulario__msg {
@@ -3050,4 +3051,9 @@ textarea.login__campo {
     width: min(100%, 483px);
     max-width: calc(100vw - 20px);
   }
+}
+
+/* Métricas → Avaliações: espaço entre os quadros de número, as barras das notas e a tabela */
+.avaliacoes__bloco {
+  margin-top: 18px;
 }

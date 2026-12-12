@@ -16,6 +16,7 @@ import {
   normalizar,
   dentroDoHorario,
   horaLocal,
+  lerNotaDaAvaliacao,
 } from "../src/regras.js";
 
 test("normalizar tira acentos e deixa minúsculo", () => {
@@ -103,4 +104,16 @@ test("HORÁRIO: o início vale, o fim não (18:00 já está fechado)", () => {
   assert.equal(dentroDoHorario(comercial, new Date("2026-11-30T11:00:00Z"), SP), true); // 08:00
   assert.equal(dentroDoHorario(comercial, new Date("2026-11-30T21:00:00Z"), SP), false); // 18:00
   assert.equal(dentroDoHorario(comercial, new Date("2026-11-30T10:59:00Z"), SP), false); // 07:59
+});
+
+test("AVALIAÇÃO: entende a nota em vários jeitos de escrever, e só de 1 a 5", () => {
+  for (const [texto, nota] of [
+    ["5", 5], [" 3 ", 3], ["nota 5", 5], ["Nota: 4", 4], ["5 estrelas", 5], ["1 estrela", 1], ["2!", 2],
+  ]) {
+    assert.equal(lerNotaDaAvaliacao(texto), nota, texto);
+  }
+  // Fora da regra: vira conversa normal
+  for (const texto of ["0", "6", "10", "5 dias", "obrigado", "tenho 5 perguntas", "", null]) {
+    assert.equal(lerNotaDaAvaliacao(texto), null, String(texto));
+  }
 });

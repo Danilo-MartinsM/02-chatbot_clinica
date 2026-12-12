@@ -76,6 +76,26 @@
         <p class="cartao__ajuda">Das conversas que começaram no período.</p>
         <div class="barras-horizontais" id="grafico-triagem"></div>
       </section>
+
+      <section class="cartao">
+        <h2>Avaliações</h2>
+        <p class="cartao__ajuda">
+          Notas que os contatos deram (de 1 a 5) depois que uma atendente encerrou a conversa,
+          respondidas no período. A nota conta para quem encerrou.
+        </p>
+        <p class="cartao__ajuda" id="avaliacao-desligada" hidden>
+          A avaliação está <strong>desligada</strong> neste setor. Um admin liga em Conta → Setores.
+        </p>
+        <div class="numeros" id="numeros-avaliacao"></div>
+        <div class="barras-horizontais avaliacoes__bloco" id="grafico-notas"></div>
+        <div class="avaliacoes__bloco" id="notas-atendentes" hidden>
+          <h3>Por atendente</h3>
+          <table class="tabela">
+            <thead><tr><th>Atendente</th><th>Nota média</th><th>Avaliações</th></tr></thead>
+            <tbody id="tabela-notas-atendentes"></tbody>
+          </table>
+        </div>
+      </section>
     </main>
 
     <!-- Caixinha que aparece ao passar o mouse numa barra -->
