@@ -374,7 +374,36 @@ function mostrarDado(lista, rotulo, valor) {
 // 3. Carregar e desenhar
 // ============================================================
 
-async function carregarLista() {
+// Carrega a lista da aba atual.
+//   esqueleto: true → mostra os blocos cinza enquanto espera (ao trocar de aba e ao abrir a página;
+//   nas atualizações automáticas não, senão a lista "piscaria" a cada 30 s)
+// Se der erro (servidor desligado, internet caiu), mostra o aviso com "Tentar de novo".
+async function carregarLista({ esqueleto = false } = {}) {
+  if (esqueleto) mostrarEsqueleto(listaConversas, "lista");
+  try {
+    await buscarEDesenharLista();
+  } catch (erro) {
+    if (erro.message === "Sem login") return; // o api() já está indo para a tela de login
+    console.error(erro);
+    mostrarErroNaLista();
+  } finally {
+    terminarEsqueleto(listaConversas);
+  }
+}
+
+function mostrarErroNaLista() {
+  listaConversas.innerHTML = "";
+  const caixa = criarElemento("li", "lista__erro", "");
+  caixa.setAttribute("role", "alert"); // o leitor de tela anuncia na hora
+  caixa.appendChild(criarElemento("span", "", "Não foi possível carregar as conversas."));
+  const botao = criarElemento("button", "botao", "Tentar de novo");
+  botao.type = "button";
+  botao.addEventListener("click", () => carregarLista({ esqueleto: true }));
+  caixa.appendChild(botao);
+  listaConversas.appendChild(caixa);
+}
+
+async function buscarEDesenharLista() {
   if (statusAtual === "RESOLVIDOS") {
     const { itens, temMais } = await api("/api/atendimentos/historico");
     mostrarLista(itens);
@@ -423,7 +452,14 @@ async function carregarContagem() {
 
 function abrirAtendimento(id) {
   // Trocou de conversa: o arquivo escolhido e a gravação eram para a ANTERIOR
-  if (id !== atendimentoAberto) limparEnvioPendente();
+  if (id !== atendimentoAberto) {
+    limparEnvioPendente();
+    // Outra conversa: balões cinza no lugar das mensagens enquanto as novas chegam
+    // (senão a conversa ANTERIOR ficaria na tela por um instante)
+    document.querySelector("#conversa-vazia").hidden = true;
+    areaMensagens.hidden = false;
+    mostrarEsqueleto(areaMensagens, "mensagens");
+  }
   atendimentoAberto = id;
   // Marca o item aberto na lista ("apaga todas, acende a clicada")
   carregarLista();
@@ -536,6 +572,7 @@ async function carregarConversa({ rolarAteOFim = false } = {}) {
   const estavaNoFim =
     areaMensagens.scrollHeight - areaMensagens.scrollTop - areaMensagens.clientHeight < 40;
   areaMensagens.innerHTML = "";
+  terminarEsqueleto(areaMensagens); // chegaram: sai o esqueleto (se estava)
   mensagensNaTela.clear();
   for (const mensagem of mensagens) {
     areaMensagens.appendChild(montarBalao(mensagem));
@@ -629,7 +666,7 @@ function mostrarAba(grupo, status = "AGUARDANDO") {
   filtroMinhas.hidden = statusAtual !== "EM_ATENDIMENTO";
   formBusca.hidden = grupo !== "BUSCA";
   if (grupo === "BUSCA") campoBusca.focus();
-  carregarLista().catch(console.error);
+  carregarLista({ esqueleto: true }).catch(console.error); // trocou de aba: blocos cinza enquanto carrega
 }
 
 for (const aba of abasTopo) {
@@ -1621,7 +1658,7 @@ async function iniciar() {
   document.querySelector("#titulo-setor").textContent = eu.setor; // cada setor vê o próprio nome no topo
   mostrarBotaoSom();
   mostrarBotaoAvisos();
-  await Promise.all([carregarContagem(), carregarLista(), carregarRespostas()]);
+  await Promise.all([carregarContagem(), carregarLista({ esqueleto: true }), carregarRespostas()]);
   ouvirEventos();
   // A cada 30 s, atualiza a lista para o "tempo de espera" não ficar parado
   setInterval(() => carregarLista().catch(console.error), 30000);

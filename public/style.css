@@ -54,6 +54,8 @@
   --superficie: #ffffff;
   --verde-texto: #1f4d3a;         /* texto e ícones verdes em cima da superfície */
   --urgente-texto: #b8352a;       /* texto vermelho em cima da superfície */
+  --esqueleto: #e8e5de;           /* blocos cinza do esqueleto de carregamento */
+  --esqueleto-brilho: rgba(255, 255, 255, 0.6); /* o brilho que passa por cima */
 
   /* Fonte do painel inteiro */
   --fonte: "Segoe UI", system-ui, sans-serif;
@@ -95,6 +97,8 @@
   --tinta-leve: rgba(255, 255, 255, 0.06);
   --tinta-media: rgba(255, 255, 255, 0.1);
   --cor-foco: #86d6ad;
+  --esqueleto: #2a3430;
+  --esqueleto-brilho: rgba(255, 255, 255, 0.07);
   color-scheme: dark;
 }
 
@@ -2411,9 +2415,116 @@ textarea.login__campo {
   transform: translateY(1px);
 }
 
+/* ============================================================
+   ESQUELETO DE CARREGAMENTO (ui.js → mostrarEsqueleto)
+   Blocos cinza no formato do que vai aparecer, com um brilho passando
+   da esquerda para a direita (como no WhatsApp/Instagram).
+   ============================================================ */
+.esqueleto {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--esqueleto);
+}
+
+/* O brilho: uma faixa clara (::after) que atravessa o bloco sem parar */
+.esqueleto::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--esqueleto-brilho), transparent);
+  transform: translateX(-100%);
+  animation: brilho-esqueleto 1.4s ease-in-out infinite;
+}
+
+@keyframes brilho-esqueleto {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Item da lista de conversas: bolinha + duas linhas */
+.esqueleto-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--borda);
+}
+
+.esqueleto-item__linhas {
+  flex: 1;
+  display: grid;
+  gap: 9px;
+}
+
+.esqueleto--avatar {
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+
+.esqueleto--linha {
+  height: 14px;
+}
+
+.esqueleto--larga {
+  width: 70%;
+}
+
+.esqueleto--media {
+  width: 45%;
+}
+
+/* Balões da conversa, alternando de lado */
+.esqueleto--balao {
+  height: 54px;
+  margin: 9px 0;
+  border-radius: 10px;
+}
+
+.esqueleto--direita {
+  margin-left: auto;
+}
+
+.esqueleto--tam0 {
+  width: 45%;
+}
+
+.esqueleto--tam1 {
+  width: 30%;
+}
+
+.esqueleto--tam2 {
+  width: 55%;
+}
+
+/* Quadrinho de número (Métricas) */
+.esqueleto--numero {
+  height: 92px;
+  border-radius: 8px;
+}
+
+/* Erro ao carregar a lista: mensagem + botão "Tentar de novo" */
+.lista__erro {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 28px 18px;
+  color: var(--urgente-texto);
+  text-align: center;
+}
+
 /* Quem pediu ao sistema para reduzir animações (configuração do Windows/celular)
    não vê nada deslizando ou piscando: as mudanças acontecem direto. */
 @media (prefers-reduced-motion: reduce) {
+  /* O esqueleto fica parado (sem o brilho passando) */
+  .esqueleto::after {
+    display: none;
+  }
+
   *,
   *::before,
   *::after {

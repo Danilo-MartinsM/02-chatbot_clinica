@@ -18,6 +18,61 @@
 // prende o foco dentro da caixinha e fecha com a tecla Esc.
 // ============================================================
 
+// ---------- ESQUELETO DE CARREGAMENTO ----------
+// Enquanto os dados não chegam, blocos cinza no FORMATO do que vem (como no WhatsApp e no
+// Instagram): a pessoa já vê onde as coisas vão aparecer, em vez de um "Carregando…" solto.
+//   mostrarEsqueleto(listaConversas, "lista")      → itens com bolinha + 2 linhas
+//   mostrarEsqueleto(areaMensagens, "mensagens")   → balões alternando de lado
+//   mostrarEsqueleto(tbody, "tabela", 4)           → linhas de tabela (colspan = nº de colunas)
+//   mostrarEsqueleto(caixa, "numeros", 4)          → quadrinhos de número (Métricas)
+// O "brilho" que passa por cima está no CSS (.esqueleto) e some com "reduzir movimento".
+// aria-busy="true" avisa o leitor de tela que a área está carregando.
+function mostrarEsqueleto(caixa, formato, quantos) {
+  caixa.innerHTML = "";
+  caixa.setAttribute("aria-busy", "true");
+  const bloco = (classe) => {
+    const b = document.createElement(formato === "tabela" ? "span" : "div");
+    b.className = `esqueleto ${classe}`;
+    b.setAttribute("aria-hidden", "true");
+    return b;
+  };
+  if (formato === "lista") {
+    for (let i = 0; i < (quantos ?? 5); i++) {
+      const li = document.createElement("li");
+      li.className = "esqueleto-item";
+      li.appendChild(bloco("esqueleto--avatar"));
+      const linhas = document.createElement("div");
+      linhas.className = "esqueleto-item__linhas";
+      linhas.appendChild(bloco("esqueleto--linha esqueleto--larga"));
+      linhas.appendChild(bloco("esqueleto--linha esqueleto--media"));
+      li.appendChild(linhas);
+      caixa.appendChild(li);
+    }
+  } else if (formato === "mensagens") {
+    for (let i = 0; i < (quantos ?? 5); i++) {
+      // Alterna esquerda (contato) e direita (nossas), com larguras diferentes
+      caixa.appendChild(bloco(`esqueleto--balao ${i % 2 ? "esqueleto--direita" : ""} esqueleto--tam${i % 3}`));
+    }
+  } else if (formato === "tabela") {
+    const colunas = caixa.closest("table")?.querySelectorAll("thead th").length || 3;
+    for (let i = 0; i < (quantos ?? 4); i++) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = colunas;
+      td.appendChild(bloco("esqueleto--linha"));
+      tr.appendChild(td);
+      caixa.appendChild(tr);
+    }
+  } else if (formato === "numeros") {
+    for (let i = 0; i < (quantos ?? 4); i++) caixa.appendChild(bloco("esqueleto--numero"));
+  }
+}
+
+// Os dados chegaram (ou deu erro): tira o aviso de "carregando" do leitor de tela
+function terminarEsqueleto(caixa) {
+  caixa.removeAttribute("aria-busy");
+}
+
 // ---------- TOAST ----------
 // Uma "pilha" no canto da tela onde os avisos aparecem e somem sozinhos
 const pilhaToasts = document.createElement("div");

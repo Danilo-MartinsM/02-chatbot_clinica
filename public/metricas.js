@@ -49,6 +49,7 @@ const diaMes = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 // itens: [{ rotulo, valor, detalhe }]
 function mostrarNumeros(caixa, itens) {
   caixa.innerHTML = "";
+  terminarEsqueleto(caixa);
   for (const { rotulo, valor, detalhe } of itens) {
     const quadro = criarElemento("div", "numero");
     quadro.appendChild(criarElemento("span", "numero__valor", valor));
@@ -165,6 +166,9 @@ async function carregar() {
   // Os gráficos vão ser redesenhados: a barra embaixo do mouse some sem avisar
   // ("mouseleave" não acontece), então escondemos a dica aqui
   dica.hidden = true;
+  // Blocos cinza nos quadros de números enquanto o servidor calcula (ui.js → mostrarEsqueleto)
+  mostrarEsqueleto(document.querySelector("#numeros-agora"), "numeros", 4);
+  mostrarEsqueleto(document.querySelector("#numeros-periodo"), "numeros", 5);
   const consulta = new URLSearchParams({ dias: filtroDias.value });
   if (!filtroSetor.closest("label").hidden) consulta.set("setorId", filtroSetor.value);
   let m;
@@ -172,6 +176,12 @@ async function carregar() {
     m = await api(`/api/metricas?${consulta}`);
   } catch (erro) {
     if (typeof mostrarToast === "function") mostrarToast(erro.message, "erro");
+    // Tira os blocos cinza e diz o que aconteceu (senão ficariam "carregando" para sempre)
+    for (const id of ["#numeros-agora", "#numeros-periodo"]) {
+      const caixa = document.querySelector(id);
+      caixa.replaceChildren(criarElemento("p", "lista__erro", "Não foi possível carregar os números."));
+      terminarEsqueleto(caixa);
+    }
     return;
   }
 

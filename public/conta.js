@@ -92,12 +92,15 @@ function ligarPaginacao(nome, carregar) {
 
 // ---------- Atendentes (admin) ----------
 async function carregarAtendentes() {
+  // Blocos cinza na tabela enquanto o servidor responde (ui.js → mostrarEsqueleto)
+  mostrarEsqueleto(document.querySelector("#tabela-atendentes"), "tabela");
   const resposta = await api(`/api/admin/atendentes?pagina=${paginas.atendentes}`);
   mostrarPaginacao("atendentes", resposta, "conta", "contas");
   const lista = resposta.itens;
 
   const corpo = document.querySelector("#tabela-atendentes");
   corpo.innerHTML = "";
+  terminarEsqueleto(corpo);
 
   for (const pessoa of lista) {
     const linha = document.createElement("tr");
@@ -246,11 +249,14 @@ const formSetor = document.querySelector("#form-setor");
 let setorEmEdicao = null; // null = o formulário está CRIANDO; o setor = está EDITANDO esse setor
 
 async function carregarSetores() {
+  // Blocos cinza na tabela enquanto o servidor responde (ui.js → mostrarEsqueleto)
+  mostrarEsqueleto(document.querySelector("#tabela-setores"), "tabela", 3);
   setores = await api("/api/admin/setores");
 
   // Tabela
   const corpo = document.querySelector("#tabela-setores");
   corpo.innerHTML = "";
+  terminarEsqueleto(corpo);
   for (const setor of setores) {
     const linha = document.createElement("tr");
     linha.appendChild(criarElemento("td", "", setor.nome));
@@ -582,11 +588,14 @@ const NOMES_ACOES = {
 };
 
 async function carregarRegistros() {
+  // Blocos cinza na tabela enquanto o servidor responde (ui.js → mostrarEsqueleto)
+  mostrarEsqueleto(document.querySelector("#tabela-registros"), "tabela", 6);
   const resposta = await api(`/api/admin/registros?pagina=${paginas.registros}`);
   mostrarPaginacao("registros", resposta, "ação", "ações");
   const registros = resposta.itens;
   const corpo = document.querySelector("#tabela-registros");
   corpo.innerHTML = "";
+  terminarEsqueleto(corpo);
   for (const r of registros) {
     const linha = document.createElement("tr");
     linha.appendChild(criarElemento("td", "", new Date(r.quando).toLocaleString("pt-BR")));
