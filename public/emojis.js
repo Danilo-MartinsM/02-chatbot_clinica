@@ -94,6 +94,8 @@
     botao.setAttribute("aria-expanded", "false");
     if (voltarParaCampo) campo.focus();
   }
+  // O Esc dos atalhos (atalhos.js) fecha a caixa mesmo com o foco fora dela
+  window.fecharCaixaEmojis = () => fechar(false);
 
   // Coloca o emoji onde o cursor está (ou no lugar do texto selecionado)
   function inserir(emoji) {

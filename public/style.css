@@ -3065,3 +3065,36 @@ textarea.login__campo {
 .avaliacoes__bloco {
   margin-top: 18px;
 }
+
+/* --- Janela "Atalhos de teclado" (atalhos.js) --- */
+.atalhos {
+  display: grid;
+  grid-template-columns: auto 1fr; /* tecla | o que faz */
+  gap: 10px 18px;
+  align-items: center;
+  margin: 0;
+}
+
+.atalhos dt {
+  white-space: nowrap;
+  color: var(--texto-suave);
+}
+
+.atalhos dd {
+  margin: 0;
+}
+
+/* <kbd> = uma tecla desenhada (cara de teclinha) */
+.atalhos kbd {
+  display: inline-block;
+  min-width: 26px;
+  padding: 2px 8px;
+  border: 1px solid var(--borda);
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  background: var(--superficie);
+  color: var(--texto);
+  font-family: var(--fonte);
+  font-size: 15px;
+  text-align: center;
+}

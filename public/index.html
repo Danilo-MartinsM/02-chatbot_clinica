@@ -48,6 +48,7 @@
           </button>
           <a class="lateral__sair" href="metricas.html">Métricas</a>
           <a class="lateral__sair" href="conta.html">Conta</a>
+          <button class="lateral__sair" id="botao-atalhos" type="button" title="Atalhos de teclado (?)">Atalhos</button>
           <button class="lateral__sair" id="botao-sair" type="button">Sair</button>
         </div>
       </div>
@@ -68,7 +69,7 @@
           </svg>
           Resolvidos
         </button>
-        <button class="aba-topo" data-grupo="BUSCA" type="button">
+        <button class="aba-topo" data-grupo="BUSCA" type="button" title="Buscar conversas (Ctrl+K ou /)">
           <svg class="aba-topo__icone" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
           </svg>
@@ -145,12 +146,12 @@
         </div>
         <!-- O JS mostra só os botões que fazem sentido para o status -->
         <div class="conversa__acoes">
-          <button class="botao botao--principal" id="botao-assumir" type="button" hidden>
+          <button class="botao botao--principal" id="botao-assumir" type="button" title="Assumir (Alt+A)" hidden>
             Assumir
           </button>
           <button class="botao" id="botao-devolver" type="button" hidden>Devolver</button>
           <button class="botao" id="botao-transferir" type="button" hidden>Transferir</button>
-          <button class="botao" id="botao-encerrar" type="button" hidden>Encerrar</button>
+          <button class="botao" id="botao-encerrar" type="button" title="Encerrar (Alt+E)" hidden>Encerrar</button>
           <!-- Etiquetas: abre a listinha para marcar/desmarcar (etiquetas.js) -->
           <div class="menu-etiquetas__ancora">
             <button class="botao" id="botao-etiquetas" type="button" aria-haspopup="true" aria-expanded="false"
@@ -253,7 +254,7 @@
           <div class="drawer__acoes-topo">
             <!-- Copia resumo, contato e paciente de uma vez (para colar em outro sistema) -->
             <button class="botao botao--pequeno" id="botao-copiar-tudo" type="button">Copiar tudo</button>
-            <button class="drawer__fechar" id="drawer_fechar" type="button">Fechar</button>
+            <button class="drawer__fechar" id="drawer_fechar" type="button" title="Fechar (Esc)">Fechar</button>
           </div>
         </div>
 
@@ -314,5 +315,6 @@
     <script src="script.js"></script>
     <script src="emojis.js"></script>
     <script src="acoes.js"></script>
+    <script src="atalhos.js"></script>
   </body>
 </html>
