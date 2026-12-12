@@ -1,10 +1,10 @@
 // ============================================================
-// exportar.test.js — as planilhas (CSV) da tela de Métricas.
+// exportar.test.js — as planilhas (Excel e CSV) da tela de Métricas.
 //
 // O que precisa ser verdade:
 //   - o Excel brasileiro abre direito: começa com o BOM, separador ";", decimais com vírgula
 //   - texto que começa com "=" não vira fórmula; ";" e aspas não quebram as colunas
-//   - planilha: os números do período e UMA linha por dia
+//   - Excel: 5 abas, os números do período, UMA linha por dia e 3 gráficos ligados às células
 //   - lista de conversas: só do setor, SEM telefone, nome do contato ou mensagens (LGPD)
 //   - só quem vê o setor baixa (outro setor = só admin); cada download entra no registro
 // ============================================================
@@ -12,6 +12,8 @@ import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
 import { prepararBanco, ligarServidor, entrar, prisma, SENHA } from "./ajuda.js";
+import ExcelJS from "exceljs";
+import JSZip from "jszip";
 import { celula, montarCsv, paraNomeDeArquivo } from "../src/csv.js";
 
 let url, fechar, setor, outro;
@@ -54,7 +56,7 @@ test("CSV: células com ; aspas, fórmula e decimais; BOM no começo; nome do ar
   assert.equal(paraNomeDeArquivo("Central de Atendimento"), "central-de-atendimento");
 });
 
-test("PLANILHA: números do período + uma linha por dia, BOM, ';' e registro de acesso", async () => {
+test("EXCEL: 5 abas, números do período, uma linha por dia, 3 gráficos ligados às células e registro", async () => {
   const contato = await prisma.contato.create({ data: { telefone: "5500960000001" } });
   const fernanda = await prisma.atendente.findUnique({ where: { usuario: "fernanda" } });
   await prisma.atendimento.create({
@@ -67,31 +69,50 @@ test("PLANILHA: números do período + uma linha por dia, BOM, ';' e registro de
   });
 
   const cookie = await entrar(url, "fernanda");
-  const r = await baixar("/api/metricas/planilha.csv?dias=7", cookie);
+  const r = await baixar("/api/metricas/excel.xlsx?dias=7", cookie);
   assert.equal(r.status, 200);
-  assert.match(r.tipo, /^text\/csv; charset=utf-8/);
-  assert.match(r.disposicao, /attachment; filename="metricas-setor-de-teste-7dias-\d{4}-\d{2}-\d{2}\.csv"/);
-  assert.deepEqual([...r.bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]); // o BOM em UTF-8
-  assert.ok(r.linhas.includes("Setor;Setor de Teste"));
-  assert.ok(r.linhas.includes("Conversas;1"));
-  assert.ok(r.linhas.includes("Espera média (min);3"));
-  assert.ok(r.linhas.includes("Duração média (min);15"));
-  assert.ok(r.linhas.includes("Nota média (1 a 5);4"));
-  assert.ok(r.linhas.includes("Fernanda;4;1")); // por atendente
+  assert.equal(r.tipo, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  assert.match(r.disposicao, /attachment; filename="metricas-setor-de-teste-7dias-\d{4}-\d{2}-\d{2}\.xlsx"/);
 
-  // Uma linha por dia: 7 linhas com data depois do cabeçalho "Dia;..."
-  const cabecalho = r.linhas.findIndex((l) => l.startsWith("Dia;"));
-  const dias = r.linhas.slice(cabecalho + 1).filter((l) => /^\d{2}\/\d{2}\/\d{4};/.test(l));
-  assert.equal(dias.length, 7);
-  // Hoje (a última linha): 1 conversa, 1 urgente, 1 encerrada, 3 min de espera, 15 de duração, 1 nota 4
-  // (a conversa foi criada há 30 min: se o teste rodar logo depois da meia-noite, cairia em ontem)
-  if (new Date(Date.now() - 31 * 60 * 1000).getDate() === new Date().getDate()) {
-    assert.match(dias.at(-1), /;1;1;1;3;15;1;4$/);
-  }
+  // As abas e os números (lidos com o próprio exceljs, como o Excel leria)
+  const livro = new ExcelJS.Workbook();
+  await livro.xlsx.load(r.bytes);
+  assert.deepEqual(livro.worksheets.map((a) => a.name), ["Resumo", "Por dia", "Triagem", "Avaliações", "Conversas"]);
+  const resumo = livro.getWorksheet("Resumo");
+  assert.equal(resumo.getCell("A6").value, "Conversas");
+  assert.equal(resumo.getCell("B6").value, 1);
+  // Espera média de 3 min, guardada como TEMPO do Excel. Ao ler de volta, o exceljs entende o
+  // formato de tempo como data: 30/12/1899 00:03 (o "zero" do Excel + 3 minutos)
+  const espera = resumo.getCell("B9").value;
+  assert.equal((espera - Date.UTC(1899, 11, 30)) / 60000, 3);
+  assert.equal(resumo.getCell("B12").value, 4); // nota média
+  const porDia = livro.getWorksheet("Por dia");
+  const dias = [];
+  porDia.eachRow((linha, n) => n > 4 && dias.push(linha.values.slice(1)));
+  assert.equal(dias.length, 7); // uma linha por dia
+  assert.match(dias[0][0], /^(dom|seg|ter|qua|qui|sex|sáb) \d{2}\/\d{2}$/);
+  assert.equal(livro.getWorksheet("Conversas").getCell("D5").value, "A definir"); // perfil ainda não descoberto
+
+  // Os gráficos: 3 arquivos de gráfico, cada um apontando para as células da sua aba
+  const zip = await JSZip.loadAsync(r.bytes);
+  const graficos = Object.keys(zip.files).filter((n) => /^xl\/charts\/chart\d\.xml$/.test(n)).sort();
+  assert.deepEqual(graficos, ["xl/charts/chart1.xml", "xl/charts/chart2.xml", "xl/charts/chart3.xml"]);
+  const grafico1 = await zip.file("xl/charts/chart1.xml").async("string");
+  assert.ok(grafico1.includes("<c:f>'Por dia'!$B$5:$B$11</c:f>")); // conversas
+  assert.ok(grafico1.includes("<c:f>'Por dia'!$E$5:$E$11</c:f>")); // espera média (a linha)
+  assert.ok(grafico1.includes("<c:lineChart>"));
+  assert.ok((await zip.file("xl/charts/chart3.xml").async("string")).includes("'Avaliações'!$B$5:$B$9"));
+  const aba2 = await zip.file("xl/worksheets/sheet2.xml").async("string");
+  assert.ok(aba2.indexOf("<drawing ") < aba2.indexOf("<tableParts")); // a ordem que o Excel exige
+  const tipos = await zip.file("[Content_Types].xml").async("string");
+  assert.equal((tipos.match(/drawingml\.chart\+xml/g) ?? []).length, 3);
 
   const registro = await prisma.registroAcesso.findFirst({ where: { acao: "exportou_metricas" } });
   assert.equal(registro.atendenteId, fernanda.id);
-  assert.match(registro.detalhe, /Planilha: Setor de Teste, últimos 7 dias/);
+  assert.match(registro.detalhe, /Excel: Setor de Teste, últimos 7 dias \(1 conversas\)/);
+
+  // Outro setor: atendente comum não pode
+  assert.equal((await baixar(`/api/metricas/excel.xlsx?dias=7&setorId=${outro.id}`, cookie)).status, 403);
 });
 
 test("LISTA DE CONVERSAS: só do setor, sem dados pessoais, com etiquetas e nota; regra de setor", async () => {
@@ -139,6 +160,15 @@ test("LISTA DE CONVERSAS: só do setor, sem dados pessoais, com etiquetas e nota
     assert.ok(!texto.includes(proibido), `não pode aparecer: ${proibido}`);
   }
 
+  // E no Excel: procura em TODOS os arquivos de dentro do .xlsx (abas, textos, gráficos)
+  const excel = await baixar("/api/metricas/excel.xlsx?dias=7", cookie);
+  const zip = await JSZip.loadAsync(excel.bytes);
+  const tudo = (await Promise.all(Object.values(zip.files).map((f) => f.async("string")))).join("\n");
+  assert.ok(tudo.includes("Retorno; urgente")); // a etiqueta está lá (prova de que a busca funciona)
+  for (const proibido of ["5500960000002", "Maria Sigilosa", "Mari Perfil", "segredo médico"]) {
+    assert.ok(!tudo.includes(proibido), `não pode aparecer no Excel: ${proibido}`);
+  }
+
   // Outro setor: atendente comum não pode; admin pode
   assert.equal((await baixar(`/api/metricas/conversas.csv?dias=7&setorId=${outro.id}`, cookie)).status, 403);
   const roberto = await entrar(url, "roberto");
@@ -149,5 +179,5 @@ test("LISTA DE CONVERSAS: só do setor, sem dados pessoais, com etiquetas e nota
   assert.equal((await baixar(`/api/metricas/conversas.csv?dias=7&setorId=${outro.id}`, juliana)).status, 200);
   assert.equal((await baixar("/api/metricas/conversas.csv?dias=5", juliana)).status, 400);
 
-  assert.equal(await prisma.registroAcesso.count({ where: { acao: "exportou_metricas" } }), 3);
+  assert.equal(await prisma.registroAcesso.count({ where: { acao: "exportou_metricas" } }), 4);
 });

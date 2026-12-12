@@ -250,7 +250,7 @@ async function carregar() {
   desenharAvaliacoes(m.avaliacao);
 }
 
-// ---------- Baixar planilhas (CSV) ----------
+// ---------- Baixar planilhas (Excel e CSV) ----------
 // Pedimos o arquivo com fetch (e não abrindo o link direto) para poder mostrar o ERRO
 // num aviso, em vez de trocar a página por uma tela com o texto do erro.
 async function baixarPlanilha(botao, arquivo) {
@@ -287,8 +287,8 @@ async function baixarPlanilha(botao, arquivo) {
   }
 }
 
-document.querySelector("#baixar-planilha").addEventListener("click", (e) =>
-  baixarPlanilha(e.currentTarget, "planilha.csv")
+document.querySelector("#baixar-excel").addEventListener("click", (e) =>
+  baixarPlanilha(e.currentTarget, "excel.xlsx")
 );
 document.querySelector("#baixar-conversas").addEventListener("click", (e) =>
   baixarPlanilha(e.currentTarget, "conversas.csv")

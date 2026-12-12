@@ -3,9 +3,10 @@
 //
 //   GET /api/metricas?dias=7            → métricas do MEU setor
 //   GET /api/metricas?dias=7&setorId=3  → (só admin) métricas de outro setor
-//   GET /api/metricas/planilha.csv?dias=7    → os números do período + uma linha por dia
-//   GET /api/metricas/conversas.csv?dias=7   → uma linha por conversa (SEM telefone, nome
-//                                              ou mensagens: LGPD). As duas entram no registro.
+//   GET /api/metricas/excel.xlsx?dias=7      → Excel com 5 abas e gráficos (resumo, por dia,
+//                                              triagem, avaliações e a lista de conversas)
+//   GET /api/metricas/conversas.csv?dias=7   → só a lista de conversas, em CSV
+//   Nos dois: SEM telefone, nome do contato ou mensagens (LGPD), e entram no registro.
 //
 //   dias: 1 (hoje), 7 ou 30. "Hoje" começa à meia-noite no fuso da clínica.
 //
@@ -23,6 +24,8 @@ import { Router } from "express";
 import { prisma } from "../db.js";
 import { registrar } from "../registro.js";
 import { montarCsv, paraNomeDeArquivo } from "../csv.js";
+import { montarExcelDeMetricas } from "../excel-metricas.js";
+import { dadosDaClinica } from "../clinica.js";
 
 export const rotasMetricas = Router();
 
@@ -188,12 +191,12 @@ async function calcularMetricas(setor, dias) {
 
 
 // ============================================================
-// Planilhas (CSV) — botões "Baixar planilha" na tela de Métricas
+// Planilhas — botões "Baixar Excel" e "CSV" na tela de Métricas
 // ============================================================
 // Só números e nomes da EQUIPE: nada de telefone, nome do contato ou mensagens (LGPD).
 
-const NOMES_PERIODO = { 1: "Hoje", 7: "Últimos 7 dias", 30: "Últimos 30 dias" };
-const NOMES_TRIAGEM = {
+export const NOMES_PERIODO = { 1: "Hoje", 7: "Últimos 7 dias", 30: "Últimos 30 dias" };
+export const NOMES_TRIAGEM = {
   CONCLUIDA: "Concluída pela IA",
   PEDIU_HUMANO: "Pediu atendente",
   URGENTE: "Urgência",
@@ -220,26 +223,12 @@ const formatoDataHora = new Intl.DateTimeFormat("pt-BR", {
 const dataHora = (data) => (data ? formatoDataHora.format(data).replace(",", "") : "");
 const hojeNoFuso = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: FUSO }).format(new Date()); // "2026-12-12"
-const diaMesAno = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`; // "2026-12-12" → "12/12/2026"
 
-// Manda o arquivo para o navegador BAIXAR (attachment), com um nome que diz o que é
-function enviarCsv(res, nome, linhas) {
-  res.setHeader("Content-Type", "text/csv; charset=utf-8");
-  res.setHeader("Content-Disposition", `attachment; filename="${nome}"`);
-  res.send(montarCsv(linhas));
-}
-
-// ---------- Planilha 1: os números do período + uma linha por dia ----------
-rotasMetricas.get("/planilha.csv", async (req, res) => {
-  const pedido = await periodoESetor(req, res);
-  if (!pedido) return;
-  const { dias, setor } = pedido;
-  const m = await calcularMetricas(setor, dias);
-
-  // Uma linha por dia. Cada número conta pelo SEU momento (como na tela):
-  // conversas = criadas no dia, encerradas = encerradas no dia, espera = assumidas no dia,
-  // avaliações = respondidas no dia. "LATERAL" = uma subconsulta para cada dia da lista.
-  const porDia = await prisma.$queryRaw`
+// Uma linha por dia do período. Cada número conta pelo SEU momento (como na tela):
+// conversas = criadas no dia, encerradas = encerradas no dia, espera = assumidas no dia,
+// avaliações = respondidas no dia. "LATERAL" = uma subconsulta para cada dia da lista.
+function metricasPorDia(setor, dias) {
+  return prisma.$queryRaw`
     SELECT to_char(d, 'YYYY-MM-DD') AS dia, c.conversas, c.urgentes, f.encerradas, f.duracao_s,
            e.assumidas, e.espera_s, n.avaliacoes, n.nota
     FROM generate_series(
@@ -270,51 +259,13 @@ rotasMetricas.get("/planilha.csv", async (req, res) => {
       WHERE a."setorId" = ${setor.id}
         AND date_trunc('day', (a."avaliadoEm" AT TIME ZONE 'UTC') AT TIME ZONE ${FUSO}) = d) n
     ORDER BY d`;
+}
 
-  const primeiroDia = porDia[0].dia;
-  const ultimoDia = porDia.at(-1).dia;
-  const linhas = [
-    ["Métricas de atendimento"],
-    ["Setor", setor.nome],
-    ["Período", `${NOMES_PERIODO[dias]} (${diaMesAno(primeiroDia)} a ${diaMesAno(ultimoDia)})`],
-    ["Gerada em", dataHora(new Date())],
-    [],
-    ["Indicador", "Valor"],
-    ["Conversas", m.volume.total],
-    ["Urgentes", m.volume.urgentes],
-    ["Encerradas", m.volume.encerradas],
-    ["Espera média (min)", m.espera.mediaMin],
-    ["Maior espera (min)", m.espera.maiorMin],
-    ["Duração média (min)", m.duracao.mediaMin],
-    ...Object.entries(NOMES_TRIAGEM).map(([chave, nome]) => [`Triagem: ${nome}`, m.triagem[chave]]),
-    ["Avaliações", m.avaliacao.quantas],
-    ["Nota média (1 a 5)", m.avaliacao.media],
-    ...[5, 4, 3, 2, 1].map((n) => [`Avaliações com nota ${n}`, m.avaliacao.distribuicao[n]]),
-    [],
-    ["Dia", "Conversas", "Urgentes", "Encerradas", "Espera média (min)", "Duração média (min)", "Avaliações", "Nota média"],
-    ...porDia.map((d) => [
-      diaMesAno(d.dia), d.conversas, d.urgentes, d.encerradas,
-      emMinutos(d.espera_s), emMinutos(d.duracao_s), d.avaliacoes, umaCasa(d.nota),
-    ]),
-  ];
-  if (m.avaliacao.porAtendente.length) {
-    linhas.push([], ["Atendente", "Nota média", "Avaliações"]);
-    for (const p of m.avaliacao.porAtendente) linhas.push([p.nome, p.media, p.quantas]);
-  }
-
-  await registrar(req.atendente.id, "exportou_metricas", { detalhe: `Planilha: ${setor.nome}, ${NOMES_PERIODO[dias].toLowerCase()}` });
-  enviarCsv(res, `metricas-${paraNomeDeArquivo(setor.nome)}-${dias}dias-${hojeNoFuso()}.csv`, linhas);
-});
-
-// ---------- Planilha 2: uma linha por conversa que começou no período ----------
-rotasMetricas.get("/conversas.csv", async (req, res) => {
-  const pedido = await periodoESetor(req, res);
-  if (!pedido) return;
-  const { dias, setor } = pedido;
+// As conversas que COMEÇARAM no período, já com os campos da planilha.
+// "select" escolhe CAMPO POR CAMPO o que sai do banco: telefone, nome e mensagens
+// nem chegam a ser lidos (assim não tem como "vazar" na planilha por engano).
+async function conversasDoPeriodo(setor, dias) {
   const [{ inicio }] = await inicioDoPeriodo(dias);
-
-  // "select" escolhe CAMPO POR CAMPO o que sai do banco: telefone, nome e mensagens
-  // nem chegam a ser lidos (assim não tem como "vazar" na planilha por engano)
   const conversas = await prisma.atendimento.findMany({
     where: { setorId: setor.id, criadoEm: { gte: inicio } },
     orderBy: { criadoEm: "asc" },
@@ -326,30 +277,79 @@ rotasMetricas.get("/conversas.csv", async (req, res) => {
       etiquetas: { select: { etiqueta: { select: { nome: true, setorId: true } } } },
     },
   });
-
   const segundos = (de, ate) => (de && ate && ate >= de ? (ate - de) / 1000 : null);
+  return conversas.map((a) => ({
+    id: a.id,
+    inicio: a.criadoEm,
+    setor: setor.nome,
+    perfil: NOMES_PERFIL[a.contato.tipo] ?? "A definir",
+    urgente: a.urgente,
+    atendente: a.atendente?.nome ?? "",
+    esperaMin: emMinutos(segundos(a.aguardandoDesde, a.assumidoEm)),
+    duracaoMin: a.status === "FECHADO" ? emMinutos(segundos(a.assumidoEm, a.fechadoEm)) : null,
+    triagem: NOMES_TRIAGEM[a.triagem ?? "COM_A_IA"],
+    situacao: NOMES_SITUACAO[a.status],
+    // Só as etiquetas do setor (as de outro setor, de antes de transferir, ficam de fora)
+    etiquetas: a.etiquetas.filter((e) => e.etiqueta.setorId === setor.id).map((e) => e.etiqueta.nome).join(", "),
+    avaliacao: a.avaliacao,
+  }));
+}
+
+// Nome do arquivo: diz o que é, de qual setor, período e dia
+const nomeDoArquivo = (tipo, setor, dias, extensao) =>
+  `${tipo}-${paraNomeDeArquivo(setor.nome)}-${dias}dias-${hojeNoFuso()}.${extensao}`;
+
+// ---------- Excel: resumo, por dia, triagem, avaliações e a lista, com gráficos ----------
+rotasMetricas.get("/excel.xlsx", async (req, res) => {
+  const pedido = await periodoESetor(req, res);
+  if (!pedido) return;
+  const { dias, setor } = pedido;
+  const [metricas, porDia, conversas] = await Promise.all([
+    calcularMetricas(setor, dias),
+    metricasPorDia(setor, dias),
+    conversasDoPeriodo(setor, dias),
+  ]);
+  const arquivo = await montarExcelDeMetricas({
+    clinica: dadosDaClinica().nome,
+    setor: setor.nome,
+    periodo: NOMES_PERIODO[dias],
+    geradaEm: dataHora(new Date()),
+    metricas,
+    porDia: porDia.map((d) => ({
+      dia: d.dia, conversas: d.conversas, urgentes: d.urgentes, encerradas: d.encerradas,
+      esperaMin: emMinutos(d.espera_s), duracaoMin: emMinutos(d.duracao_s),
+      avaliacoes: d.avaliacoes, nota: umaCasa(d.nota),
+    })),
+    triagem: Object.entries(NOMES_TRIAGEM).map(([chave, nome]) => ({ nome, quantas: metricas.triagem[chave] })),
+    conversas,
+  });
+
+  await registrar(req.atendente.id, "exportou_metricas", {
+    detalhe: `Excel: ${setor.nome}, ${NOMES_PERIODO[dias].toLowerCase()} (${conversas.length} conversas)`,
+  });
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="${nomeDoArquivo("metricas", setor, dias, "xlsx")}"`);
+  res.send(arquivo);
+});
+
+// ---------- CSV: a lista de conversas (para importar em outros sistemas) ----------
+rotasMetricas.get("/conversas.csv", async (req, res) => {
+  const pedido = await periodoESetor(req, res);
+  if (!pedido) return;
+  const { dias, setor } = pedido;
+  const conversas = await conversasDoPeriodo(setor, dias);
   const linhas = [
     ["Conversa", "Início", "Setor", "Perfil", "Urgente", "Atendente", "Espera (min)", "Duração (min)",
       "Triagem", "Situação", "Etiquetas", "Avaliação"],
-    ...conversas.map((a) => [
-      a.id,
-      dataHora(a.criadoEm),
-      setor.nome,
-      NOMES_PERFIL[a.contato.tipo] ?? "",
-      a.urgente ? "Sim" : "Não",
-      a.atendente?.nome ?? "",
-      emMinutos(segundos(a.aguardandoDesde, a.assumidoEm)),
-      a.status === "FECHADO" ? emMinutos(segundos(a.assumidoEm, a.fechadoEm)) : null,
-      NOMES_TRIAGEM[a.triagem ?? "COM_A_IA"],
-      NOMES_SITUACAO[a.status],
-      // Só as etiquetas do setor (as de outro setor, de antes de transferir, ficam de fora)
-      a.etiquetas.filter((e) => e.etiqueta.setorId === setor.id).map((e) => e.etiqueta.nome).join(", "),
-      a.avaliacao,
+    ...conversas.map((c) => [
+      c.id, dataHora(c.inicio), c.setor, c.perfil, c.urgente ? "Sim" : "Não", c.atendente,
+      c.esperaMin, c.duracaoMin, c.triagem, c.situacao, c.etiquetas, c.avaliacao,
     ]),
   ];
-
   await registrar(req.atendente.id, "exportou_metricas", {
-    detalhe: `Lista de conversas: ${setor.nome}, ${NOMES_PERIODO[dias].toLowerCase()} (${conversas.length})`,
+    detalhe: `Lista de conversas (CSV): ${setor.nome}, ${NOMES_PERIODO[dias].toLowerCase()} (${conversas.length})`,
   });
-  enviarCsv(res, `conversas-${paraNomeDeArquivo(setor.nome)}-${dias}dias-${hojeNoFuso()}.csv`, linhas);
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="${nomeDoArquivo("conversas", setor, dias, "csv")}"`);
+  res.send(montarCsv(linhas));
 });
