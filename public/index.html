@@ -161,6 +161,12 @@
         </div>
       </header>
 
+      <!-- Vendo uma conversa ANTERIOR (aberta pelo drawer): faixa com o caminho de volta -->
+      <div class="aviso-anterior" id="aviso-anterior" hidden>
+        <span>Você está vendo uma conversa anterior deste contato.</span>
+        <button class="botao" id="voltar-atual" type="button">Voltar à conversa atual</button>
+      </div>
+
       <!-- Os balões são criados pelo JS (montarBalao) -->
       <section class="mensagens" id="area_mensagens" hidden></section>
 
@@ -273,6 +279,12 @@
         <div class="drawer__secao">
           <h3>Paciente</h3>
           <dl class="dados" id="drawer-paciente"></dl>
+        </div>
+
+        <div class="drawer__secao">
+          <h3>Conversas anteriores</h3>
+          <!-- Outras conversas do MESMO contato neste setor (script.js → mostrarAnteriores) -->
+          <ul class="anteriores" id="drawer-anteriores"></ul>
         </div>
 
         <!-- Só para administradores (o servidor também confere) -->

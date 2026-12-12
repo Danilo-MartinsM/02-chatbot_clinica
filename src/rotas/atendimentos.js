@@ -9,6 +9,7 @@
 //   GET   /api/atendimentos/contagem           → números das 3 abas (+ naoLidas, para o título da aba)
 //   GET   /api/atendimentos/:id                → dados + resumo (drawer)
 //   GET   /api/atendimentos/:id/mensagens      → a conversa
+//   GET   /api/atendimentos/:id/anteriores     → outras conversas do MESMO contato no MEU setor
 //   POST  /api/atendimentos/:id/mensagens      → atendente responde
 //   PATCH /api/atendimentos/:id/assumir        → EM_ATENDIMENTO, comigo
 //   PATCH /api/atendimentos/:id/devolver       → AGUARDANDO, sem atendente
@@ -333,6 +334,33 @@ rotasAtendimentos.get("/:id", async (req, res) => {
     // Por qual número a conversa chegou (é diferente do setor quando houve transferência)
     numeroEntrada: a.setorEntrada.nome,
   });
+});
+
+// ---------- Conversas anteriores do mesmo contato ----------
+// Para o drawer "Dados": o histórico do contato (mesmo telefone = mesmo Contato) NESTE setor.
+// Só do meu setor: conversas que o contato teve com outros setores não aparecem (cada setor
+// só vê as suas — a mesma regra de todas as outras rotas). As 20 mais recentes.
+// Abrir uma delas usa as rotas de sempre (/:id e /:id/mensagens), que registram quem viu (LGPD).
+rotasAtendimentos.get("/:id/anteriores", async (req, res) => {
+  const a = await buscarDoMeuSetor(req, res);
+  if (!a) return;
+  const lista = await prisma.atendimento.findMany({
+    where: { contatoId: a.contatoId, setorId: req.atendente.setorId, id: { not: a.id } },
+    include: { atendente: true, etiquetas: { include: { etiqueta: true } } },
+    orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
+    take: 20,
+  });
+  res.json(
+    lista.map((x) => ({
+      id: x.id,
+      status: x.status,
+      criadoEm: x.criadoEm,
+      fechadoEm: x.fechadoEm,
+      atendente: x.atendente?.nome ?? null, // quem atendeu (null = só a IA)
+      triagem: x.triagem, // como terminou a triagem da IA
+      etiquetas: etiquetasDoSetor(x),
+    }))
+  );
 });
 
 // ---------- Etiquetas da conversa ----------

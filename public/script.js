@@ -488,8 +488,15 @@ async function carregarContagem() {
   mostrarNumeroNoTitulo(contagem.naoLidas ?? 0);
 }
 
+// Conversa de onde a atendente veio quando abriu uma ANTERIOR pelo drawer (null = não está
+// vendo uma anterior). Guarda o caminho do botão "Voltar à conversa atual".
+let conversaDeOrigem = null;
+
 // irPara: id de uma mensagem para mostrar (a achada pela busca); sem ele, vai para o fim
-function abrirAtendimento(id, { irPara = null } = {}) {
+// deOrigem: veio do drawer "Conversas anteriores" (mostra a faixa com o "Voltar")
+function abrirAtendimento(id, { irPara = null, deOrigem = null } = {}) {
+  conversaDeOrigem = deOrigem; // abriu pela lista (ou voltou): não está mais vendo uma anterior
+  document.querySelector("#aviso-anterior").hidden = !deOrigem;
   // Trocou de conversa: o arquivo escolhido e a gravação eram para a ANTERIOR
   if (id !== atendimentoAberto) {
     limparEnvioPendente();
@@ -652,7 +659,57 @@ async function carregarConversa({ rolarAteOFim = false, focar = false, irPara = 
 
   // --- Drawer ---
   preencherDrawer(atendimento);
+  mostrarAnteriores(id).catch(console.error);
 }
+
+// ---------- Conversas anteriores do mesmo contato (drawer "Dados") ----------
+const NOMES_TRIAGEM = {
+  CONCLUIDA: "triagem concluída",
+  PEDIU_HUMANO: "pediu atendente",
+  URGENTE: "urgência",
+  INTERROMPIDA: "atendente assumiu antes da IA terminar",
+  ERRO_IA: "erro da IA",
+};
+const NOMES_STATUS = { IA_ATENDENDO: "com a IA", AGUARDANDO: "na fila", EM_ATENDIMENTO: "em atendimento" };
+
+async function mostrarAnteriores(id) {
+  const lista = await api(`/api/atendimentos/${id}/anteriores`);
+  if (id !== atendimentoAberto) return; // a atendente já abriu outra enquanto esperávamos
+  const ul = document.querySelector("#drawer-anteriores");
+  ul.replaceChildren();
+  if (lista.length === 0) {
+    ul.appendChild(criarElemento("li", "drawer__ajuda", "Nenhuma outra conversa deste contato no setor."));
+    return;
+  }
+  for (const anterior of lista) {
+    // Um botão por conversa: "03/12/2026 14:20 · com Juliana" / "encerrada · triagem concluída"
+    const li = criarElemento("li", "", "");
+    const botao = criarElemento("button", "anteriores__item", "");
+    botao.type = "button";
+    const quando = formatarDataHora(anterior.criadoEm);
+    const quem = anterior.atendente ? `com ${anterior.atendente}` : "só com a IA";
+    botao.appendChild(criarElemento("strong", "", `${quando} · ${quem}`));
+    const fim = anterior.status === "FECHADO"
+      ? `encerrada em ${formatarDataHora(anterior.fechadoEm)}`
+      : NOMES_STATUS[anterior.status];
+    const triagem = NOMES_TRIAGEM[anterior.triagem];
+    botao.appendChild(criarElemento("span", "anteriores__detalhe", triagem ? `${fim} · ${triagem}` : fim));
+    if (anterior.etiquetas.length) botao.appendChild(montarPilulas(anterior.etiquetas));
+    // Abre a anterior no lugar da atual (o campo fica travado: encerrada = só leitura)
+    botao.addEventListener("click", () => {
+      drawer.classList.remove("drawer--aberto");
+      const origem = conversaDeOrigem ?? atendimentoAberto;
+      // Clicou na própria conversa atual (aparece na lista quando se está vendo uma anterior)? É "voltar".
+      abrirAtendimento(anterior.id, { deOrigem: anterior.id === origem ? null : origem });
+    });
+    li.appendChild(botao);
+    ul.appendChild(li);
+  }
+}
+
+document.querySelector("#voltar-atual").addEventListener("click", () => {
+  if (conversaDeOrigem) abrirAtendimento(conversaDeOrigem);
+});
 
 function preencherDrawer(atendimento) {
   const dados = atendimento.dados; // o que a IA coletou
@@ -1023,6 +1080,8 @@ document.querySelector("#botao-apagar-contato").addEventListener("click", async 
 // Volta a direita para o "Escolha uma conversa"
 function fecharConversa() {
   atendimentoAberto = null;
+  conversaDeOrigem = null;
+  document.querySelector("#aviso-anterior").hidden = true;
   limparEnvioPendente();
   fecharMenuEtiquetas();
   document.querySelector("#conversa-vazia").hidden = false;
