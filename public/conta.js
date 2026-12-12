@@ -50,12 +50,18 @@ document.querySelector("#form-senha").addEventListener("submit", async (evento) 
       method: "POST",
       corpo: { senhaAtual: document.querySelector("#senha-atual").value, senhaNova },
     });
+    // Era senha provisória (primeiro acesso)? Vai direto para o painel.
+    // O servidor já gravou um login novo para ESTE computador, então a pessoa continua logada.
+    // O toast "Senha criada" é mostrado pelo painel (script.js lê este recado do sessionStorage),
+    // porque um toast feito aqui sumiria junto com a página.
+    if (eu.precisaTrocarSenha) {
+      sessionStorage.setItem("toastAoAbrir", "Senha criada");
+      window.location.href = "index.html";
+      return;
+    }
     evento.target.reset(); // limpa os campos
-    document.querySelector("#aviso-trocar").hidden = true;
     msg.hidden = true;
     mostrarToast("Senha trocada! Os logins em outros computadores foram encerrados.");
-    // Era senha provisória? Agora pode usar o painel e (se admin) o resto da página
-    if (eu.precisaTrocarSenha) setTimeout(() => window.location.reload(), 1200);
   } catch (erro) {
     mostrarMsg(msg, erro.message, true);
   }
@@ -614,6 +620,11 @@ async function iniciar() {
   eu = await api("/api/eu");
   document.querySelector("#conta-quem").textContent = `${eu.nome} (${eu.usuario}) · ${eu.setor}`;
   if (eu.precisaTrocarSenha) {
+    // Primeiro acesso: a página vira só o cartão "Crie sua senha", no meio da tela (ver style.css)
+    document.body.classList.add("conta--primeiro-acesso");
+    document.querySelector("#senha-titulo").textContent = "Crie sua senha";
+    document.querySelector("#senha-botao").textContent = "Criar senha";
+    document.querySelector('label[for="senha-atual"]').textContent = "Senha provisória (a que você recebeu)";
     document.querySelector("#aviso-trocar").hidden = false;
     document.querySelector("#link-voltar").hidden = true; // primeiro troca a senha
   }

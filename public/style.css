@@ -846,6 +846,70 @@ a.lateral__sair {
   max-width: 598px;
 }
 
+/* ---------- Cartão "Minha senha" ----------
+   Do tamanho do formulário e centralizado (antes ocupava a largura toda,
+   com o formulário espremido à esquerda e um vazio enorme à direita) */
+.cartao--senha {
+  max-width: 520px;
+  margin-inline: auto;
+}
+
+.cartao--senha .formulario {
+  max-width: none; /* os campos ocupam a largura do cartão */
+}
+
+.cartao--senha .aviso {
+  margin: 0 0 18px;
+}
+
+/* Logo e nome da clínica: só no primeiro acesso (regra mais abaixo) */
+.cartao__marca {
+  display: none;
+}
+
+/* ---------- Primeiro acesso (senha provisória) ----------
+   O conta.js põe "conta--primeiro-acesso" no <body>. Aí a página fica igual
+   ao login: fundo verde-claro e um cartão estreito no meio da tela. */
+.conta--primeiro-acesso {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background-color: var(--verde-claro);
+}
+
+/* O cabeçalho largo "Conta e administração" não faz sentido aqui */
+.conta--primeiro-acesso .conta__topo {
+  display: none;
+}
+
+.conta--primeiro-acesso .conta {
+  width: 100%;
+  max-width: 460px;
+  padding: 0;
+}
+
+.conta--primeiro-acesso .cartao--senha {
+  margin: 0;
+  padding: 32px;
+  box-shadow: 0 4px 16px var(--sombra-media);
+}
+
+.conta--primeiro-acesso .cartao__marca {
+  display: block;
+  margin-bottom: 14px;
+  text-align: center;
+}
+
+.conta--primeiro-acesso .cartao__marca .login__titulo {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.conta--primeiro-acesso .cartao--senha h2 {
+  text-align: center;
+}
+
 /* Formulário com os campos lado a lado (quebra a linha se faltar espaço) */
 .formulario--linha {
   flex-direction: row;

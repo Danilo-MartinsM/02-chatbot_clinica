@@ -29,14 +29,20 @@
     </header>
 
     <main class="conta">
-      <!-- Aviso de troca obrigatória (senha provisória criada pelo admin) -->
-      <p class="aviso" id="aviso-trocar" hidden>
-        Sua senha é provisória. Crie uma senha nova para continuar.
-      </p>
-
       <!-- ---------- Minha senha (todas) ---------- -->
-      <section class="cartao">
-        <h2>Minha senha</h2>
+      <!-- No PRIMEIRO ACESSO (senha provisória) o conta.js põe a classe "conta--primeiro-acesso"
+           no <body>: aí este cartão vira um cartão estreito no meio da tela, igual ao login. -->
+      <section class="cartao cartao--senha" id="secao-senha">
+        <!-- Logo e nome da clínica: só aparecem no primeiro acesso (o CSS esconde no resto) -->
+        <div class="cartao__marca">
+          <img class="login__logo" data-clinica-logo hidden alt="" />
+          <p class="login__titulo" data-clinica-nome>Atendimento</p>
+        </div>
+        <h2 id="senha-titulo">Minha senha</h2>
+        <!-- Aviso de troca obrigatória (senha provisória criada pelo admin) -->
+        <p class="aviso" id="aviso-trocar" hidden>
+          Sua senha é provisória. Crie uma senha nova para continuar.
+        </p>
         <form class="formulario" id="form-senha">
           <label for="senha-atual">Senha atual</label>
           <input class="login__campo" type="password" id="senha-atual" autocomplete="current-password" required />
@@ -45,7 +51,7 @@
           <label for="senha-repetir">Repita a senha nova</label>
           <input class="login__campo" type="password" id="senha-repetir" autocomplete="new-password" required />
           <p class="formulario__msg" id="senha-msg" hidden></p>
-          <button class="botao botao--principal" type="submit">Trocar senha</button>
+          <button class="botao botao--principal" type="submit" id="senha-botao">Trocar senha</button>
         </form>
       </section>
 

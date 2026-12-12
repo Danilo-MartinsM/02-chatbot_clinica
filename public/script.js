@@ -1663,6 +1663,12 @@ window.addEventListener("resize", () => mudarLargura(lateral.offsetWidth));
 // ============================================================
 async function iniciar() {
   eu = await api("/api/eu"); // se não tiver login, o api() manda para login.html
+  // Recado deixado por outra página antes de vir para cá (ex.: "Senha criada", do conta.js)
+  const recado = sessionStorage.getItem("toastAoAbrir");
+  if (recado) {
+    sessionStorage.removeItem("toastAoAbrir"); // mostra uma vez só
+    mostrarToast(recado);
+  }
   // Só mostra 📎 e 🎤 se o WhatsApp ligado consegue enviar arquivos
   botaoAnexar.hidden = botaoGravar.hidden = !eu.recursos?.anexos;
   const rotuloProvedor = { web: "WhatsApp: teste por QR Code", meta: "WhatsApp: API da Meta", twilio: "WhatsApp: Twilio" };
