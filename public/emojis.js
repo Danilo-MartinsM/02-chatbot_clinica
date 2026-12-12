@@ -80,6 +80,8 @@
   }
 
   function abrir() {
+    // Segunda proteção: campo travado (conversa que não é minha) não abre a caixa
+    if (botao.disabled || campo.disabled) return;
     desenhar();
     caixa.hidden = false;
     botao.setAttribute("aria-expanded", "true");
@@ -95,6 +97,7 @@
 
   // Coloca o emoji onde o cursor está (ou no lugar do texto selecionado)
   function inserir(emoji) {
+    if (campo.disabled) return; // a conversa travou enquanto a caixa estava aberta
     const inicio = campo.selectionStart ?? campo.value.length;
     const fim = campo.selectionEnd ?? campo.value.length;
     campo.setRangeText(emoji, inicio, fim, "end"); // "end" = cursor logo depois do emoji

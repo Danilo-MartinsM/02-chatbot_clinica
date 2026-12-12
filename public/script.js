@@ -40,6 +40,7 @@ const botaoEnviar = formEnvio.querySelector('button[type="submit"]');
 const botaoRespostas = document.querySelector("#botao-respostas");
 const botaoAnexar = document.querySelector("#botao-anexar");
 const botaoGravar = document.querySelector("#botao-gravar");
+const botaoEmoji = document.querySelector("#botao-emoji"); // 😊 (a caixinha é do emojis.js)
 const entradaArquivo = document.querySelector("#arquivo-anexo");
 const listaRespostas = document.querySelector("#lista-respostas");
 
@@ -578,6 +579,13 @@ async function carregarConversa({ rolarAteOFim = false, focar = false } = {}) {
   botaoRespostas.disabled = !comigo;
   botaoAnexar.disabled = !comigo || gravando();
   botaoGravar.disabled = !comigo || gravando();
+  // 😊 segue a mesma trava: conversa de outra atendente (ou não assumida) não recebe emoji
+  botaoEmoji.disabled = !comigo;
+  if (!comigo) {
+    // A caixinha de emojis estava aberta quando a conversa travou/trocou? Fecha.
+    document.querySelector("#caixa-emojis").hidden = true;
+    botaoEmoji.setAttribute("aria-expanded", "false");
+  }
   if (!comigo) tirarAnexoPendente();
   if (!comigo) listaRespostas.hidden = true;
   if (comigo) campoEnvio.placeholder = "Escreva uma mensagem (/ para respostas rápidas; Enter envia)";

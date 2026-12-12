@@ -169,3 +169,18 @@ test("CONTATO: reação, edição e 'apagar para todos' feitos no celular aparec
 test("NOME DA ATENDENTE: no WhatsApp o nome vem em negrito numa linha e o texto na linha de baixo", () => {
   assert.equal(comNomeDaAtendente("Juliana", "Bom dia!"), "*Juliana:*\nBom dia!");
 });
+
+test("TRAVA: quem não assumiu a conversa não consegue enviar mensagem (403) e nada é salvo", async () => {
+  const fernanda = await entrar(url, "fernanda");
+  const juliana = await entrar(url, "juliana"); // mesmo setor, mas a conversa é da Fernanda
+  const { a } = await conversaComigo(fernanda);
+  const antes = await prisma.mensagem.count({ where: { atendimentoId: a.id } });
+
+  const r = await pedido(url, `/api/atendimentos/${a.id}/mensagens`, {
+    metodo: "POST",
+    cookie: juliana,
+    corpo: { texto: "😊 tentando responder a conversa da colega" },
+  });
+  assert.equal(r.status, 403);
+  assert.equal(await prisma.mensagem.count({ where: { atendimentoId: a.id } }), antes);
+});
