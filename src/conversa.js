@@ -52,6 +52,15 @@ function naFila(chave, tarefa) {
   return atual;
 }
 
+// Texto que o CONTATO recebe no WhatsApp quando a atendente escreve:
+// o nome em negrito numa linha e a mensagem na linha de baixo (o "\n" é o "enter").
+//   comNomeDaAtendente("Juliana", "Bom dia!")  →  "*Juliana:*\nBom dia!"
+// O painel continua mostrando só o texto: isto vale apenas para o que é ENVIADO
+// (mensagem, legenda de foto/arquivo, edição) e para o simulador.
+export function comNomeDaAtendente(nome, texto) {
+  return `*${nome}:*\n${texto}`;
+}
+
 // Espera TODAS as filas terminarem (usado pelos testes: antes de limpar o banco,
 // garante que nenhuma mensagem ainda está sendo processada "em segundo plano")
 export async function aguardarFilas() {
@@ -282,8 +291,8 @@ export async function enviarMensagemDaAtendente(atendimento, atendente, texto, o
       encaminhada: Boolean(opcoes.encaminhada),
     },
   });
-  // No WhatsApp, a mensagem sai com o nome da atendente em negrito
-  await enviarERegistrar(atendimento, mensagem, `*${atendente.nome}:* ${texto}`, opcoes);
+  // No WhatsApp, a mensagem sai com o nome da atendente em negrito (comNomeDaAtendente)
+  await enviarERegistrar(atendimento, mensagem, comNomeDaAtendente(atendente.nome, texto), opcoes);
   emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
   return mensagem;
 }
@@ -319,7 +328,7 @@ export async function enviarAnexoDaAtendente(atendimento, atendente, anexo, lege
     },
   });
   // A legenda sai com o nome da atendente, como nas mensagens de texto
-  await enviarERegistrar(atendimento, mensagem, legenda ? `*${atendente.nome}:* ${legenda}` : "", opcoes);
+  await enviarERegistrar(atendimento, mensagem, legenda ? comNomeDaAtendente(atendente.nome, legenda) : "", opcoes);
   emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
   return mensagem;
 }
@@ -353,7 +362,7 @@ export async function reagirComoAtendente(atendimento, mensagem, atendente, emoj
 // Editar o texto de uma mensagem da atendente (o nome em negrito continua na frente)
 export async function editarMensagemDaAtendente(atendimento, mensagem, atendente, texto) {
   const numero = await numeroDeEntrada(atendimento);
-  await noWhatsapp(atendimento, mensagem, (idExterno) => editar(numero, idExterno, `*${atendente.nome}:* ${texto}`));
+  await noWhatsapp(atendimento, mensagem, (idExterno) => editar(numero, idExterno, comNomeDaAtendente(atendente.nome, texto)));
   await prisma.mensagem.update({ where: { id: mensagem.id }, data: { texto, editadaEm: new Date() } });
   emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
 }

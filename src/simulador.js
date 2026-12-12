@@ -7,7 +7,7 @@
 // ============================================================
 import express, { Router } from "express";
 import { prisma } from "./db.js";
-import { receberMensagemDoContato } from "./conversa.js";
+import { receberMensagemDoContato, comNomeDaAtendente } from "./conversa.js";
 import { TAMANHO_MAXIMO } from "./anexos.js";
 
 export const rotasSimulador = Router();
@@ -62,7 +62,7 @@ rotasSimulador.get("/conversa", async (req, res) => {
       // Apagada para todos: no celular do contato some (fica só o aviso, como no WhatsApp)
       texto: m.apagadaEm
         ? "🚫 Mensagem apagada"
-        : (m.remetente === "ATENDENTE" && m.texto ? `*${m.atendente?.nome}:* ${m.texto}` : m.texto) +
+        : (m.remetente === "ATENDENTE" && m.texto ? comNomeDaAtendente(m.atendente?.nome, m.texto) : m.texto) +
           (m.editadaEm ? " (editada)" : ""),
       enviadaEm: m.enviadaEm,
       tipo: m.tipo,

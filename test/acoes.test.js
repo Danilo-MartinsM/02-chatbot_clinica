@@ -6,7 +6,7 @@ import "./usar-provedor-web.js"; // tem que ser o 1º import (veja o arquivo)
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { prepararBanco, ligarServidor, pedido, entrar, prisma } from "./ajuda.js";
-import { reacaoDoContato, edicaoDoContato, apagadaPeloContato } from "../src/conversa.js";
+import { reacaoDoContato, edicaoDoContato, apagadaPeloContato, comNomeDaAtendente } from "../src/conversa.js";
 
 let url, fechar;
 before(async () => ({ url, fechar } = await ligarServidor()));
@@ -164,4 +164,8 @@ test("CONTATO: reação, edição e 'apagar para todos' feitos no celular aparec
   msgs = await lista(fernanda, a);
   assert.equal(msgs.find((m) => m.id === minha.id).texto, "Olá, em que posso ajudar?");
   assert.equal(msgs.find((m) => m.id === doContato.id).apagada, true);
+});
+
+test("NOME DA ATENDENTE: no WhatsApp o nome vem em negrito numa linha e o texto na linha de baixo", () => {
+  assert.equal(comNomeDaAtendente("Juliana", "Bom dia!"), "*Juliana:*\nBom dia!");
 });
