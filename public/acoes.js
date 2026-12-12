@@ -30,10 +30,12 @@ function montarCitacao(citada) {
   return caixa;
 }
 
-function irParaMensagem(id) {
+// suave: false = pula direto (usado pela busca: a conversa acabou de abrir e pode se
+// atualizar sozinha logo em seguida; com a rolagem suave ainda andando, ela voltaria para o fim)
+function irParaMensagem(id, { suave = true } = {}) {
   const balao = areaMensagens.querySelector(`.balao[data-id="${id}"]`);
   if (!balao) return mostrarToast("A mensagem original não está nesta conversa.", "info");
-  balao.scrollIntoView({ behavior: "smooth", block: "center" });
+  balao.scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "center" });
   balao.classList.add("balao--destaque"); // pisca para a pessoa achar
   setTimeout(() => balao.classList.remove("balao--destaque"), 1600);
 }

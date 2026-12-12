@@ -232,7 +232,11 @@ function montarItem(atendimento) {
 
   // Linha do meio: prévia da última mensagem + bolinha verde com quantas não foram lidas
   const linhaPrevia = criarElemento("div", "conversa-item__linha", "");
-  linhaPrevia.appendChild(criarElemento("span", "conversa-item__previa", textoDaPrevia(atendimento.ultima)));
+  // Na aba Busca, se a conversa foi achada pelo TEXTO de uma mensagem, mostra o trecho
+  // dessa mensagem (com o termo destacado) no lugar da última mensagem
+  linhaPrevia.appendChild(
+    atendimento.encontrada ? montarTrechoAchado(atendimento.encontrada) : criarElemento("span", "conversa-item__previa", textoDaPrevia(atendimento.ultima))
+  );
   if (atendimento.naoLidas > 0) {
     const n = atendimento.naoLidas;
     const bolinha = criarElemento("span", "conversa-item__nao-lidas", n > 99 ? "99+" : String(n));
@@ -247,10 +251,23 @@ function montarItem(atendimento) {
   item.appendChild(corpo);
 
   // NOVO (tarefa 2.8): clicar no item abre a conversa na direita
+  // (Achada pelo texto? Abre e rola até a mensagem encontrada, que pisca.)
   item.addEventListener("click", function () {
-    abrirAtendimento(atendimento.id);
+    abrirAtendimento(atendimento.id, { irPara: atendimento.encontrada?.mensagemId });
   });
   return item;
+}
+
+// O trecho da mensagem achada pela busca: "…consulta da [Maria] é amanhã"
+// O termo vai dentro de <mark> (marca-texto). Montamos com textContent, pedaço por pedaço:
+// nunca innerHTML com o texto da mensagem (o contato poderia escrever HTML de propósito).
+function montarTrechoAchado(encontrada) {
+  const trecho = criarElemento("span", "conversa-item__previa", "");
+  if (encontrada.nota) trecho.appendChild(criarElemento("span", "trecho__nota", "Nota interna · "));
+  trecho.appendChild(document.createTextNode(encontrada.antes));
+  trecho.appendChild(criarElemento("mark", "trecho__achado", encontrada.achado));
+  trecho.appendChild(document.createTextNode(encontrada.depois));
+  return trecho;
 }
 
 function mostrarLista(lista) {
@@ -420,17 +437,32 @@ async function buscarEDesenharLista() {
     if (texto.length < 2) {
       listaConversas.innerHTML = "";
       listaConversas.appendChild(
-        criarElemento("li", "lista__vazia", "Digite pelo menos 2 letras: nome, telefone ou paciente.")
+        criarElemento("li", "lista__vazia", "Digite pelo menos 2 letras: nome, telefone, paciente ou texto de uma mensagem.")
       );
       return;
     }
+    // Busca as páginas 1 até a que a atendente já abriu com "Ver mais resultados"
+    // (assim, quando a lista se atualiza sozinha, os resultados de baixo não somem).
     // encodeURIComponent: deixa o texto seguro dentro do endereço (espaços, acentos...)
-    const { itens, temMais } = await api(`/api/atendimentos/busca?texto=${encodeURIComponent(texto)}`);
+    let itens = [];
+    let temMais = false;
+    for (let pagina = 1; pagina <= paginasDaBusca; pagina++) {
+      const resposta = await api(`/api/atendimentos/busca?texto=${encodeURIComponent(texto)}&pagina=${pagina}`);
+      itens = itens.concat(resposta.itens);
+      temMais = resposta.temMais;
+      if (!temMais) break;
+    }
     mostrarLista(itens);
     if (temMais) {
-      listaConversas.appendChild(
-        criarElemento("li", "lista__vazia", "Mostrando as 30 mais recentes. Escreva mais para filtrar.")
-      );
+      const linha = criarElemento("li", "lista__mais", "");
+      const botao = criarElemento("button", "botao", "Ver mais resultados");
+      botao.type = "button";
+      botao.addEventListener("click", () => {
+        paginasDaBusca += 1;
+        carregarLista().catch(console.error);
+      });
+      linha.appendChild(botao);
+      listaConversas.appendChild(linha);
     }
     return;
   }
@@ -451,7 +483,8 @@ async function carregarContagem() {
   }
 }
 
-function abrirAtendimento(id) {
+// irPara: id de uma mensagem para mostrar (a achada pela busca); sem ele, vai para o fim
+function abrirAtendimento(id, { irPara = null } = {}) {
   // Trocou de conversa: o arquivo escolhido e a gravação eram para a ANTERIOR
   if (id !== atendimentoAberto) {
     limparEnvioPendente();
@@ -466,7 +499,7 @@ function abrirAtendimento(id) {
   document.body.classList.add("com-conversa");
   // Marca o item aberto na lista ("apaga todas, acende a clicada")
   carregarLista();
-  carregarConversa({ rolarAteOFim: true, focar: true });
+  carregarConversa({ rolarAteOFim: !irPara, focar: true, irPara });
 }
 
 // Põe o cursor onde a atendente vai usar: no campo de mensagem (se a conversa é dela)
@@ -486,7 +519,7 @@ function focarParaResponder() {
   else if (!botaoAssumir.hidden) botaoAssumir.focus({ preventScroll: true });
 }
 
-async function carregarConversa({ rolarAteOFim = false, focar = false } = {}) {
+async function carregarConversa({ rolarAteOFim = false, focar = false, irPara = null } = {}) {
   if (!atendimentoAberto) return;
   // Guardamos QUAL conversa estamos carregando: enquanto os pedidos vão e voltam,
   // a atendente pode clicar em outra (ou a conversa pode ser fechada/transferida).
@@ -607,6 +640,8 @@ async function carregarConversa({ rolarAteOFim = false, focar = false } = {}) {
   if (rolarAteOFim || estavaNoFim) areaMensagens.scrollTop = areaMensagens.scrollHeight;
   // Acabou de abrir a conversa (clique na lista)? Cursor pronto para digitar
   if (focar) focarParaResponder();
+  // Veio da busca pelo texto? Rola até a mensagem achada e faz ela piscar (acoes.js)
+  if (irPara) irParaMensagem(irPara, { suave: false });
 
   // --- Drawer ---
   preencherDrawer(atendimento);
@@ -727,8 +762,10 @@ soMinhas.addEventListener("change", () => {
 // Busca: espera a pessoa parar de digitar (300 ms) antes de buscar.
 // Isso se chama "debounce": evita um pedido ao servidor a cada letra.
 let esperaBusca;
+let paginasDaBusca = 1; // quantas páginas de resultados estão na tela (30 por página)
 campoBusca.addEventListener("input", () => {
   clearTimeout(esperaBusca);
+  paginasDaBusca = 1; // termo novo: volta para a 1ª página
   esperaBusca = setTimeout(() => carregarLista().catch(console.error), 300);
 });
 formBusca.addEventListener("submit", (evento) => {

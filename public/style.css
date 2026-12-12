@@ -264,6 +264,30 @@ body {
 
 /* Conversa com não lidas: nome, prévia e hora em destaque até alguém abrir */
 .conversa-item--nao-lida .conversa-item__nome,
+/* Busca pelo texto: o termo achado dentro do trecho, como marca-texto.
+   Amarelo claro + texto amarelo-escuro (o mesmo par da etiqueta "aguardando QR Code",
+   com contraste conferido nos dois temas). */
+.trecho__achado {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--amarelo-claro);
+  color: var(--amarelo-texto);
+  font-weight: 600;
+}
+
+/* "Nota interna · " antes do trecho, quando a mensagem achada é uma nota da equipe */
+.trecho__nota {
+  font-style: italic;
+}
+
+/* "Ver mais resultados" no fim da busca */
+.lista__mais {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  list-style: none;
+}
+
 .conversa-item--nao-lida .conversa-item__previa {
   font-weight: 700;
   color: var(--texto);

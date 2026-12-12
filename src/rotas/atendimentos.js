@@ -4,7 +4,8 @@
 //
 //   GET   /api/atendimentos?status=AGUARDANDO  → lista de uma aba
 //         (&minhas=1 → só as que EU assumi; usado em "Atendendo")
-//   GET   /api/atendimentos/busca?texto=maria  → busca em TODAS (abertas e resolvidas)
+//   GET   /api/atendimentos/busca?texto=maria  → busca em TODAS (abertas e resolvidas),
+//         pelo nome/telefone/paciente E pelo texto das mensagens (&pagina=2 → mais resultados)
 //   GET   /api/atendimentos/contagem           → números das 3 abas
 //   GET   /api/atendimentos/:id                → dados + resumo (drawer)
 //   GET   /api/atendimentos/:id/mensagens      → a conversa
@@ -22,6 +23,7 @@
 // ============================================================
 import express, { Router } from "express";
 import { prisma } from "../db.js";
+import { COM_ACENTO, SEM_ACENTO, padraoParaLike, trechoComTermo } from "../trecho.js";
 import { emitir } from "../eventos.js";
 import { enviarMensagemDaAtendente, enviarAnexoDaAtendente, transferirAtendimento } from "../conversa.js";
 import { TAMANHO_MAXIMO } from "../anexos.js";
@@ -180,26 +182,76 @@ function filtroDeBusca(busca) {
   };
 }
 
+// ---------- Busca pelo TEXTO das mensagens ----------
+// Acha as conversas do setor com alguma mensagem que contém o termo, sem diferenciar
+// maiúsculas nem acentos ("joao" acha "João"). Devolve, por conversa, a mensagem
+// MAIS RECENTE que combina (é ela que o painel mostra e para onde rola ao abrir).
+//
+// Por que SQL "na mão" ($queryRaw)? O Prisma não sabe comparar sem acento. O translate()
+// do PostgreSQL troca cada letra acentuada pela sem acento (a MESMA lista do trecho.js) e o
+// ILIKE compara sem diferenciar maiúsculas. Os valores entram como ${...} do $queryRaw:
+// viram parâmetros separados (nunca colados no SQL), o que impede "SQL injection".
+//
+// Entram as notas internas (SISTEMA): a equipe também procura por elas (o painel marca
+// "Nota interna"). Mensagens apagadas ficam de fora: no painel elas não mostram o texto.
+// LIMITE: no máximo 300 conversas por busca (termo muito comum, ex. "bom dia").
+const LIMITE_BUSCA_TEXTO = 300;
+async function buscarNoTextoDasMensagens(setorId, termo) {
+  return prisma.$queryRaw`
+    SELECT DISTINCT ON (m."atendimentoId")
+           m."id", m."atendimentoId", m."texto", m."remetente"
+      FROM "Mensagem" m
+      JOIN "Atendimento" a ON a."id" = m."atendimentoId"
+     WHERE a."setorId" = ${setorId}
+       AND m."apagadaEm" IS NULL
+       AND m."texto" IS NOT NULL
+       AND translate(m."texto", ${COM_ACENTO}, ${SEM_ACENTO}) ILIKE ${padraoParaLike(termo)} ESCAPE '!'
+     ORDER BY m."atendimentoId", m."enviadaEm" DESC
+     LIMIT ${LIMITE_BUSCA_TEXTO}`;
+}
+
 // ---------- Busca em todas as conversas (abertas e resolvidas) ----------
-// GET /api/atendimentos/busca?texto=maria → as 30 mais recentes que combinam
+// GET /api/atendimentos/busca?texto=maria&pagina=1 → 30 por página, as mais recentes primeiro.
+// Acha pelo nome/telefone/paciente (filtroDeBusca) OU pelo texto das mensagens.
+// Quem veio pelo texto ganha "encontrada": o trecho da mensagem com o termo, para o painel
+// mostrar no lugar da prévia (e o id, para rolar até ela ao abrir).
 rotasAtendimentos.get("/busca", async (req, res) => {
   const texto = String(req.query.texto ?? "").trim();
   if (texto.length < 2) return res.json({ itens: [], temMais: false }); // 1 letra acharia quase tudo
+  const pagina = Math.max(Number(req.query.pagina) || 1, 1);
   const POR_PAGINA = 30;
+
+  const noTexto = await buscarNoTextoDasMensagens(req.atendente.setorId, texto);
+  const achadaPorConversa = new Map(noTexto.map((m) => [m.atendimentoId, m]));
+
   const lista = await prisma.atendimento.findMany({
-    where: { setorId: req.atendente.setorId, ...filtroDeBusca(texto) },
+    where: {
+      setorId: req.atendente.setorId, // só o MEU setor (a mesma regra das outras listas)
+      OR: [...filtroDeBusca(texto).OR, { id: { in: [...achadaPorConversa.keys()] } }],
+    },
     include: { ...INCLUIR_NA_LISTA, paciente: true },
-    orderBy: { criadoEm: "desc" },
-    take: POR_PAGINA + 1,
+    orderBy: [{ criadoEm: "desc" }, { id: "desc" }], // o id desempata (paginação estável)
+    skip: (pagina - 1) * POR_PAGINA,
+    take: POR_PAGINA + 1, // 1 a mais só para saber se existe próxima página
   });
-  registrar(req.atendente.id, "buscou_historico", { detalhe: `${lista.length} resultado(s)` });
+  if (pagina === 1) registrar(req.atendente.id, "buscou_historico", { detalhe: `${lista.length} resultado(s)` });
   res.json({
-    itens: lista.slice(0, POR_PAGINA).map((a) => ({
-      ...paraLista(a),
-      // Resolvida: mostra quando encerrou; aberta: há quanto tempo está na fila
-      desde: a.status === "FECHADO" ? a.fechadoEm : a.aguardandoDesde ?? a.criadoEm,
-      paciente: a.paciente?.nome ?? a.dadosColetados?.nomePaciente ?? null,
-    })),
+    itens: lista.slice(0, POR_PAGINA).map((a) => {
+      const achada = achadaPorConversa.get(a.id);
+      return {
+        ...paraLista(a),
+        // Resolvida: mostra quando encerrou; aberta: há quanto tempo está na fila
+        desde: a.status === "FECHADO" ? a.fechadoEm : a.aguardandoDesde ?? a.criadoEm,
+        paciente: a.paciente?.nome ?? a.dadosColetados?.nomePaciente ?? null,
+        encontrada: achada
+          ? {
+              mensagemId: achada.id,
+              nota: achada.remetente === "SISTEMA", // nota interna da equipe
+              ...trechoComTermo(achada.texto, texto), // { antes, achado, depois }
+            }
+          : null,
+      };
+    }),
     temMais: lista.length > POR_PAGINA,
   });
 });
