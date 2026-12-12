@@ -250,6 +250,50 @@ async function carregar() {
   desenharAvaliacoes(m.avaliacao);
 }
 
+// ---------- Baixar planilhas (CSV) ----------
+// Pedimos o arquivo com fetch (e não abrindo o link direto) para poder mostrar o ERRO
+// num aviso, em vez de trocar a página por uma tela com o texto do erro.
+async function baixarPlanilha(botao, arquivo) {
+  const consulta = new URLSearchParams({ dias: filtroDias.value });
+  if (!filtroSetor.closest("label").hidden) consulta.set("setorId", filtroSetor.value);
+  const textoOriginal = botao.textContent;
+  botao.disabled = true;
+  botao.textContent = "Preparando…";
+  try {
+    const resposta = await fetch(`/api/metricas/${arquivo}?${consulta}`);
+    if (resposta.status === 401) {
+      window.location.href = "login.html";
+      return;
+    }
+    if (!resposta.ok) throw new Error((await resposta.json().catch(() => ({}))).erro || "Não foi possível baixar.");
+    // O nome do arquivo vem do servidor (ex.: metricas-central-7dias-2026-12-12.csv)
+    const nome =
+      resposta.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] ?? arquivo;
+    // Blob = o arquivo na memória; o link "invisível" com download= faz o navegador salvar
+    const endereco = URL.createObjectURL(await resposta.blob());
+    const link = criarElemento("a");
+    link.href = endereco;
+    link.download = nome;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(endereco), 1000); // libera a memória
+    if (typeof mostrarToast === "function") mostrarToast(`Planilha baixada: ${nome}`);
+  } catch (erro) {
+    if (typeof mostrarToast === "function") mostrarToast(erro.message, "erro");
+  } finally {
+    botao.disabled = false;
+    botao.textContent = textoOriginal;
+  }
+}
+
+document.querySelector("#baixar-planilha").addEventListener("click", (e) =>
+  baixarPlanilha(e.currentTarget, "planilha.csv")
+);
+document.querySelector("#baixar-conversas").addEventListener("click", (e) =>
+  baixarPlanilha(e.currentTarget, "conversas.csv")
+);
+
 filtroDias.addEventListener("change", carregar);
 filtroSetor.addEventListener("change", carregar);
 

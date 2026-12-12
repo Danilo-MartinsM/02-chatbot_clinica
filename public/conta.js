@@ -723,7 +723,7 @@ const NOMES_ACOES = {
   assumiu: "Assumiu o atendimento",
   devolveu: "Devolveu para a fila",
   encerrou: "Encerrou o atendimento",
-  transferiu: "Transferiu para outro setor",
+  transferiu: "Transferiu a conversa",
   editou_mensagem: "Editou uma mensagem",
   apagou_mensagem: "Apagou uma mensagem para todos",
   encaminhou: "Encaminhou mensagens",
@@ -742,6 +742,10 @@ const NOMES_ACOES = {
   exportou_dados_contato: "Exportou dados de um contato (LGPD)",
   apagou_dados_contato: "Apagou dados de um contato (LGPD)",
   limpeza_automatica: "Limpeza automática (prazo de guarda)",
+  exportou_metricas: "Baixou planilha de métricas",
+  criou_etiqueta: "Criou etiqueta",
+  editou_etiqueta: "Alterou etiqueta",
+  apagou_etiqueta: "Apagou etiqueta",
 };
 
 async function carregarRegistros() {

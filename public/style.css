@@ -1578,6 +1578,14 @@ textarea.login__campo {
   margin: 0;
 }
 
+/* Botões de baixar planilha: no fim da linha dos filtros (e embaixo deles, no celular) */
+.filtros__baixar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-left: auto;
+}
+
 /* --- Quadros com um número grande --- */
 .numeros {
   display: grid;

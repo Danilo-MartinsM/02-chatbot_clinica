@@ -42,6 +42,13 @@
         <label id="filtro-setor-rotulo" hidden>Setor
           <select class="login__campo" id="filtro-setor"></select>
         </label>
+        <!-- Baixam o período e o setor escolhidos acima (metricas.js → baixarPlanilha) -->
+        <div class="filtros__baixar">
+          <button class="botao" type="button" id="baixar-planilha"
+            title="Os números do período e uma linha por dia (abre no Excel)">Baixar planilha (CSV)</button>
+          <button class="botao" type="button" id="baixar-conversas"
+            title="Uma linha por conversa: setor, perfil, atendente, tempos, etiquetas e nota. Sem telefone, nome ou mensagens.">Baixar lista de conversas (CSV)</button>
+        </div>
       </div>
 
       <section class="cartao">
