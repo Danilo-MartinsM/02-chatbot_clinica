@@ -461,6 +461,8 @@ function abrirAtendimento(id) {
     mostrarEsqueleto(areaMensagens, "mensagens");
   }
   atendimentoAberto = id;
+  // Celular/tablet: a conversa passa a ocupar a tela (o CSS só usa esta classe abaixo de 900 px)
+  document.body.classList.add("com-conversa");
   // Marca o item aberto na lista ("apaga todas, acende a clicada")
   carregarLista();
   carregarConversa({ rolarAteOFim: true });
@@ -953,7 +955,14 @@ function fecharConversa() {
   areaMensagens.hidden = true;
   formEnvio.hidden = true;
   drawer.classList.remove("drawer--aberto");
+  document.body.classList.remove("com-conversa"); // celular: volta a mostrar a lista
 }
+
+// "← Voltar" (só aparece no celular/tablet): fecha a conversa e mostra a lista de novo
+document.querySelector("#botao-voltar").addEventListener("click", () => {
+  fecharConversa();
+  carregarLista().catch(console.error); // tira o destaque da conversa que estava aberta
+});
 
 // Envio (tarefa 2.4): agora manda para o servidor, que salva e envia no WhatsApp
 formEnvio.addEventListener("submit", async function (evento) {

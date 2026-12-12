@@ -584,10 +584,22 @@ body {
   opacity: 0.9;
 }
 
+/* O topo da lateral é verde-escuro (nos dois temas) e o logo da clínica também tem verde
+   escuro: um "cartão" branco arredondado atrás dele não deixa o logo sumir no fundo */
 .marca__logo {
-  max-width: 120px;
-  max-height: 32px;
+  max-width: 160px;
+  max-height: 44px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--branco);
   object-fit: contain;
+}
+
+/* Login no modo escuro: o mesmo cartão branco (no claro o fundo do cartão já é branco) */
+:root[data-tema="escuro"] .login__logo {
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--branco);
 }
 
 .marca__logo[hidden] {
@@ -2567,5 +2579,143 @@ textarea.login__campo {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================
+   CELULAR E TABLET (telas com menos de 900 px de largura)
+   O painel vira UMA tela de cada vez, como no WhatsApp do celular:
+   - sem conversa aberta: só a lista;
+   - com conversa aberta (o script.js põe a classe "com-conversa" no <body>): só a conversa,
+     com o botão "← Voltar" no topo.
+   "dvh" = altura da tela que SOBRA (desconta as barras do navegador e o teclado do celular).
+   ============================================================ */
+
+/* No computador o "← Voltar" não aparece */
+.botao--voltar {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  body {
+    height: 100dvh;
+  }
+
+  /* A lista ocupa a largura toda. O !important vence a largura que a divisória
+     coloca pelo JavaScript (que só faz sentido no computador). */
+  .lateral {
+    width: 100% !important;
+    min-width: 0;
+    border-right: none;
+  }
+
+  .divisoria {
+    display: none;
+  }
+
+  /* Sem conversa aberta: esconde a área da conversa; com conversa: esconde a lista */
+  body:not(.com-conversa) .conversa,
+  body.com-conversa .lateral {
+    display: none;
+  }
+
+  .botao--voltar {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  /* Topo da conversa: nome em cima, botões na linha de baixo */
+  .conversa__cabecalho {
+    flex-wrap: wrap;
+    padding: 9px 12px;
+  }
+
+  .conversa__quem {
+    min-width: 0;
+  }
+
+  .conversa__acoes {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  /* O drawer "Dados" cobre a tela inteira */
+  .drawer {
+    width: 100%;
+    border-left: none;
+  }
+
+  /* Área de toque de pelo menos 44 px (o tamanho de um dedo) */
+  .botao,
+  .lateral__sair,
+  .aba,
+  .aba-topo,
+  .botao--icone {
+    min-height: 44px;
+  }
+
+  .botao--icone {
+    min-width: 44px;
+  }
+
+  /* Os links com cara de botão ("Métricas", "Conta") com o texto no meio, como os botões */
+  .lateral__sair {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* Campo de digitar: ocupa o que sobra; "Respostas" vira só o atalho "/" */
+  .envio {
+    gap: 6px;
+    padding: 9px 10px;
+  }
+
+  .respostas {
+    display: none;
+  }
+
+  .barra-respostas {
+    left: 10px;
+    right: 10px;
+  }
+
+  .balao {
+    max-width: 88%;
+  }
+
+  /* Conta e Métricas: uma coluna, e as tabelas rolam para o lado DENTRO do próprio quadro */
+  .conta__topo {
+    flex-wrap: wrap;
+    gap: 9px;
+    padding: 14px;
+  }
+
+  .conta {
+    padding: 14px 10px 40px;
+  }
+
+  .cartao {
+    overflow-x: auto;
+  }
+
+  .tabela {
+    display: block;
+    overflow-x: auto;
+  }
+
+  .formulario--linha {
+    flex-wrap: wrap;
+  }
+
+  .numeros {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+
+  /* Login e simulador: a caixa encolhe para caber na tela */
+  .login,
+  .simulador {
+    width: min(100%, 483px);
+    max-width: calc(100vw - 20px);
   }
 }

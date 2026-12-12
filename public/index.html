@@ -2,7 +2,8 @@
 <html lang="pt-BR" data-titulo="Painel">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- interactive-widget: no celular, o teclado ENCOLHE a página (o campo de digitar fica visível) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
     <title>Painel · Atendimento</title>
     <!-- Tema claro/escuro: antes do CSS, para a página já nascer com a cor certa -->
     <script src="tema.js"></script>
@@ -123,6 +124,8 @@
       </div>
 
       <header class="conversa__cabecalho" id="conversa-cabecalho" hidden>
+        <!-- Celular/tablet: volta da conversa para a lista (no computador fica escondido pelo CSS) -->
+        <button class="botao botao--voltar" id="botao-voltar" type="button" aria-label="Voltar para a lista de conversas">← Voltar</button>
         <!-- Foto do contato (ou iniciais): preenchido pelo JS -->
         <span id="conversa-avatar"></span>
         <div class="conversa__quem">
