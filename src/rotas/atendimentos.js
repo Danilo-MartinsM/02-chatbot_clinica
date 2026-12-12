@@ -16,6 +16,9 @@
 //   PATCH /api/atendimentos/:id/transferir     → vai para a fila de outro setor
 //                                                corpo: { "setorId": 3, "motivo": "..." }
 //   GET   /api/atendimentos/setores            → lista de setores (para o menu de transferir)
+//   PUT   /api/atendimentos/:id/etiquetas/:etiquetaId → aplica uma etiqueta do setor na conversa
+//   DELETE /api/atendimentos/:id/etiquetas/:etiquetaId → tira a etiqueta
+//   (As listas aceitam &etiqueta=ID: só as conversas com essa etiqueta.)
 //
 // Todas exigem login (o server.js coloca o exigirLogin antes delas).
 // Regra de ouro: quem é a atendente vem do COOKIE (req.atendente),
@@ -30,6 +33,7 @@ import { TAMANHO_MAXIMO } from "../anexos.js";
 import { recursos } from "../envio.js";
 import { permissoes } from "./mensagens.js";
 import { registrar, registrarVisualizacao } from "../registro.js";
+import { paraPainel as etiquetaParaPainel } from "./etiquetas.js";
 
 export const rotasAtendimentos = Router();
 
@@ -53,6 +57,7 @@ function fotoDoContato(contato) {
 const INCLUIR_NA_LISTA = {
   contato: true,
   atendente: true,
+  etiquetas: { include: { etiqueta: true } }, // as pílulas coloridas do item
   mensagens: {
     where: { remetente: { not: "SISTEMA" } },
     orderBy: { enviadaEm: "desc" },
@@ -99,7 +104,26 @@ function paraLista(a) {
     desde: a.aguardandoDesde ?? a.criadoEm,
     naoLidas: a.naoLidas, // a bolinha verde com o número
     ultima: previaDaUltima(a), // a prévia embaixo do nome (null quando não veio do banco)
+    etiquetas: etiquetasDoSetor(a),
   };
+}
+
+// As etiquetas da conversa, em ordem alfabética. Só as do setor que cuida dela AGORA:
+// depois de uma transferência, as etiquetas do setor antigo ficam guardadas, mas escondidas
+// (cada setor tem as suas). "?? []" = a conversa veio do banco sem as etiquetas.
+function etiquetasDoSetor(a) {
+  return (a.etiquetas ?? [])
+    .map((ligacao) => ligacao.etiqueta)
+    .filter((etiqueta) => etiqueta.setorId === a.setorId)
+    .sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"))
+    .map(etiquetaParaPainel);
+}
+
+// Filtro "só as conversas com a etiqueta X" (?etiqueta=7). Sem o parâmetro: não filtra.
+// "some" = a conversa tem PELO MENOS UMA ligação com essa etiqueta.
+function filtroDeEtiqueta(req) {
+  const id = Number(req.query.etiqueta);
+  return Number.isInteger(id) && id > 0 ? { etiquetas: { some: { etiquetaId: id } } } : {};
 }
 
 // Busca um atendimento do MEU setor. Se não for do meu setor, finge que não existe.
@@ -107,7 +131,14 @@ async function buscarDoMeuSetor(req, res) {
   const id = Number(req.params.id);
   const atendimento = await prisma.atendimento.findFirst({
     where: { id, setorId: req.atendente.setorId },
-    include: { contato: true, atendente: true, setor: true, setorEntrada: true, paciente: true },
+    include: {
+      contato: true,
+      atendente: true,
+      setor: true,
+      setorEntrada: true,
+      paciente: true,
+      etiquetas: { include: { etiqueta: true } },
+    },
   });
   if (!atendimento) res.status(404).json({ erro: "Atendimento não encontrado." });
   return atendimento;
@@ -122,7 +153,7 @@ rotasAtendimentos.get("/", async (req, res) => {
   // "Só as minhas": as que EU assumi (o filtro vem do servidor, pelo cookie)
   const soMinhas = req.query.minhas === "1" ? { atendenteId: req.atendente.id } : {};
   const lista = await prisma.atendimento.findMany({
-    where: { setorId: req.atendente.setorId, status, ...soMinhas },
+    where: { setorId: req.atendente.setorId, status, ...soMinhas, ...filtroDeEtiqueta(req) },
     include: INCLUIR_NA_LISTA,
     // A ordem da fila: urgentes primeiro, depois quem espera há mais tempo
     orderBy: [{ urgente: "desc" }, { aguardandoDesde: "asc" }, { criadoEm: "asc" }],
@@ -152,7 +183,7 @@ rotasAtendimentos.get("/historico", async (req, res) => {
   const POR_PAGINA = 30;
 
   const lista = await prisma.atendimento.findMany({
-    where: { setorId: req.atendente.setorId, status: "FECHADO" },
+    where: { setorId: req.atendente.setorId, status: "FECHADO", ...filtroDeEtiqueta(req) },
     include: { ...INCLUIR_NA_LISTA, paciente: true },
     orderBy: { fechadoEm: "desc" },
     skip: (pagina - 1) * POR_PAGINA, // pula as páginas anteriores
@@ -296,6 +327,44 @@ rotasAtendimentos.get("/:id", async (req, res) => {
     // Por qual número a conversa chegou (é diferente do setor quando houve transferência)
     numeroEntrada: a.setorEntrada.nome,
   });
+});
+
+// ---------- Etiquetas da conversa ----------
+// Qualquer atendente do setor aplica ou tira (não precisa ter assumido: etiqueta é organização,
+// não é responder ao contato). A etiqueta precisa ser do MESMO setor da conversa.
+async function etiquetaDoMeuSetor(req, res) {
+  const etiqueta = await prisma.etiqueta.findFirst({
+    where: { id: Number(req.params.etiquetaId), setorId: req.atendente.setorId },
+  });
+  if (!etiqueta) res.status(404).json({ erro: "Etiqueta não encontrada." });
+  return etiqueta;
+}
+
+rotasAtendimentos.put("/:id/etiquetas/:etiquetaId", async (req, res) => {
+  const a = await buscarDoMeuSetor(req, res);
+  if (!a) return;
+  const etiqueta = await etiquetaDoMeuSetor(req, res);
+  if (!etiqueta) return;
+  // upsert = "cria se não existe": aplicar duas vezes não dá erro (e não duplica)
+  await prisma.atendimentoEtiqueta.upsert({
+    where: { atendimentoId_etiquetaId: { atendimentoId: a.id, etiquetaId: etiqueta.id } },
+    create: { atendimentoId: a.id, etiquetaId: etiqueta.id },
+    update: {},
+  });
+  registrar(req.atendente.id, "aplicou_etiqueta", { atendimentoId: a.id, detalhe: etiqueta.nome });
+  emitir(a.setorId, "atualizou", { atendimentoId: a.id }); // os outros painéis veem na hora
+  res.json({ ok: true });
+});
+
+rotasAtendimentos.delete("/:id/etiquetas/:etiquetaId", async (req, res) => {
+  const a = await buscarDoMeuSetor(req, res);
+  if (!a) return;
+  const etiqueta = await etiquetaDoMeuSetor(req, res);
+  if (!etiqueta) return;
+  await prisma.atendimentoEtiqueta.deleteMany({ where: { atendimentoId: a.id, etiquetaId: etiqueta.id } });
+  registrar(req.atendente.id, "tirou_etiqueta", { atendimentoId: a.id, detalhe: etiqueta.nome });
+  emitir(a.setorId, "atualizou", { atendimentoId: a.id });
+  res.json({ ok: true });
 });
 
 // ---------- Mensagens ----------

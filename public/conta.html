@@ -146,6 +146,26 @@
         <p class="formulario__msg" id="resposta-msg" hidden></p>
       </section>
 
+      <!-- ---------- Etiquetas (só admin) ---------- -->
+      <section class="cartao" id="secao-etiquetas" hidden>
+        <h2>Etiquetas</h2>
+        <p class="cartao__ajuda">
+          Marcadores coloridos para organizar as conversas (ex.: Orçamento, Retorno, Exame). Valem para o
+          <strong>seu setor</strong>: qualquer atendente do setor põe e tira as etiquetas no painel, e a lista
+          pode ser filtrada por elas.
+        </p>
+        <ul class="lista-simples" id="lista-etiquetas-admin"></ul>
+        <form class="formulario formulario--linha" id="form-etiqueta">
+          <input class="login__campo" id="etiqueta-nome" maxlength="30" placeholder="Nome (ex.: Orçamento)" required />
+          <!-- As cores são fixas (a mesma lista do servidor); o JS preenche as opções -->
+          <select class="login__campo" id="etiqueta-cor" aria-label="Cor"></select>
+          <!-- Prévia: como a etiqueta vai ficar -->
+          <span class="etiquetas" aria-hidden="true"><span class="etiqueta" id="etiqueta-previa">Prévia</span></span>
+          <button class="botao botao--principal" type="submit">Criar</button>
+        </form>
+        <p class="formulario__msg" id="etiqueta-msg" hidden></p>
+      </section>
+
       <!-- ---------- Horário de funcionamento (só admin) ---------- -->
       <section class="cartao" id="secao-horario" hidden>
         <h2>Horário de funcionamento</h2>

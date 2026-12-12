@@ -96,6 +96,14 @@
         Só as minhas
       </label>
 
+      <!-- Filtro por etiqueta (etiquetas.js): vale em Abertas e Resolvidos; some se o setor não tem etiquetas -->
+      <div class="filtro-etiqueta" id="filtro-etiqueta-caixa" hidden>
+        <label for="filtro-etiqueta">Etiqueta</label>
+        <select class="filtro-etiqueta__campo" id="filtro-etiqueta">
+          <option value="">Todas</option>
+        </select>
+      </div>
+
       <!-- Busca: só aparece na aba Busca -->
       <form class="busca" id="form-busca" hidden>
         <input
@@ -131,6 +139,8 @@
         <div class="conversa__quem">
           <h2 class="conversa__nome" id="conversa-nome"></h2>
           <p class="conversa__info" id="conversa-info"></p>
+          <!-- Pílulas das etiquetas da conversa (etiquetas.js) -->
+          <div id="conversa-etiquetas"></div>
         </div>
         <!-- O JS mostra só os botões que fazem sentido para o status -->
         <div class="conversa__acoes">
@@ -140,6 +150,12 @@
           <button class="botao" id="botao-devolver" type="button" hidden>Devolver</button>
           <button class="botao" id="botao-transferir" type="button" hidden>Transferir</button>
           <button class="botao" id="botao-encerrar" type="button" hidden>Encerrar</button>
+          <!-- Etiquetas: abre a listinha para marcar/desmarcar (etiquetas.js) -->
+          <div class="menu-etiquetas__ancora">
+            <button class="botao" id="botao-etiquetas" type="button" aria-haspopup="true" aria-expanded="false"
+              aria-controls="menu-etiquetas" hidden>Etiquetas</button>
+            <div class="menu-etiquetas" id="menu-etiquetas" role="group" aria-label="Etiquetas da conversa" hidden></div>
+          </div>
           <button class="botao" id="drawer_abrir" type="button">Dados</button>
         </div>
       </header>
@@ -243,6 +259,12 @@
         </div>
 
         <div class="drawer__secao">
+          <h3>Etiquetas</h3>
+          <!-- Caixinhas de marcar, uma por etiqueta do setor (etiquetas.js) -->
+          <div class="drawer__etiquetas" id="drawer-etiquetas"></div>
+        </div>
+
+        <div class="drawer__secao">
           <h3>Contato</h3>
           <dl class="dados" id="drawer-contato"></dl>
         </div>
@@ -274,6 +296,8 @@
     <script src="marca.js"></script>
     <script src="ui.js"></script>
     <script src="midia.js"></script>
+    <!-- etiquetas.js antes do script.js: só define funções que o script.js usa -->
+    <script src="etiquetas.js"></script>
     <script src="script.js"></script>
     <script src="emojis.js"></script>
     <script src="acoes.js"></script>

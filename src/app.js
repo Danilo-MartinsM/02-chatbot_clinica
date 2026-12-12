@@ -14,6 +14,7 @@ import { rotasWhatsappConexoes } from "./rotas/whatsapp-conexoes.js";
 import { rotasMetricas } from "./rotas/metricas.js";
 import { rotasAnexos, rotasContatos } from "./rotas/anexos.js";
 import { rotasMensagens } from "./rotas/mensagens.js";
+import { rotasEtiquetas, rotasEtiquetasAdmin } from "./rotas/etiquetas.js";
 import { rotasWhatsapp } from "./whatsapp.js";
 import { rotasTwilio } from "./twilio.js";
 import { rotasSimulador } from "./simulador.js";
@@ -80,8 +81,9 @@ app.use("/api/clinica", rotasClinica); // nome e logo da clínica (sem login: a 
 app.use("/api", rotasAuth); // /api/login, /api/logout, /api/eu
 app.use("/api/atendimentos", exigirLogin, rotasAtendimentos);
 app.get("/api/eventos", exigirLogin, rotaEventos);
-app.use("/api/admin", exigirLogin, exigirAdmin, rotasAdmin, rotasConfiguracoesAdmin, rotasSetoresAdmin, rotasWhatsappConexoes);
+app.use("/api/admin", exigirLogin, exigirAdmin, rotasAdmin, rotasConfiguracoesAdmin, rotasSetoresAdmin, rotasWhatsappConexoes, rotasEtiquetasAdmin);
 app.use("/api/respostas-rapidas", exigirLogin, rotasRespostas);
+app.use("/api/etiquetas", exigirLogin, rotasEtiquetas); // as etiquetas do setor (admin cria em /api/admin)
 app.use("/api/mensagens", exigirLogin, rotasMensagens); // reagir, editar, apagar, encaminhar
 app.use("/api/anexos", exigirLogin, rotasAnexos);
 app.use("/api/contatos", exigirLogin, rotasContatos); // foto do perfil // fotos, áudios e documentos das conversas

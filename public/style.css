@@ -57,6 +57,17 @@
   --esqueleto: #e8e5de;           /* blocos cinza do esqueleto de carregamento */
   --esqueleto-brilho: rgba(255, 255, 255, 0.6); /* o brilho que passa por cima */
 
+  /* Etiquetas (paleta fixa de 8 cores; o admin escolhe uma por etiqueta).
+     Fundo clarinho + texto escuro da mesma cor: contraste de 6:1 ou mais em todas. */
+  --etiqueta-verde-fundo: #dcf2e4;    --etiqueta-verde-texto: #1e5c3a;
+  --etiqueta-azul-fundo: #dde9fb;     --etiqueta-azul-texto: #1d4f91;
+  --etiqueta-roxo-fundo: #ebe3fa;     --etiqueta-roxo-texto: #5a3596;
+  --etiqueta-rosa-fundo: #fbe3ef;     --etiqueta-rosa-texto: #8f2557;
+  --etiqueta-vermelho-fundo: #fbe2df; --etiqueta-vermelho-texto: #9b2a20;
+  --etiqueta-laranja-fundo: #fde8d4;  --etiqueta-laranja-texto: #8a4300;
+  --etiqueta-amarelo-fundo: #fbf1c7;  --etiqueta-amarelo-texto: #6e5200;
+  --etiqueta-cinza-fundo: #eceeed;    --etiqueta-cinza-texto: #4d5652;
+
   /* Fonte do painel inteiro */
   --fonte: "Segoe UI", system-ui, sans-serif;
 
@@ -99,6 +110,15 @@
   --cor-foco: #86d6ad;
   --esqueleto: #2a3430;
   --esqueleto-brilho: rgba(255, 255, 255, 0.07);
+  /* Etiquetas no escuro: fundo escuro + texto claro (contraste de 7:1 ou mais) */
+  --etiqueta-verde-fundo: #1d3a2a;    --etiqueta-verde-texto: #8fdcb0;
+  --etiqueta-azul-fundo: #1b2d47;     --etiqueta-azul-texto: #9cc3f5;
+  --etiqueta-roxo-fundo: #2e2445;     --etiqueta-roxo-texto: #c8b3f2;
+  --etiqueta-rosa-fundo: #3f1f30;     --etiqueta-rosa-texto: #f2a9cb;
+  --etiqueta-vermelho-fundo: #42201c; --etiqueta-vermelho-texto: #ff9e91;
+  --etiqueta-laranja-fundo: #3d2a17;  --etiqueta-laranja-texto: #f5b67a;
+  --etiqueta-amarelo-fundo: #3a3216;  --etiqueta-amarelo-texto: #f0d071;
+  --etiqueta-cinza-fundo: #2b3330;    --etiqueta-cinza-texto: #c3ccc7;
   color-scheme: dark;
 }
 
@@ -1198,6 +1218,13 @@ textarea.envio__campo {
   border-bottom: 1px solid var(--borda);
 }
 
+/* Os botões de cada etiqueta na página Conta (Renomear / Mudar cor / Apagar), lado a lado */
+.lista-simples__botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .lista-simples__texto {
   margin: 5px 0 0;
   font-size: 17px;
@@ -1802,6 +1829,110 @@ textarea.login__campo {
 }
 
 /* --- Interruptor "Só as minhas" (um checkbox com cara de chave) --- */
+/* ---------- Etiquetas ---------- */
+/* As pílulas: pequenas, arredondadas, uma cor por etiqueta */
+.etiquetas {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.etiqueta {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* Uma classe por cor da paleta (o servidor só aceita estes nomes) */
+.etiqueta--verde { background: var(--etiqueta-verde-fundo); color: var(--etiqueta-verde-texto); }
+.etiqueta--azul { background: var(--etiqueta-azul-fundo); color: var(--etiqueta-azul-texto); }
+.etiqueta--roxo { background: var(--etiqueta-roxo-fundo); color: var(--etiqueta-roxo-texto); }
+.etiqueta--rosa { background: var(--etiqueta-rosa-fundo); color: var(--etiqueta-rosa-texto); }
+.etiqueta--vermelho { background: var(--etiqueta-vermelho-fundo); color: var(--etiqueta-vermelho-texto); }
+.etiqueta--laranja { background: var(--etiqueta-laranja-fundo); color: var(--etiqueta-laranja-texto); }
+.etiqueta--amarelo { background: var(--etiqueta-amarelo-fundo); color: var(--etiqueta-amarelo-texto); }
+.etiqueta--cinza { background: var(--etiqueta-cinza-fundo); color: var(--etiqueta-cinza-texto); }
+
+/* No item da lista: as pílulas vão para a direita do "Familiar · com Juliana" */
+.conversa-item__detalhe .etiquetas {
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+/* No topo da conversa: embaixo da linha de informações */
+#conversa-etiquetas .etiquetas {
+  margin-top: 4px;
+}
+
+/* Filtro "Etiqueta" acima da lista */
+.filtro-etiqueta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--borda);
+  font-size: 17px;
+  color: var(--texto-suave);
+}
+
+.filtro-etiqueta__campo {
+  min-width: 160px;
+  padding: 5px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+}
+
+/* Menu do botão "Etiquetas" (topo da conversa): uma caixinha flutuante embaixo do botão */
+.menu-etiquetas__ancora {
+  position: relative;
+}
+
+.menu-etiquetas {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 220px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie);
+  box-shadow: 0 4px 16px var(--sombra-forte);
+  z-index: 6; /* por cima das mensagens */
+}
+
+.menu-etiquetas[hidden] {
+  display: none;
+}
+
+/* Cada linha: [caixinha] [pílula] — a linha toda é clicável (é um <label>) */
+.escolha-etiqueta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.escolha-etiqueta:hover {
+  background: var(--tinta-leve);
+}
+
+.escolha-etiqueta input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--verde);
+}
+
 .interruptor {
   display: flex;
   align-items: center;

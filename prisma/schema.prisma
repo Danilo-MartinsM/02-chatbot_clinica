@@ -93,6 +93,7 @@ model Setor {
   atendimentos          Atendimento[] @relation("SetorResponsavel") // conversas que ele cuida AGORA
   atendimentosRecebidos Atendimento[] @relation("NumeroDeEntrada") // conversas que chegaram pelo número dele
   respostasRapidas RespostaRapida[]
+  etiquetas        Etiqueta[] // as etiquetas que o admin do setor criou
 }
 
 // Textos prontos que a atendente insere com um clique (ex.: endereço, horários)
@@ -222,6 +223,7 @@ model Atendimento {
   naoLidas        Int       @default(0)
 
   mensagens Mensagem[]
+  etiquetas AtendimentoEtiqueta[] // etiquetas aplicadas nesta conversa
 
   @@index([setorId, status]) // deixa rápida a busca "atendimentos do setor X na aba Y"
   @@index([contatoId, setorEntradaId, status]) // "este contato tem conversa aberta neste número?"
@@ -281,4 +283,38 @@ model Mensagem {
   reacoes       Reacao[]
 
   @@index([atendimentoId, enviadaEm])
+}
+
+// ---------- Etiquetas ----------
+// Marcadores coloridos que a equipe põe nas conversas (ex.: "Orçamento", "Retorno").
+// O ADMIN cria as etiquetas do PRÓPRIO setor (página Conta); qualquer atendente do setor
+// aplica ou tira das conversas. Cada setor tem as suas: um setor não vê as do outro.
+model Etiqueta {
+  id       Int      @id @default(autoincrement())
+  nome     String
+  // Uma das cores da paleta fixa (CORES_ETIQUETA em src/rotas/etiquetas.js):
+  // guardamos o NOME da cor ("azul"), e o CSS decide o tom em cada tema (claro/escuro).
+  cor      String
+  setorId  Int
+  setor    Setor    @relation(fields: [setorId], references: [id])
+  criadaEm DateTime @default(now())
+
+  atendimentos AtendimentoEtiqueta[]
+
+  @@unique([setorId, nome]) // o mesmo nome não se repete no setor
+}
+
+// Ligação N:N entre Atendimento (conversa) e Etiqueta (como o Vinculo entre Contato e Paciente).
+// Uma conversa pode ter várias etiquetas, e uma etiqueta está em várias conversas.
+// onDelete: Cascade = se a conversa (ou a etiqueta) for apagada, a ligação some junto.
+model AtendimentoEtiqueta {
+  atendimentoId Int
+  etiquetaId    Int
+  aplicadaEm    DateTime @default(now())
+
+  atendimento Atendimento @relation(fields: [atendimentoId], references: [id], onDelete: Cascade)
+  etiqueta    Etiqueta    @relation(fields: [etiquetaId], references: [id], onDelete: Cascade)
+
+  @@id([atendimentoId, etiquetaId]) // a mesma etiqueta não entra duas vezes na conversa
+  @@index([etiquetaId]) // deixa rápido o filtro "conversas com a etiqueta X"
 }

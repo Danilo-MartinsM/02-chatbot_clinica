@@ -224,6 +224,8 @@ function montarItem(atendimento) {
   const linha2 = criarElemento("div", "conversa-item__linha", "");
   linha2.classList.add("conversa-item__detalhe");
   linha2.appendChild(criarElemento("span", "conversa-item__perfil", `${perfil} · ${quem}`));
+  // Etiquetas da conversa (pílulas coloridas, etiquetas.js)
+  if (atendimento.etiquetas?.length) linha2.appendChild(montarPilulas(atendimento.etiquetas));
 
   if (atendimento.urgente) {
     item.classList.add("conversa-item--urgente");
@@ -423,7 +425,8 @@ function mostrarErroNaLista() {
 
 async function buscarEDesenharLista() {
   if (statusAtual === "RESOLVIDOS") {
-    const { itens, temMais } = await api("/api/atendimentos/historico");
+    // parametroDoFiltroEtiqueta() (etiquetas.js) = "&etiqueta=7" quando há filtro, senão ""
+    const { itens, temMais } = await api(`/api/atendimentos/historico?pagina=1${parametroDoFiltroEtiqueta()}`);
     mostrarLista(itens);
     if (temMais) {
       listaConversas.appendChild(
@@ -468,7 +471,7 @@ async function buscarEDesenharLista() {
   }
   // "Só as minhas" vale só em "Atendendo"
   const minhas = statusAtual === "EM_ATENDIMENTO" && soMinhas.checked ? "&minhas=1" : "";
-  const lista = await api(`/api/atendimentos?status=${statusAtual}${minhas}`);
+  const lista = await api(`/api/atendimentos?status=${statusAtual}${minhas}${parametroDoFiltroEtiqueta()}`);
   mostrarLista(lista);
 }
 
@@ -488,6 +491,7 @@ function abrirAtendimento(id, { irPara = null } = {}) {
   // Trocou de conversa: o arquivo escolhido e a gravação eram para a ANTERIOR
   if (id !== atendimentoAberto) {
     limparEnvioPendente();
+    fecharMenuEtiquetas(); // o menu "Etiquetas" era da conversa anterior
     // Outra conversa: balões cinza no lugar das mensagens enquanto as novas chegam
     // (senão a conversa ANTERIOR ficaria na tela por um instante)
     document.querySelector("#conversa-vazia").hidden = true;
@@ -587,6 +591,7 @@ async function carregarConversa({ rolarAteOFim = false, focar = false, irPara = 
     `${perfil}${paciente ? " de " + paciente : ""} · ${atendimento.contato.telefone}` +
     (transferida ? ` · chegou pelo número da ${atendimento.numeroEntrada}` : "") +
     (encerrado ? " · ENCERRADO" : "");
+  mostrarEtiquetasDaConversa(atendimento); // pílulas + caixinhas do menu e do drawer (etiquetas.js)
 
   // --- Botões: cada um aparece só quando faz sentido ---
   const comigo = atendimento.status === "EM_ATENDIMENTO" && atendimento.souEu;
@@ -729,6 +734,7 @@ function mostrarAba(grupo, status = "AGUARDANDO") {
   statusAtual = grupo === "ABERTAS" ? status : grupo;
   filtroMinhas.hidden = statusAtual !== "EM_ATENDIMENTO";
   formBusca.hidden = grupo !== "BUSCA";
+  mostrarFiltroEtiqueta(); // o filtro de etiqueta não vale na Busca (etiquetas.js)
   if (grupo === "BUSCA") campoBusca.focus();
   carregarLista({ esqueleto: true }).catch(console.error); // trocou de aba: blocos cinza enquanto carrega
 }
@@ -1016,6 +1022,7 @@ document.querySelector("#botao-apagar-contato").addEventListener("click", async 
 function fecharConversa() {
   atendimentoAberto = null;
   limparEnvioPendente();
+  fecharMenuEtiquetas();
   document.querySelector("#conversa-vazia").hidden = false;
   document.querySelector("#conversa-cabecalho").hidden = true;
   areaMensagens.hidden = true;
@@ -1620,6 +1627,12 @@ function ouvirEventos() {
   fonte.addEventListener("atualizou", () => {
     atualizarTudo().catch(console.error);
   });
+  // O admin criou, mudou ou apagou uma etiqueta do setor: recarrega a lista delas e tudo
+  fonte.addEventListener("etiquetas", () => {
+    carregarEtiquetas()
+      .then(atualizarTudo)
+      .catch(console.error);
+  });
   // Alguém entrou na sala de espera: campainha (alarme, se for urgente)
   fonte.addEventListener("nova_na_fila", (evento) => {
     const { urgente, atendimentoId } = JSON.parse(evento.data);
@@ -1743,6 +1756,7 @@ async function iniciar() {
   document.querySelector("#titulo-setor").textContent = eu.setor; // cada setor vê o próprio nome no topo
   mostrarBotaoSom();
   mostrarBotaoAvisos();
+  await carregarEtiquetas(); // antes da lista: o filtro de etiqueta escolhido já vale na 1ª carga
   await Promise.all([carregarContagem(), carregarLista({ esqueleto: true }), carregarRespostas()]);
   ouvirEventos();
   // A cada 30 s, atualiza a lista para o "tempo de espera" não ficar parado

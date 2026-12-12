@@ -474,6 +474,126 @@ async function desconectarWhatsapp(setor, botao) {
   await carregarWhatsapp();
 }
 
+// ---------- Etiquetas (admin) ----------
+// As cores da paleta: o "valor" é o que o servidor guarda (CORES_ETIQUETA em src/rotas/etiquetas.js)
+const CORES_ETIQUETA = [
+  { valor: "verde", texto: "Verde" },
+  { valor: "azul", texto: "Azul" },
+  { valor: "roxo", texto: "Roxo" },
+  { valor: "rosa", texto: "Rosa" },
+  { valor: "vermelho", texto: "Vermelho" },
+  { valor: "laranja", texto: "Laranja" },
+  { valor: "amarelo", texto: "Amarelo" },
+  { valor: "cinza", texto: "Cinza" },
+];
+
+// Uma pílula colorida (o mesmo desenho do painel: classes .etiqueta e .etiqueta--cor do style.css)
+function pilulaDeEtiqueta(etiqueta) {
+  const pilula = criarElemento("span", "etiqueta", etiqueta.nome);
+  pilula.classList.add(`etiqueta--${etiqueta.cor}`);
+  return pilula;
+}
+
+// Muda a etiqueta (nome ou cor) e redesenha a lista
+async function salvarEtiqueta(etiqueta, mudancas, aviso) {
+  try {
+    await api(`/api/admin/etiquetas/${etiqueta.id}`, { method: "PATCH", corpo: mudancas });
+    mostrarToast(aviso);
+  } catch (erro) {
+    mostrarToast(erro.message, "erro");
+  }
+  await carregarEtiquetasAdmin();
+}
+
+async function carregarEtiquetasAdmin() {
+  const lista = await api("/api/etiquetas");
+  const ul = document.querySelector("#lista-etiquetas-admin");
+  ul.innerHTML = "";
+  if (!lista.length) ul.appendChild(criarElemento("li", "", "Nenhuma ainda."));
+  for (const etiqueta of lista) {
+    const li = criarElemento("li", "lista-simples__item", "");
+    li.appendChild(pilulaDeEtiqueta(etiqueta));
+    const botoes = criarElemento("div", "lista-simples__botoes", "");
+
+    const renomear = criarElemento("button", "botao", "Renomear");
+    renomear.type = "button";
+    renomear.addEventListener("click", async () => {
+      const nome = await pedirTexto({
+        titulo: "Renomear etiqueta",
+        mensagem: "O nome novo aparece em todas as conversas que já têm esta etiqueta.",
+        textoBotao: "Salvar",
+        inicial: etiqueta.nome,
+        minimo: 1,
+      });
+      if (nome) await salvarEtiqueta(etiqueta, { nome }, "Etiqueta renomeada.");
+    });
+
+    const mudarCor = criarElemento("button", "botao", "Mudar cor");
+    mudarCor.type = "button";
+    mudarCor.addEventListener("click", async () => {
+      const escolha = await escolherOpcao({
+        titulo: `Cor da etiqueta "${etiqueta.nome}"`,
+        opcoes: CORES_ETIQUETA.filter((c) => c.valor !== etiqueta.cor),
+        textoBotao: "Salvar",
+      });
+      if (escolha) await salvarEtiqueta(etiqueta, { cor: escolha.opcao }, "Cor trocada.");
+    });
+
+    const apagar = criarElemento("button", "botao", "Apagar");
+    apagar.type = "button";
+    apagar.addEventListener("click", async () => {
+      const ok = await confirmar({
+        titulo: "Apagar etiqueta?",
+        mensagem: `"${etiqueta.nome}" sai de todas as conversas que a têm.`,
+        textoBotao: "Apagar",
+        perigo: true,
+      });
+      if (!ok) return;
+      try {
+        await api(`/api/admin/etiquetas/${etiqueta.id}`, { method: "DELETE" });
+        mostrarToast("Etiqueta apagada.");
+      } catch (erro) {
+        mostrarToast(erro.message, "erro");
+      }
+      await carregarEtiquetasAdmin();
+    });
+
+    botoes.append(renomear, mudarCor, apagar);
+    li.appendChild(botoes);
+    ul.appendChild(li);
+  }
+}
+
+// Formulário "nova etiqueta": opções de cor + prévia que muda junto com o nome e a cor
+const campoCorEtiqueta = document.querySelector("#etiqueta-cor");
+const previaEtiqueta = document.querySelector("#etiqueta-previa");
+for (const cor of CORES_ETIQUETA) campoCorEtiqueta.appendChild(new Option(cor.texto, cor.valor));
+function atualizarPreviaEtiqueta() {
+  previaEtiqueta.className = `etiqueta etiqueta--${campoCorEtiqueta.value}`;
+  previaEtiqueta.textContent = document.querySelector("#etiqueta-nome").value.trim() || "Prévia";
+}
+campoCorEtiqueta.addEventListener("change", atualizarPreviaEtiqueta);
+document.querySelector("#etiqueta-nome").addEventListener("input", atualizarPreviaEtiqueta);
+atualizarPreviaEtiqueta();
+
+document.querySelector("#form-etiqueta").addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const msg = document.querySelector("#etiqueta-msg");
+  try {
+    await api("/api/admin/etiquetas", {
+      method: "POST",
+      corpo: { nome: document.querySelector("#etiqueta-nome").value, cor: campoCorEtiqueta.value },
+    });
+    evento.target.reset();
+    atualizarPreviaEtiqueta();
+    msg.hidden = true;
+    mostrarToast("Etiqueta criada.");
+    await carregarEtiquetasAdmin();
+  } catch (erro) {
+    mostrarMsg(msg, erro.message, true);
+  }
+});
+
 // ---------- Respostas rápidas (admin) ----------
 async function carregarRespostasAdmin() {
   const lista = await api("/api/respostas-rapidas");
@@ -629,12 +749,12 @@ async function iniciar() {
     document.querySelector("#link-voltar").hidden = true; // primeiro troca a senha
   }
   if (eu.admin && !eu.precisaTrocarSenha) {
-    for (const id of ["#secao-atendentes", "#secao-setores", "#secao-whatsapp", "#secao-respostas", "#secao-horario", "#secao-registros"]) {
+    for (const id of ["#secao-atendentes", "#secao-setores", "#secao-whatsapp", "#secao-respostas", "#secao-etiquetas", "#secao-horario", "#secao-registros"]) {
       document.querySelector(id).hidden = false;
     }
     // Setores primeiro: a tabela de atendentes usa a lista para o botão "Mudar setor"
     await carregarSetores();
-    await Promise.all([carregarAtendentes(), carregarWhatsapp(), carregarRespostasAdmin(), carregarHorario(), carregarRegistros()]);
+    await Promise.all([carregarAtendentes(), carregarWhatsapp(), carregarRespostasAdmin(), carregarEtiquetasAdmin(), carregarHorario(), carregarRegistros()]);
   }
 }
 

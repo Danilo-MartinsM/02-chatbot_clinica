@@ -22,7 +22,7 @@ export async function prepararBanco() {
   zerarTentativas(); // o limite de login erradas começa do zero em cada teste
   // TRUNCATE = esvazia as tabelas de uma vez; RESTART IDENTITY = os ids voltam para 1
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "RegistroAcesso", "RespostaRapida", "Mensagem", "Atendimento", "Vinculo", "Paciente", "Contato", "Atendente", "Setor" RESTART IDENTITY CASCADE'
+    'TRUNCATE "AtendimentoEtiqueta", "Etiqueta", "RegistroAcesso", "RespostaRapida", "Mensagem", "Atendimento", "Vinculo", "Paciente", "Contato", "Atendente", "Setor" RESTART IDENTITY CASCADE'
   );
   const setor = await prisma.setor.create({
     data: { nome: "Setor de Teste", telefoneWhatsapp: "15550000000", whatsappPhoneNumberId: "999" },
