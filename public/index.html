@@ -194,6 +194,12 @@
         <button class="botao botao--icone" id="botao-anexar" type="button" title="Anexar foto ou arquivo" aria-label="Anexar foto ou arquivo">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z"/></svg>
         </button>
+        <!-- 😊 Emojis: abre a caixinha com os emojis (emojis.js). Esc fecha. -->
+        <button class="botao botao--icone" id="botao-emoji" type="button" title="Emojis" aria-label="Emojis"
+          aria-haspopup="true" aria-expanded="false" aria-controls="caixa-emojis">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm-3.5-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm7 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM12 17.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></svg>
+        </button>
+        <div class="caixa-emojis" id="caixa-emojis" role="dialog" aria-label="Escolher emoji" hidden></div>
         <!-- textarea (e não input) para aceitar várias linhas.
              Enter envia; Shift+Enter pula linha (como no WhatsApp Web). -->
         <!-- Atalho "/": escrever "/" no começo do campo abre esta listinha com as respostas
@@ -269,6 +275,7 @@
     <script src="ui.js"></script>
     <script src="midia.js"></script>
     <script src="script.js"></script>
+    <script src="emojis.js"></script>
     <script src="acoes.js"></script>
   </body>
 </html>
