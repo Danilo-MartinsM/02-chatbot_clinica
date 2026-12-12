@@ -1304,9 +1304,9 @@ function ouvirEventos() {
 // ============================================================
 const lateral = document.querySelector(".lateral");
 const divisoria = document.querySelector("#divisoria");
-const LARGURA_PADRAO = 400;
-const LISTA_MINIMA = 260; // a lista não fica mais estreita que isto...
-const CONVERSA_MINIMA = 520; // ...nem a conversa (cabem o nome, os botões e o campo de texto)
+const LARGURA_PADRAO = 440;
+const LISTA_MINIMA = 300; // a lista não fica mais estreita que isto...
+const CONVERSA_MINIMA = 600; // ...nem a conversa (cabem o nome, os botões e o campo de texto)
 
 // Aplica uma largura, sempre respeitando os dois limites
 function mudarLargura(largura) {
