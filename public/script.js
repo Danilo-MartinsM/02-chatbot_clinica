@@ -1321,7 +1321,8 @@ botaoGravar.addEventListener("click", async () => {
   let microfone;
   try {
     // O navegador pergunta à atendente se pode usar o microfone (só na 1ª vez)
-    microfone = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // channelCount 1 = mono: a mensagem de voz do WhatsApp é mono e toca melhor em todo celular
+    microfone = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
   } catch {
     return mostrarToast("Sem permissão para usar o microfone.", "erro");
   }

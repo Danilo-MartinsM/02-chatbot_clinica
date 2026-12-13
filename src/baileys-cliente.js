@@ -267,7 +267,12 @@ export function criarClienteBaileys({ baileys, pastaSessao, telefone, esperarRec
       else if (opcoes.sendMediaAsDocument) mensagem = { document: buffer, mimetype: mime, fileName: conteudo.filename || "arquivo", caption: legenda };
       else if (mime.startsWith("image/")) mensagem = { image: buffer, mimetype: mime, caption: legenda };
       else if (mime.startsWith("video/")) mensagem = { video: buffer, mimetype: mime, caption: legenda };
-      else if (mime.startsWith("audio/")) mensagem = { audio: buffer, mimetype: mime, ptt: Boolean(opcoes.sendAudioAsVoice) };
+      else if (mime.startsWith("audio/")) {
+        // Ogg do painel (gravado no navegador) é Opus: o WhatsApp só toca a mensagem de voz no
+        // celular se o tipo vier EXATAMENTE assim, com o "codecs=opus" (documentação da Baileys).
+        const tipoAudio = mime.startsWith("audio/ogg") ? "audio/ogg; codecs=opus" : mime;
+        mensagem = { audio: buffer, mimetype: tipoAudio, ptt: Boolean(opcoes.sendAudioAsVoice) };
+      }
       else mensagem = { document: buffer, mimetype: mime, fileName: conteudo.filename || "arquivo", caption: legenda };
     } else {
       mensagem = { text: String(conteudo) };

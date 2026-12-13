@@ -182,6 +182,7 @@ test("BAILEYS: enviar texto, citar, e mandar áudio como mensagem de voz", async
   });
   await client.sendMessage("558581234567@c.us", new MidiaBaileys("audio/ogg", Buffer.from("SOM").toString("base64"), "a.ogg"), { sendAudioAsVoice: true });
   assert.equal(sockets[0].enviadas[1].conteudo.ptt, true);
+  assert.equal(sockets[0].enviadas[1].conteudo.mimetype, "audio/ogg; codecs=opus"); // senão o celular não mostra
   assert.equal(sockets[0].enviadas[1].conteudo.audio.toString(), "SOM");
 });
 
