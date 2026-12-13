@@ -42,6 +42,24 @@ test("CONFIG: provedor de WhatsApp desconhecido é erro", () => {
   assert.match(erros.join(), /WHATSAPP_PROVEDOR/);
 });
 
+test("CONFIG: em produção, WhatsApp Web (QR Code) sem a chave de ensaio não liga", () => {
+  const { erros } = conferirConfiguracao({ ...producaoBoa, WHATSAPP_PROVEDOR: "web", WHATSAPP_TESTE_NUMEROS: "5585999999999" });
+  assert.match(erros.join(), /WHATSAPP_WEB_SERVIDOR/);
+});
+
+test("CONFIG: em produção, WhatsApp Web com WHATSAPP_WEB_SERVIDOR=1 liga com aviso", () => {
+  const { erros, avisos } = conferirConfiguracao({
+    ...producaoBoa, WHATSAPP_PROVEDOR: "web", WHATSAPP_TESTE_NUMEROS: "5585999999999", WHATSAPP_WEB_SERVIDOR: "1",
+  });
+  assert.deepEqual(erros, []);
+  assert.match(avisos.join(), /ENSAIO/);
+});
+
+test("CONFIG: WhatsApp Web no servidor ainda exige os números de teste", () => {
+  const { erros } = conferirConfiguracao({ ...producaoBoa, WHATSAPP_PROVEDOR: "web", WHATSAPP_WEB_SERVIDOR: "1" });
+  assert.match(erros.join(), /WHATSAPP_TESTE_NUMEROS/);
+});
+
 test("CONFIG: em produção, sem a chave da IA não liga", () => {
   const { erros } = conferirConfiguracao({ ...producaoBoa, GEMINI_API_KEY: "" });
   assert.match(erros.join(), /GEMINI_API_KEY/);

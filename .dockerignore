@@ -1,5 +1,6 @@
 # O que NÃO vai para dentro da imagem do Docker
 node_modules
+**/node_modules
 .env
 .env.*
 !.env.example

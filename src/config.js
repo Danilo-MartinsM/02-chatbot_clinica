@@ -27,7 +27,13 @@ export function conferirConfiguracao(env = process.env) {
   }
 
   if (provedor === "web") {
-    if (producao) erros.push("WhatsApp Web experimental: use somente em desenvolvimento.");
+    // No servidor, só com a "chave de ensaio" ligada de propósito (WHATSAPP_WEB_SERVIDOR=1).
+    // Sem ela, continua proibido: é uma integração NÃO oficial (risco de banir o número).
+    if (producao && env.WHATSAPP_WEB_SERVIDOR !== "1") {
+      erros.push("WhatsApp Web experimental: no servidor, só com WHATSAPP_WEB_SERVIDOR=\"1\" (ensaio com chip de teste).");
+    } else if (producao) {
+      avisos.push("WhatsApp Web (QR Code) ligado no servidor: só para ENSAIO, com chip de teste e dados inventados.");
+    }
     const numeros = (env.WHATSAPP_TESTE_NUMEROS || "").split(",").map((n) => n.trim());
     if (!numeros.length || numeros.some((n) => !/^\d{10,15}$/.test(n))) erros.push("Preencha WHATSAPP_TESTE_NUMEROS com números de teste (DDI e DDD, separados por vírgula).");
     // Opcional desde que os números são conectados pelo painel: só diz de qual setor é o

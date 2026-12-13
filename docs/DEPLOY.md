@@ -361,3 +361,20 @@ comando, com arquivos de configuração locais). Nenhuma é alcançável por que
 Para treinar o deploy antes de ter tudo resolvido: siga os passos 1 a 9 com `SIMULADOR="1"` no
 `.env`. O simulador abre em `https://SEU-DOMINIO/simulador.html` (com login). Use só dados
 inventados e, no fim, apague o servidor ou rode `down -v` **de propósito** para começar limpo.
+
+### Ensaio com WhatsApp pelo QR Code (enquanto a Meta não libera)
+
+Dá para conversar de verdade pelo celular usando o modo **não oficial** (WhatsApp Web).
+**Risco:** o WhatsApp pode banir o número. Use um **chip de teste** (nunca o número da clínica)
+e dados inventados. No `.env` do servidor:
+
+```
+WHATSAPP_PROVEDOR="web"
+WHATSAPP_WEB_SERVIDOR="1"
+WHATSAPP_TESTE_NUMEROS="5585999999999"   # o(s) celular(es) que podem conversar com o chip
+```
+
+Depois `docker compose -f docker-compose.producao.yml up -d --build` (a imagem ganha o Chromium,
+fica com ~2 GB e a montagem demora mais). No painel, **Conta → WhatsApp → Conectar** e escaneie o QR
+com o WhatsApp do chip (Aparelhos conectados). Num servidor de 1 GB, conecte **um setor só**.
+Para voltar à Meta: `WHATSAPP_PROVEDOR="meta"`, `WHATSAPP_WEB_SERVIDOR=""` e `up -d --build`.

@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { criarAdaptadorWeb, criarGerenteWeb, localizarNavegador } from "../src/whatsapp-web.js";
+import { argumentosNavegador, criarAdaptadorWeb, criarGerenteWeb, localizarNavegador } from "../src/whatsapp-web.js";
 import { conferirConfiguracao } from "../src/config.js";
 
 test("WEB: navegador explícito prevalece e caminho inválido tem erro claro", () => {
@@ -270,4 +270,9 @@ test("GERENTE: falha ao abrir o navegador aparece como erro no painel", async ()
   assert.equal(gerente.situacao(1).estado, "DESCONECTADO");
   assert.match(gerente.situacao(1).erro, /sem navegador/);
   assert.equal(fechou, 1);
+});
+
+test("WEB: no servidor (WHATSAPP_WEB_SERVIDOR=1) o navegador liga com as opções do Docker; no computador, sem extras", () => {
+  assert.deepEqual(argumentosNavegador({}), []);
+  assert.deepEqual(argumentosNavegador({ WHATSAPP_WEB_SERVIDOR: "1" }), ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]);
 });

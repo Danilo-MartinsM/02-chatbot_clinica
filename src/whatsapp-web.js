@@ -41,6 +41,16 @@ export function localizarNavegador({ env = process.env, plataforma = process.pla
   }
   throw new Error("Navegador não encontrado. Execute: npm run browser:whatsapp-web. Ou configure WHATSAPP_TESTE_BROWSER_PATH no arquivo local.");
 }
+// Opções extras do navegador escondido quando ele roda DENTRO do Docker, no servidor
+// (WHATSAPP_WEB_SERVIDOR=1). No seu computador não precisa de nada disso.
+//   --no-sandbox            o "cercadinho" do Chrome não funciona dentro do container (o próprio
+//                           container já isola; e o Chrome roda sem ser administrador)
+//   --disable-dev-shm-usage o Docker dá só 64 MB de memória compartilhada; sem isso o Chrome trava
+//   --disable-gpu           servidor não tem placa de vídeo (e economiza memória)
+export function argumentosNavegador(env = process.env) {
+  return env.WHATSAPP_WEB_SERVIDOR === "1" ? ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"] : [];
+}
+
 // Tipos de mensagem do WhatsApp Web que o sistema aceita (texto + mídias)
 const TIPOS_MIDIA_WEB = new Set(["image", "video", "audio", "ptt", "document", "sticker"]);
 
@@ -369,7 +379,7 @@ export async function iniciarWhatsappWeb(receber, setorIds = []) {
       new whatsapp.Client({
         // clientId diferente = pasta de login diferente = um WhatsApp por setor
         authStrategy: new whatsapp.LocalAuth({ clientId: `setor-${setorId}`, dataPath: PASTA_SESSOES }),
-        puppeteer: { headless: true, executablePath },
+        puppeteer: { headless: true, executablePath, args: argumentosNavegador() },
       }),
     gerarImagemQr: (codigo) => QRCode.toDataURL(codigo, { margin: 1, width: 264 }),
     permitidos,
