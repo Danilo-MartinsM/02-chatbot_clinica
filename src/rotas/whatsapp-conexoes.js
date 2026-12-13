@@ -51,7 +51,7 @@ rotasWhatsappConexoes.post("/whatsapp/:setorId/conectar", async (req, res) => {
   if (!setor) return;
   try {
     const situacao = (await web()).conectarSetorWeb(setor.id);
-    registrar(req.atendente.id, "conectou_whatsapp", { detalhe: setor.nome });
+    await registrar(req.atendente.id, "conectou_whatsapp", { detalhe: setor.nome });
     res.json(situacao);
   } catch (erro) {
     res.status(409).json({ erro: erro.message });
@@ -63,7 +63,7 @@ rotasWhatsappConexoes.post("/whatsapp/:setorId/desconectar", async (req, res) =>
   if (!setor) return;
   try {
     const situacao = await (await web()).desconectarSetorWeb(setor.id);
-    registrar(req.atendente.id, "desconectou_whatsapp", { detalhe: setor.nome });
+    await registrar(req.atendente.id, "desconectou_whatsapp", { detalhe: setor.nome });
     res.json(situacao);
   } catch (erro) {
     res.status(409).json({ erro: erro.message });

@@ -279,7 +279,7 @@ rotasAtendimentos.get("/busca", async (req, res) => {
     skip: (pagina - 1) * POR_PAGINA,
     take: POR_PAGINA + 1, // 1 a mais só para saber se existe próxima página
   });
-  if (pagina === 1) registrar(req.atendente.id, "buscou_historico", { detalhe: `${lista.length} resultado(s)` });
+  if (pagina === 1) await registrar(req.atendente.id, "buscou_historico", { detalhe: `${lista.length} resultado(s)` });
   res.json({
     itens: lista.slice(0, POR_PAGINA).map((a) => {
       const achada = achadaPorConversa.get(a.id);
@@ -332,7 +332,7 @@ rotasAtendimentos.get("/:id", async (req, res) => {
       })
     : null;
 
-  registrarVisualizacao(req.atendente.id, a.id); // LGPD: quem viu os dados
+  await registrarVisualizacao(req.atendente.id, a.id); // LGPD: quem viu os dados
 
   res.json({
     ...paraLista(a),
@@ -403,7 +403,7 @@ rotasAtendimentos.put("/:id/etiquetas/:etiquetaId", async (req, res) => {
     create: { atendimentoId: a.id, etiquetaId: etiqueta.id },
     update: {},
   });
-  registrar(req.atendente.id, "aplicou_etiqueta", { atendimentoId: a.id, detalhe: etiqueta.nome });
+  await registrar(req.atendente.id, "aplicou_etiqueta", { atendimentoId: a.id, detalhe: etiqueta.nome });
   emitir(a.setorId, "atualizou", { atendimentoId: a.id }); // os outros painéis veem na hora
   res.json({ ok: true });
 });
@@ -414,7 +414,7 @@ rotasAtendimentos.delete("/:id/etiquetas/:etiquetaId", async (req, res) => {
   const etiqueta = await etiquetaDoMeuSetor(req, res);
   if (!etiqueta) return;
   await prisma.atendimentoEtiqueta.deleteMany({ where: { atendimentoId: a.id, etiquetaId: etiqueta.id } });
-  registrar(req.atendente.id, "tirou_etiqueta", { atendimentoId: a.id, detalhe: etiqueta.nome });
+  await registrar(req.atendente.id, "tirou_etiqueta", { atendimentoId: a.id, detalhe: etiqueta.nome });
   emitir(a.setorId, "atualizou", { atendimentoId: a.id });
   res.json({ ok: true });
 });
@@ -579,7 +579,7 @@ async function mudarStatus(req, res, { acao, de, dados, soQuemAssumiu, depois })
     return res.status(409).json({ erro: "Não foi possível: outra pessoa pode ter mudado este atendimento." });
   }
   emitir(req.atendente.setorId, "atualizou", { atendimentoId: id });
-  registrar(req.atendente.id, acao, { atendimentoId: id });
+  await registrar(req.atendente.id, acao, { atendimentoId: id });
   // Um erro aqui (ex.: WhatsApp fora do ar) não desfaz a mudança: só fica no log
   if (depois) {
     await depois(id).catch((erro) => console.warn(`Depois de "${acao}":`, erro.message));
@@ -611,7 +611,7 @@ rotasAtendimentos.patch("/:id/assumir", async (req, res) => {
     return res.status(409).json({ erro: "Não foi possível: outra pessoa pode ter mudado este atendimento." });
   }
   emitir(req.atendente.setorId, "atualizou", { atendimentoId: id });
-  registrar(req.atendente.id, "assumiu", { atendimentoId: id });
+  await registrar(req.atendente.id, "assumiu", { atendimentoId: id });
   res.json({ ok: true });
 });
 
@@ -687,7 +687,7 @@ rotasAtendimentos.patch("/:id/transferir", async (req, res) => {
       erro: "Não foi possível transferir: a conversa precisa estar na fila ou com você.",
     });
   }
-  registrar(req.atendente.id, "transferiu", {
+  await registrar(req.atendente.id, "transferiu", {
     atendimentoId: a.id,
     detalhe: `${a.setor.nome} → ${destino.nome}` + (atendenteDestino ? ` (${atendenteDestino.nome})` : ""),
   });

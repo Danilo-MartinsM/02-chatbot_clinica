@@ -61,7 +61,7 @@ rotasEtiquetasAdmin.post("/etiquetas", async (req, res) => {
   if (problema) return res.status(400).json({ erro: problema });
   try {
     const nova = await prisma.etiqueta.create({ data: { nome, cor, setorId: req.atendente.setorId } });
-    registrar(req.atendente.id, "criou_etiqueta", { detalhe: nome });
+    await registrar(req.atendente.id, "criou_etiqueta", { detalhe: nome });
     // Os painéis do setor recarregam a lista de etiquetas (filtro e botões)
     emitir(req.atendente.setorId, "etiquetas");
     res.status(201).json(paraPainel(nova));
@@ -88,7 +88,7 @@ rotasEtiquetasAdmin.patch("/etiquetas/:id", async (req, res) => {
     if (nomeRepetido(erro)) return res.status(409).json({ erro: "Já existe uma etiqueta com esse nome." });
     throw erro;
   }
-  registrar(req.atendente.id, "editou_etiqueta", { detalhe: dados.nome });
+  await registrar(req.atendente.id, "editou_etiqueta", { detalhe: dados.nome });
   emitir(req.atendente.setorId, "etiquetas");
   res.json({ ok: true });
 });
@@ -99,7 +99,7 @@ rotasEtiquetasAdmin.delete("/etiquetas/:id", async (req, res) => {
     where: { id: Number(req.params.id), setorId: req.atendente.setorId },
   });
   if (!count) return res.status(404).json({ erro: "Etiqueta não encontrada." });
-  registrar(req.atendente.id, "apagou_etiqueta");
+  await registrar(req.atendente.id, "apagou_etiqueta");
   emitir(req.atendente.setorId, "etiquetas");
   res.json({ ok: true });
 });
