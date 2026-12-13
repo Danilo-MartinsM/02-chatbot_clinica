@@ -321,8 +321,10 @@ export async function atualizarResumo(atendimentoId) {
     where: { id: atendimento.contatoId },
     data: {
       ...(dados.nomeContato && { nome: dados.nomeContato }),
-      // O perfil só é preenchido se ainda não tinha (a triagem já decidiu; não mudamos de ideia)
-      ...(ia.perfil && !atendimento.contato.tipo && { tipo: ia.perfil }),
+      // O perfil muda quando a pessoa disse claramente outro nesta conversa (ex.: em outra
+      // conversa disse ser familiar, agora diz "sou médica"). A IA foi orientada a manter o
+      // perfil antigo se não houver nada claro (ia.js, INSTRUCOES_RESUMO).
+      ...(ia.perfil && { tipo: ia.perfil }),
     },
   });
   // O paciente (cadastro) também ganha o que apareceu depois (ex.: CPF dito à atendente).

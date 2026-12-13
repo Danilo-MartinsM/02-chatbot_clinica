@@ -410,6 +410,8 @@ E atualizar os DADOS com o que a pessoa informou na conversa (inclusive depois d
 - Nunca invente. O que não foi dito, deixe "" (texto vazio): os dados que já existem continuam valendo.
 - Datas no formato DD/MM/AAAA.
 - "perfil": FAMILIAR, MEDICO (qualquer profissional de saúde), PACIENTE, ou "" se não der para saber.
+  Se o PERFIL JÁ IDENTIFICADO vier preenchido, mantenha-o. Troque só se a pessoa disser claramente
+  outra coisa NESTA conversa (ex.: "sou médica pediatra" quando o perfil era FAMILIAR).
 `.trim();
 
 // O mesmo formato da triagem, só com perfil, resumo e dados

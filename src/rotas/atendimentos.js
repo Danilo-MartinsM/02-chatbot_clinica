@@ -640,10 +640,12 @@ rotasAtendimentos.patch("/:id/fechar", (req, res) =>
     de: ["EM_ATENDIMENTO"],
     soQuemAssumiu: true,
     dados: { status: "FECHADO", fechadoEm: new Date() },
-    depois: (id) => {
-      // A IA relê a conversa e atualiza o resumo e os dados "por trás" (sem fazer a atendente
-      // esperar a IA): o painel recebe o aviso "atualizou" quando terminar.
-      atualizarResumo(id).catch((erro) => console.warn("Resumo ao encerrar:", erro.message));
+    depois: async (id) => {
+      // 1º a IA relê a conversa e atualiza resumo, dados e PERFIL (o pedido de nota depende
+      // dele: profissional de saúde recebe o link do Google). Esperamos no máximo 10 s: se a
+      // IA demorar mais, ela termina "por trás" e a nota sai com o perfil que já estava.
+      const resumo = atualizarResumo(id).catch((erro) => console.warn("Resumo ao encerrar:", erro.message));
+      await Promise.race([resumo, new Promise((ok) => setTimeout(ok, 10_000))]);
       return pedirAvaliacao(id); // se o setor ligou a avaliação, o robô pergunta a nota
     },
   })
