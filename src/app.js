@@ -39,6 +39,9 @@ app.use((_req, res, next) => {
     "X-Content-Type-Options": "nosniff", // não "adivinha" o tipo dos arquivos
     "X-Frame-Options": "DENY", // ninguém coloca o painel dentro de outro site (golpe do clique)
     "Referrer-Policy": "no-referrer", // não vaza endereços para outros sites
+    // Recursos do navegador que o painel pode usar: só o microfone (gravar áudio), e só
+    // pelo próprio site. Câmera, localização e pagamentos ficam bloqueados para qualquer código.
+    "Permissions-Policy": "microphone=(self), camera=(), geolocation=(), payment=()",
   });
   if (process.env.NODE_ENV === "production") {
     // Diz ao navegador: "use sempre HTTPS neste site" (por 1 ano)

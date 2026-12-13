@@ -158,4 +158,6 @@ test("SEGURANÇA: as páginas saem com os cabeçalhos de proteção", async () =
   assert.equal(resposta.headers.get("x-frame-options"), "DENY");
   assert.equal(resposta.headers.get("x-content-type-options"), "nosniff");
   assert.equal(resposta.headers.get("x-powered-by"), null);
+  // Só o microfone (para gravar áudio) fica liberado, e só para o próprio site
+  assert.match(resposta.headers.get("permissions-policy"), /microphone=\(self\), camera=\(\)/);
 });
