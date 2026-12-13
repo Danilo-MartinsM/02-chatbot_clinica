@@ -130,7 +130,6 @@ export function criarClienteBaileys({ baileys, pastaSessao, telefone, esperarRec
     const id = { _serialized: serializarId({ fromMe: m.key.fromMe, conversa: from, id: m.key.id }), fromMe: Boolean(m.key.fromMe) };
     // Resposta "citando" outra mensagem: o WhatsApp manda o ID dela no contextInfo
     const contexto = conteudo?.[tipoBaileys]?.contextInfo;
-    const meuNumero = client.info?.wid?.user;
     return {
       id,
       from,
@@ -147,8 +146,13 @@ export function criarClienteBaileys({ baileys, pastaSessao, telefone, esperarRec
       hasQuotedMsg: Boolean(contexto?.stanzaId),
       async getQuotedMessage() {
         if (!contexto?.stanzaId) return null;
-        // A citada é "nossa" se quem a escreveu (participant) somos nós
-        const deMim = Boolean(meuNumero) && String(contexto.participant ?? "").startsWith(meuNumero);
+        // Quem escreveu a citada (participant) pode vir como número OU como ID anônimo (@lid),
+        // e o nosso próprio número também pode vir como @lid. Por isso comparamos com o CONTATO:
+        // numa conversa a dois, se não foi o contato, fomos nós.
+        const usuario = (jid) => semAparelho(jid).split("@")[0];
+        const autor = usuario(contexto.participant);
+        const doContato = [from, m.key.remoteJid, m.key.remoteJidAlt].some((jid) => jid && usuario(jid) === autor);
+        const deMim = Boolean(autor) ? !doContato : false;
         return { id: { _serialized: serializarId({ fromMe: deMim, conversa: from, id: contexto.stanzaId }) } };
       },
       async getContact() {

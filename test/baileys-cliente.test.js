@@ -228,3 +228,22 @@ test("BAILEYS: tiques, reação, edição e 'apagada para todos' do contato cheg
     ["apagada", "false_558581234567@c.us_M1"],
   ]);
 });
+
+test("BAILEYS: citação do contato funciona mesmo quando o WhatsApp manda o autor como ID anônimo (@lid)", async () => {
+  const { baileys, sockets } = baileysFalsa();
+  const client = criarClienteBaileys({ baileys, pastaSessao: "x" });
+  const recebidas = [];
+  client.on("message", (m) => recebidas.push(m));
+  await client.initialize();
+  const citando = (participant, id) => ({
+    key: { remoteJid: "558581234567@s.whatsapp.net", fromMe: false, id },
+    message: { extendedTextMessage: { text: "esta", contextInfo: { stanzaId: "Q", participant } } },
+  });
+  sockets[0].ev.emit("messages.upsert", { type: "notify", messages: [
+    citando("777777@lid", "C1"), // o NOSSO número, em formato @lid → citou uma nossa
+    citando("558581234567@s.whatsapp.net", "C2"), // o próprio contato → citou uma dele
+  ] });
+  await esperar();
+  assert.equal((await recebidas[0].getQuotedMessage()).id._serialized, "true_558581234567@c.us_Q");
+  assert.equal((await recebidas[1].getQuotedMessage()).id._serialized, "false_558581234567@c.us_Q");
+});

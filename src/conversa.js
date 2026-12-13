@@ -513,7 +513,15 @@ async function atualizarFotoPerfil(contato, buscarFoto) {
 // A mensagem citada pelo contato: só vale se for da MESMA conversa
 async function idDaCitada(idExternoCitada, atendimentoId) {
   if (!idExternoCitada) return null;
-  const citada = await prisma.mensagem.findUnique({ where: { idExterno: idExternoCitada } });
+  let citada = await prisma.mensagem.findUnique({ where: { idExterno: idExternoCitada } });
+  // WhatsApp de teste: o ID diz se a citada foi "nossa" (web:true_...) ou do contato
+  // (web:false_...). Se o WhatsApp não deixou claro quem escreveu, tenta o outro lado.
+  if (!citada && /^web:(true|false)_/.test(idExternoCitada)) {
+    const outroLado = idExternoCitada.startsWith("web:true_")
+      ? idExternoCitada.replace("web:true_", "web:false_")
+      : idExternoCitada.replace("web:false_", "web:true_");
+    citada = await prisma.mensagem.findUnique({ where: { idExterno: outroLado } });
+  }
   return citada?.atendimentoId === atendimentoId ? citada.id : null;
 }
 
