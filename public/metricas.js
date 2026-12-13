@@ -132,6 +132,7 @@ const NOMES_TRIAGEM = [
   ["PEDIU_HUMANO", "Pediu atendente"],
   ["URGENTE", "Urgência"],
   ["INTERROMPIDA", "Atendente assumiu antes"],
+  ["SEM_AVANCO", "IA não avançou (passou para a fila)"],
   ["ERRO_IA", "Erro da IA"],
   ["COM_A_IA", "Ainda com a IA"],
 ];

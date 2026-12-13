@@ -18,6 +18,8 @@ import { salvarAnexo, lerAnexo, mimeLimpo, apagarAnexo } from "./anexos.js";
 import { webmParaOgg } from "./audio-ogg.js";
 import {
   detectarSinais,
+  contarRepeticoes,
+  REPETICOES_PARA_PASSAR,
   juntarDados,
   converterData,
   dentroDoHorario,
@@ -237,9 +239,26 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
   // Segurança em dobro: a IA OU a nossa lista de palavras podem marcar urgência.
   const urgente = ia.urgente || sinais.urgente;
   const pediuHumano = ia.pediuHumano || sinais.pediuHumano;
-  const finalizado = ia.finalizado || urgente || pediuHumano;
+  // A IA ia mandar (de novo) quase a mesma coisa que já mandou antes? Já repetiu demais:
+  // em vez de insistir, passa para uma atendente (regras.js → contarRepeticoes).
+  const anterioresDaIA = atendimento.mensagens.filter((m) => m.remetente === "IA").map((m) => m.texto);
+  const semAvanco =
+    !ia.finalizado && !urgente && !pediuHumano && contarRepeticoes(ia.resposta, anterioresDaIA) >= REPETICOES_PARA_PASSAR;
+  if (semAvanco) {
+    ia.resposta = "Para não te fazer repetir, vou passar sua conversa para uma atendente, que continua com você por aqui. 😊";
+    ia.resumo = ia.resumo || "A IA não conseguiu avançar na triagem (repetiu o pedido sem resposta). Leia a conversa.";
+  }
+  const finalizado = ia.finalizado || urgente || pediuHumano || semAvanco;
   // Como a triagem terminou (métricas). A ordem importa: urgência vale mais que tudo.
-  const triagem = urgente ? "URGENTE" : iaFalhou ? "ERRO_IA" : pediuHumano ? "PEDIU_HUMANO" : "CONCLUIDA";
+  const triagem = urgente
+    ? "URGENTE"
+    : iaFalhou
+      ? "ERRO_IA"
+      : pediuHumano
+        ? "PEDIU_HUMANO"
+        : semAvanco
+          ? "SEM_AVANCO"
+          : "CONCLUIDA";
 
   let resposta = ia.resposta;
   if (urgente && !resposta.includes("192")) resposta = ORIENTACAO_URGENCIA + "\n\n" + resposta;

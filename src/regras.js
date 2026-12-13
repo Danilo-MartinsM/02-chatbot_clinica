@@ -18,7 +18,30 @@ const PALAVRAS_URGENCIA = [
   "desmai", "convuls", "sangramento", "sangrando", "inconsciente", "nao acorda",
   "engasg", "avc", "infarto", "parada cardiaca",
 ];
-const PALAVRAS_HUMANO = ["atendente", "humano", "falar com uma pessoa", "falar com alguem"];
+// Também quem NÃO GOSTOU de falar com a IA ("não quero falar com robô", "você não entende"):
+// passa direto para uma atendente.
+const PALAVRAS_HUMANO = [
+  "atendente", "humano", "falar com uma pessoa", "falar com alguem",
+  "robo", "pessoa de verdade", "pessoa real", "nao quero falar com ia", "nao quero ia",
+  "voce nao entende", "voce nao esta entendendo", "nao esta me entendendo",
+];
+
+// ---------- A IA está "andando em círculos"? ----------
+// Compara a resposta nova da IA com as que ela já mandou nesta conversa. Conta quantas
+// anteriores são "quase iguais": quase todas as palavras da nova já estavam numa antiga.
+// (Palavras de 3 letras ou mais, sem acento: "o", "de", "e" não contam.)
+// Com REPETICOES_PARA_PASSAR repetições, o servidor desiste da IA e passa para a fila.
+export const REPETICOES_PARA_PASSAR = 2;
+const palavrasDe = (texto) => new Set(normalizar(String(texto ?? "")).match(/[a-z0-9]{3,}/g) ?? []);
+export function contarRepeticoes(nova, anteriores) {
+  const novas = palavrasDe(nova);
+  if (novas.size < 3) return 0; // "Certo!" ou "Obrigada" repetidos não contam
+  return anteriores.filter((antiga) => {
+    const velhas = palavrasDe(antiga);
+    const iguais = [...novas].filter((p) => velhas.has(p)).length;
+    return iguais / novas.size >= 0.75; // 75% das palavras já estavam lá = repetição
+  }).length;
+}
 
 // Procura palavras de urgência ("falta de ar") e de pedido de atendente ("quero falar com alguém")
 // no texto, sem diferenciar maiúsculas e acentos. É a 2ª camada de segurança, além da IA.

@@ -117,3 +117,24 @@ test("AVALIAÇÃO: entende a nota em vários jeitos de escrever, e só de 1 a 5"
     assert.equal(lerNotaDaAvaliacao(texto), null, String(texto));
   }
 });
+
+test("REPETIÇÃO: conta as mensagens da IA quase iguais à nova; frases curtas não contam", async () => {
+  const { contarRepeticoes } = await import("../src/regras.js");
+  const pedido = "Para continuarmos, por favor me informe o seu nome, o nome completo do paciente e o número da carteirinha.";
+  const anteriores = [
+    "Olá! Aqui é a assistente virtual. " + pedido, // a 1ª vem com a saudação na frente
+    "Entendi. Qual o plano de saúde?",
+    pedido,
+  ];
+  assert.equal(contarRepeticoes(pedido, anteriores), 2);
+  assert.equal(contarRepeticoes("Qual é o endereço do paciente para a entrega?", anteriores), 0);
+  assert.equal(contarRepeticoes("Certo!", ["Certo!", "Certo!"]), 0);
+});
+
+test("ATENDENTE: quem não quer falar com a IA vai para a fila", async () => {
+  const { detectarSinais } = await import("../src/regras.js");
+  for (const texto of ["Não quero falar com robô", "você não entende nada", "quero uma pessoa de verdade"]) {
+    assert.equal(detectarSinais(texto).pediuHumano, true, texto);
+  }
+  assert.equal(detectarSinais("Meu pai precisa de fisioterapia").pediuHumano, false);
+});

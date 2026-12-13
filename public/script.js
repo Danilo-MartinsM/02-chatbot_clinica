@@ -679,6 +679,7 @@ const NOMES_TRIAGEM = {
   PEDIU_HUMANO: "pediu atendente",
   URGENTE: "urgência",
   INTERROMPIDA: "atendente assumiu antes da IA terminar",
+  SEM_AVANCO: "a IA não avançou e passou para a fila",
   ERRO_IA: "erro da IA",
 };
 const NOMES_STATUS = { IA_ATENDENDO: "com a IA", AGUARDANDO: "na fila", EM_ATENDIMENTO: "em atendimento" };

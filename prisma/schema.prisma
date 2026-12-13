@@ -63,6 +63,7 @@ enum ResultadoTriagem {
   URGENTE // a IA (ou a lista de palavras) viu urgência
   ERRO_IA // a IA falhou e o sistema passou direto para a fila
   INTERROMPIDA // uma atendente assumiu antes de a IA terminar
+  SEM_AVANCO // a IA repetiu o pedido e a conversa não andou: o sistema passou para a fila
 }
 
 enum TipoContato {

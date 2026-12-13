@@ -133,6 +133,7 @@ async function calcularMetricas(setor, dias) {
       count(*) FILTER (WHERE "criadoEm" >= ${inicio} AND triagem = 'URGENTE')::int AS urgente,
       count(*) FILTER (WHERE "criadoEm" >= ${inicio} AND triagem = 'ERRO_IA')::int AS erro_ia,
       count(*) FILTER (WHERE "criadoEm" >= ${inicio} AND triagem = 'INTERROMPIDA')::int AS interrompida,
+      count(*) FILTER (WHERE "criadoEm" >= ${inicio} AND triagem = 'SEM_AVANCO')::int AS sem_avanco,
       count(*) FILTER (WHERE "criadoEm" >= ${inicio} AND triagem IS NULL)::int AS sem_resultado
     FROM "Atendimento"
     WHERE "setorId" = ${setorId}
@@ -186,6 +187,7 @@ async function calcularMetricas(setor, dias) {
       URGENTE: t.urgente,
       ERRO_IA: t.erro_ia,
       INTERROMPIDA: t.interrompida,
+      SEM_AVANCO: t.sem_avanco,
       COM_A_IA: t.sem_resultado, // ainda em triagem (ou de antes de guardarmos o resultado)
     },
   };
@@ -203,6 +205,7 @@ export const NOMES_TRIAGEM = {
   PEDIU_HUMANO: "Pediu atendente",
   URGENTE: "Urgência",
   INTERROMPIDA: "Atendente assumiu antes",
+  SEM_AVANCO: "IA não avançou",
   ERRO_IA: "Erro da IA",
   COM_A_IA: "Ainda com a IA",
 };
