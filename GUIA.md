@@ -253,6 +253,10 @@ Esse servidor **não reinicia sozinho** quando o código muda: `Ctrl+C` e rode d
 
 ## 6. Colocar no ar (servidor com HTTPS)
 
+> **Passo a passo completo, para iniciante: [`docs/DEPLOY.md`](docs/DEPLOY.md)** (servidor,
+> domínio, firewall, `.env` de produção, Meta, backup automático, restaurar, problemas comuns).
+> Esta seção é o resumo.
+
 O projeto já vem pronto para rodar num servidor Linux com Docker. São 3 "caixas"
 (`docker-compose.producao.yml`):
 - **caddy**: recebe a internet e faz o **HTTPS sozinho** (certificado gratuito, renovado automaticamente);
@@ -274,7 +278,7 @@ curl -fsSL https://get.docker.com | sh
 git clone https://github.com/Danilo-MartinsM/02-chatbot_clinica.git && cd 02-chatbot_clinica
 ```
 ```bash
-cp .env.example .env && nano .env
+cp .env.producao.example .env && nano .env
 ```
 No `.env` do servidor, preencha **pelo menos**:
 - `DOMINIO` e `SENHA_BANCO` (uma senha forte, inventada);
@@ -313,6 +317,9 @@ git pull && docker compose -f docker-compose.producao.yml up -d --build
 As migrações do banco são aplicadas sozinhas ao ligar.
 
 ### 6.6 Cópia de segurança (backup): banco E anexos
+Jeito fácil: `bash scripts/backup-producao.sh` (banco + anexos, apaga os com mais de 14 dias;
+dá para agendar no cron) e `bash scripts/restaurar-backup.sh` para voltar uma cópia.
+Detalhes em `docs/DEPLOY.md`. Os comandos "na mão", se precisar:
 ```bash
 docker compose -f docker-compose.producao.yml exec banco pg_dump -U clinica clinica > backup-$(date +%F).sql
 docker compose -f docker-compose.producao.yml exec app tar czf - -C /app uploads > anexos-$(date +%F).tar.gz
