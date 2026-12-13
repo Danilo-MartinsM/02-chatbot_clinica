@@ -25,6 +25,8 @@ COPY prisma ./prisma
 RUN npx prisma generate
 COPY src ./src
 COPY public ./public
+# Informações fixas da clínica para a IA (config/informacoes-clinica.txt, fora do git: copie para o servidor)
+COPY config ./config
 COPY scripts ./scripts
 
 # Pasta dos anexos (fotos, áudios, documentos). Fica num "volume" (veja o

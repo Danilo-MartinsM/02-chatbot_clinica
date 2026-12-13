@@ -13,3 +13,6 @@ uploads-teste/
 # Logo da clínica: a marca é dela e ainda não há contrato, então não vai para o repositório
 public/logo.png
 public/logo.svg
+
+# Informações da clínica para a IA (dados da clínica: fica só no computador/servidor)
+config/informacoes-clinica.txt

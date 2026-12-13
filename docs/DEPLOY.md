@@ -144,14 +144,18 @@ Proteja o arquivo (só o dono do servidor lê):
 chmod 600 .env
 ```
 
-## Passo 7 — Mandar o logo (opcional)
+## Passo 7 — Mandar o logo e as informações da clínica
 
-O logo da clínica não vai para o GitHub (a marca é dela). No **seu computador**, na pasta
-`Chatbot_clinica`:
+O logo e as informações fixas que a IA usa (endereço, horário, regras de pagamento) não vão para o
+GitHub (são da clínica). No **seu computador**, na pasta `Chatbot_clinica`:
 
 ```bash
 scp public/logo.png root@203.0.113.10:/root/02-chatbot_clinica/public/logo.png
+scp config/informacoes-clinica.txt root@203.0.113.10:/root/02-chatbot_clinica/config/informacoes-clinica.txt
 ```
+
+Sem o arquivo de informações, a IA não responde endereço nem horário sozinha (passa para a atendente).
+Depois de mudar esse arquivo no servidor, rode o `up -d --build` do passo 8 de novo.
 
 ## Passo 8 — Ligar
 

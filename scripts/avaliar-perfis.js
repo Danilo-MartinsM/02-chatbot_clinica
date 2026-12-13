@@ -51,6 +51,10 @@ const CASOS = [
       ia("Claro! Você está falando como familiar, como o próprio paciente ou como profissional de saúde?"),
       c("Sou a nutricionista que acompanha ele."),
     ] },
+  { nome: "Profissional quer trabalhar (pergunta o valor)", esperado: "MEDICO",
+    mensagens: [c("Oi, sou terapeuta ocupacional, soube que vocês estão precisando. Qual o valor da sessão e vocês pagam o transporte?")] },
+  { nome: "Técnica pergunta do pagamento", esperado: "MEDICO",
+    mensagens: [c("Boa tarde, sou técnica de enfermagem e comecei os plantões esse mês. Quando cai o pagamento?")] },
 
   // --- Familiares ---
   { nome: "Familiar que cita a médica (pegadinha)", esperado: "FAMILIAR",

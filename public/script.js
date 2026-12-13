@@ -745,6 +745,8 @@ function preencherDrawer(atendimento) {
     // Profissional de saúde: mostramos a profissão e o registro (CRM, COREN...) no lugar do parentesco
     mostrarDado(contato, "Profissão", dados.profissao ?? atendimento.parentesco);
     mostrarDado(contato, "Registro", dados.registroProfissional);
+    // Profissional que quer trabalhar com a clínica: onde atende
+    mostrarDado(contato, "Região", dados.regiao);
   } else {
     mostrarDado(contato, "Parentesco", atendimento.parentesco);
   }
@@ -753,6 +755,7 @@ function preencherDrawer(atendimento) {
   const dl = document.querySelector("#drawer-paciente");
   dl.innerHTML = "";
   mostrarDado(dl, "Nome", paciente.nome ?? dados.nomePaciente);
+  mostrarDado(dl, "Plano", dados.plano); // nome do convênio (Unimed, Camed...): a clínica usa para achar o paciente
   mostrarDado(dl, "Carteirinha", paciente.numeroCarteirinha ?? dados.carteirinha);
   mostrarDado(dl, "CPF", paciente.cpf ?? dados.cpf);
   mostrarDado(
@@ -984,6 +987,7 @@ const ROTULOS_DADOS = {
   nomeContato: "Seu nome",
   parentesco: "Parentesco",
   nomePaciente: "Nome do paciente",
+  plano: "Plano de saúde",
   carteirinha: "Carteirinha",
   cpf: "CPF",
   dataNascimento: "Data de nascimento",
@@ -991,6 +995,7 @@ const ROTULOS_DADOS = {
   motivo: "Motivo do contato",
   profissao: "Profissão",
   registroProfissional: "Registro profissional",
+  regiao: "Região em que atende",
 };
 
 // Nome em português de cada tipo de anexo

@@ -1,0 +1,21 @@
+# ============================================================
+# informacoes-clinica.exemplo.txt — MODELO das informações fixas da clínica.
+#
+# A IA usa este texto para responder sozinha as dúvidas que têm SEMPRE a mesma
+# resposta. Copie para "informacoes-clinica.txt" (nesta mesma pasta) e preencha.
+# O arquivo de verdade NÃO vai para o git (são dados da clínica).
+#
+# Escreva em frases simples, uma informação por linha. Linhas com # são ignoradas.
+# NÃO coloque aqui valores (sessão, plantão), promessas de entrega ou de visita, nem
+# dados de pacientes: a IA não deve falar disso.
+# Pode editar com o servidor ligado: vale a partir da próxima mensagem.
+# ============================================================
+
+Endereço: [rua, número, bairro, cidade].
+Horário de funcionamento: [dias e horários].
+Entrega de material: [prazo do mês; avisar que lugares mais longe podem atrasar].
+
+Para profissionais que querem trabalhar com a clínica:
+- Pagamento: [quando o pagamento é feito].
+- Transporte: [se a clínica paga ou não o transporte].
+- Contrato: [se precisa ou não de MEI/PJ].

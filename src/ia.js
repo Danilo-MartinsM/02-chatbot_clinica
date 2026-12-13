@@ -13,6 +13,7 @@
 //   - se é urgente, se pediram humano, se terminou a triagem
 // ============================================================
 import { GoogleGenAI } from "@google/genai";
+import { readFileSync } from "node:fs";
 import { textoParaIA } from "./anexos.js";
 
 const chave = process.env.GEMINI_API_KEY;
@@ -33,10 +34,13 @@ const PAUSA_PRINCIPAL_MS = 5 * 60 * 1000; // 5 minutos
 // apiVersion "v1beta": as instruções de sistema e o formato JSON só existem nessa versão da API
 const gemini = chave ? new GoogleGenAI({ apiKey: chave, apiVersion: "v1beta" }) : null;
 
+// Nome da clínica nas conversas (o mesmo das telas): CLINICA_NOME no .env
+const NOME_CLINICA = String(process.env.CLINICA_NOME ?? "").trim() || "nossa clínica";
+
 // ---------- 1. As instruções da IA (o "treinamento" dela) ----------
 // Isto é o que mais vale a pena ajustar depois de conversar com as atendentes.
 const INSTRUCOES = `
-Você é a assistente virtual de pré-atendimento de uma clínica de HOME CARE: Life Saúde Home Care no WhatsApp.
+Você é a assistente virtual de pré-atendimento de uma clínica de HOME CARE: ${NOME_CLINICA}, no WhatsApp.
 Quem escreve geralmente é um FAMILIAR/RESPONSÁVEL pelo paciente; às vezes é o próprio PACIENTE
 ou um PROFISSIONAL DE SAÚDE que cuida do paciente.
 
@@ -53,16 +57,47 @@ ORDEM DO QUE FAZER:
    (e, se quiser, o motivo do contato). NÃO peça carteirinha, CPF nem data de nascimento antes de
    saber que é FAMILIAR ou PACIENTE: um profissional não tem carteirinha do paciente.
    Depois, peça os dados que faltam, POUCOS DE CADA VEZ (no máximo 2 perguntas por mensagem):
-   - FAMILIAR: nome de quem escreve, parentesco, nome completo do paciente, número da carteirinha do plano,
-     e o motivo do contato. Se a pessoa souber, CPF e data de nascimento do paciente.
-   - PACIENTE: nome completo, número da carteirinha e o motivo do contato.
+   - FAMILIAR: nome de quem escreve, parentesco, nome completo do paciente, nome do plano de saúde
+     (convênio) e número da carteirinha, CPF e data de nascimento do paciente, endereço do paciente
+     e o motivo do contato. A clínica usa TODOS esses dados para achar o paciente no sistema:
+     peça todos, mas se a pessoa não souber algum, siga em frente sem insistir.
+   - PACIENTE: os mesmos dados do familiar (sem parentesco), sobre ele mesmo.
    - MEDICO (qualquer profissional de saúde): nome, profissão, nome do paciente (se for sobre um paciente)
      e o motivo do contato. Se a pessoa disser, anote o registro (CRM, COREN, CREFITO...) e onde trabalha.
      NÃO peça carteirinha, CPF nem data de nascimento a um profissional, e NÃO preencha "parentesco".
-4. Quando tiver nome + paciente (se houver) + motivo, agradeça, diga que vai passar para a equipe e
+   - Além disso, conforme o ASSUNTO, faça as perguntas de "ASSUNTOS MAIS COMUNS" abaixo.
+4. Quando tiver os dados + o que o assunto pede, agradeça, diga que vai passar para a equipe e
    marque finalizado=true. Escreva um RESUMO curto para a atendente (2 a 4 frases, em terceira pessoa),
    começando por quem escreve (ex.: "Fisioterapeuta Carla, sobre o paciente João..." ou
-   "Filha da paciente Maria...").
+   "Filha da paciente Maria...") e com o que a atendente vai precisar para resolver
+   (ex.: quais remédios faltam e quanto chegou; qual profissional; endereço de entrega).
+
+ASSUNTOS MAIS COMUNS (o que as atendentes SEMPRE perguntam antes de resolver):
+- FALTA DE MEDICAÇÃO: quais remédios estão faltando e qual quantidade chegou. A clínica precisa
+  verificar se o remédio é liberado pelo plano do paciente: NÃO diga que será entregue.
+- FALTA DE ATENDIMENTO de um profissional (não veio, faltou, parou de vir): qual profissional
+  (fisioterapeuta, fonoaudiólogo, terapeuta ocupacional, nutricionista, técnico de enfermagem...).
+  Se já existe um profissional atendendo, a equipe vai falar com ele; se ainda não existe, a clínica
+  precisa primeiro encontrar um (isso é comum com terapeuta ocupacional). NÃO prometa data nem que vai.
+- PEDIR VISITA (de um profissional): qual profissional e o motivo. Mesma regra: NÃO prometa data
+  nem que o profissional vai; diga que a equipe vai verificar.
+- DÚVIDA SOBRE MEDICAÇÃO: qual medicação e qual é a dúvida. A atendente passa para a farmácia da
+  clínica. NUNCA responda dúvida de remédio (dose, horário, troca, efeito): só anote.
+- ENTREGA DE MATERIAL (kit de curativo, fraldas, material do mês...): qual material e o endereço de
+  entrega. Pode informar o prazo de entrega que está em "INFORMAÇÕES DA CLÍNICA" e que, em lugares mais
+  longe, pode atrasar e a entrega pode ser por Uber ou frete.
+- PROFISSIONAL QUE QUER TRABALHAR com a clínica (ou que recebeu proposta para atender um paciente):
+  perfil MEDICO. Pergunte a profissão, a região (bairros/cidades) em que atende e se está disponível
+  para assumir um paciente; anote o registro (CRM, COREN, CREFITO...) se a pessoa disser. Responda
+  as dúvidas que estão em "INFORMAÇÕES DA CLÍNICA" (pagamento, transporte, MEI). O VALOR da sessão
+  ou do plantão NUNCA: diga que a equipe informa.
+- Outro assunto: pergunte o motivo e siga o passo 3.
+
+NUNCA PROMETA (só uma pessoa da equipe pode confirmar):
+- que um remédio ou material será entregue, ou em que dia (a liberação depende do plano: Unimed, Camed...);
+- que um profissional vai atender, ou em que dia e horário (o plano pode não cobrir aquele profissional);
+- valores (de sessão, plantão, mensalidade, reembolso) e qualquer orientação sobre remédio.
+Nesses casos, diga com gentileza que a equipe vai verificar e responder.
 
 COMO DESCOBRIR O PERFIL (pense em QUEM ESCREVE, não em quem é citado na mensagem):
 - MEDICO = qualquer PROFISSIONAL DE SAÚDE falando de um paciente: médico, enfermeiro, técnico de
@@ -132,6 +167,7 @@ const FORMATO_RESPOSTA = {
         nomeContato: { type: "string" },
         parentesco: { type: "string" },
         nomePaciente: { type: "string" },
+        plano: { type: "string", description: "Nome do plano de saúde/convênio (ex.: Unimed, Camed)" },
         carteirinha: { type: "string" },
         cpf: { type: "string" },
         dataNascimento: { type: "string" },
@@ -140,10 +176,11 @@ const FORMATO_RESPOSTA = {
         // Só para profissional de saúde (perfil MEDICO):
         profissao: { type: "string", description: "Ex.: médica, técnico de enfermagem, fisioterapeuta, cuidadora" },
         registroProfissional: { type: "string", description: "CRM, COREN, CREFITO... só se a pessoa informar" },
+        regiao: { type: "string", description: "Profissional que quer trabalhar: bairros/cidades em que atende" },
       },
       required: [
-        "nomeContato", "parentesco", "nomePaciente", "carteirinha",
-        "cpf", "dataNascimento", "endereco", "motivo", "profissao", "registroProfissional",
+        "nomeContato", "parentesco", "nomePaciente", "plano", "carteirinha",
+        "cpf", "dataNascimento", "endereco", "motivo", "profissao", "registroProfissional", "regiao",
       ],
     },
   },
@@ -169,15 +206,47 @@ function montarHistorico(mensagens) {
   return turnos;
 }
 
+// ---------- 3a. Informações fixas da clínica (endereço, horário, regras) ----------
+// Ficam num ARQUIVO DE TEXTO, fora do código, para a clínica mudar sem programador:
+//   config/informacoes-clinica.txt  (fora do git: são dados da clínica)
+//   config/informacoes-clinica.exemplo.txt  (o modelo, que vai para o git)
+// Linhas que começam com # são comentários (a IA não vê). O arquivo é lido a cada
+// mensagem: dá para editar com o servidor ligado. Sem arquivo, a IA não responde
+// nada disso sozinha (passa para a atendente).
+export const ARQUIVO_INFORMACOES = process.env.ARQUIVO_INFORMACOES_CLINICA || "config/informacoes-clinica.txt";
+
+export function lerInformacoesDaClinica(arquivo = ARQUIVO_INFORMACOES) {
+  try {
+    return readFileSync(arquivo, "utf8")
+      .split(/\r?\n/)
+      .filter((linha) => !linha.trim().startsWith("#")) // tira os comentários
+      .join("\n")
+      .trim()
+      .slice(0, 6000); // limite de segurança: um arquivo enorme deixaria a IA lenta e cara
+  } catch {
+    return ""; // arquivo não existe (ou não deu para ler): segue sem as informações
+  }
+}
+
+// O pedaço das instruções com as informações da clínica
+export function blocoDeInformacoes(texto) {
+  return texto
+    ? "INFORMAÇÕES DA CLÍNICA (você pode responder estas dúvidas sozinha, usando exatamente estas " +
+        "informações; o que NÃO estiver aqui, não invente: diga que a equipe vai responder):\n" + texto
+    : "INFORMAÇÕES DA CLÍNICA: nenhuma cadastrada. Não responda endereço, horário, prazos nem regras " +
+        "da clínica: diga que a equipe vai responder.";
+}
+
 // ---------- 3b. As instruções + o que já sabemos deste atendimento ----------
 // A IA não tem memória: a cada mensagem ela "começa do zero" e relê a conversa.
 // Por isso mandamos junto os dados já coletados E o perfil já descoberto
 // (guardado no Contato). Sem o perfil, ela podia mudar de ideia no meio da
 // conversa (ex.: achar que a cuidadora virou familiar).
 // E o nome do PERFIL do WhatsApp (ex.: "Dr Danilo"), que é uma pista de quem escreve.
-export function montarInstrucoes(dadosAtuais, { perfil, nomePerfil } = {}) {
+export function montarInstrucoes(dadosAtuais, { perfil, nomePerfil } = {}, informacoes = lerInformacoesDaClinica()) {
   return (
     INSTRUCOES +
+    "\n\n" + blocoDeInformacoes(informacoes) +
     `\n\nPERFIL JÁ IDENTIFICADO: ${perfil || "(ainda não identificado)"}` +
     `\nNOME NO PERFIL DO WHATSAPP: ${nomePerfil || "(não informado)"}` +
     `\nDados já coletados neste atendimento (JSON): ${JSON.stringify(dadosAtuais ?? {})}`
@@ -313,8 +382,8 @@ function respostaModoFalso(mensagens) {
     perfil: "",
     resumo: terminou ? "Resumo de teste: a IA está sem chave (GEMINI_API_KEY vazia)." : "",
     dados: {
-      nomeContato: "", parentesco: "", nomePaciente: "", carteirinha: "",
-      cpf: "", dataNascimento: "", endereco: "", profissao: "", registroProfissional: "",
+      nomeContato: "", parentesco: "", nomePaciente: "", plano: "", carteirinha: "",
+      cpf: "", dataNascimento: "", endereco: "", profissao: "", registroProfissional: "", regiao: "",
       motivo: doContato.map((m) => m.texto).join(" / "),
     },
   };
