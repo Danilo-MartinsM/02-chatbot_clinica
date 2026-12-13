@@ -133,6 +133,17 @@ test("LIMITE: 5 senhas erradas bloqueiam o usuário, mesmo acertando depois", as
   assert.ok(await entrar(url, "juliana"));
 });
 
+test("LIMITE: 20 senhas erradas do mesmo IP (em usuários diferentes) bloqueiam aquele IP", async () => {
+  // Cada usuário inventado erra 1 vez só: o limite por usuário (5) nunca é atingido.
+  // Quem segura este ataque é o limite por IP.
+  for (let i = 0; i < 20; i++) {
+    const r = await pedido(url, "/api/login", { metodo: "POST", corpo: { usuario: `inventado${i}`, senha: "123456" } });
+    assert.equal(r.status, 401);
+  }
+  const certa = await pedido(url, "/api/login", { metodo: "POST", corpo: { usuario: "juliana", senha: "senha-de-teste" } });
+  assert.equal(certa.status, 429); // mesmo com a senha certa, este IP espera 15 minutos
+});
+
 test("REGISTRO (LGPD): login e ações ficam registrados para o admin ver", async () => {
   const juliana = await entrar(url, "juliana");
   await prisma.atendente.update({ where: { usuario: "fernanda" }, data: { email: "x@x" } });

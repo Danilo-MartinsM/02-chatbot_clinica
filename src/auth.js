@@ -10,7 +10,9 @@
 //    QUEM está pedindo. Nunca confiamos num "atendenteId" mandado pelo navegador.
 //
 // Proteções extras:
-// - Limite de tentativas: 5 senhas erradas seguidas bloqueiam aquele usuário por 15 min.
+// - Limite de tentativas: 5 senhas erradas seguidas bloqueiam aquele usuário por 15 min,
+//   e 20 erradas vindas do MESMO endereço (IP) bloqueiam aquele IP por 15 min
+//   (impede alguém de testar uma senha comum em muitos usuários diferentes).
 // - "Versão da sessão": trocar a senha ou desativar a conta derruba os logins antigos.
 // ============================================================
 import { Router } from "express";
@@ -37,21 +39,40 @@ export function problemaNaSenha(senha, usuario) {
 
 // ---------- Limite de tentativas (guardado na memória do servidor) ----------
 // Map = "dicionário": chave → { falhas, desde }
+// As chaves são "usuario:maria" (por conta) e "ip:200.1.2.3" (por endereço de origem).
 const tentativas = new Map();
-const MAX_FALHAS = 5;
+const MAX_FALHAS = 5; // por usuário
+const MAX_FALHAS_IP = 20; // por IP (folga para uma recepção inteira atrás do mesmo IP)
 const JANELA_MS = 15 * 60 * 1000; // 15 minutos
+// Teto de chaves guardadas: sem ele, alguém mandando milhões de usuários inventados
+// faria o Map crescer até a memória do servidor acabar.
+const MAX_CHAVES = 10_000;
 
-function bloqueado(chave) {
+function bloqueado(chave, limite = MAX_FALHAS) {
   const registro = tentativas.get(chave);
   if (!registro) return false;
   if (Date.now() - registro.desde > JANELA_MS) {
     tentativas.delete(chave); // passou o tempo: zera
     return false;
   }
-  return registro.falhas >= MAX_FALHAS;
+  return registro.falhas >= limite;
+}
+
+// Joga fora as anotações vencidas. Só roda quando o Map passa do teto (raro).
+function limparVencidas() {
+  const agora = Date.now();
+  for (const [chave, registro] of tentativas) {
+    if (agora - registro.desde > JANELA_MS) tentativas.delete(chave);
+  }
+  // Ainda cheio (ataque em andamento)? Esquece as anotações por USUÁRIO e mantém as por IP,
+  // que são as que seguram quem está atacando.
+  if (tentativas.size >= MAX_CHAVES) {
+    for (const chave of tentativas.keys()) if (chave.startsWith("usuario:")) tentativas.delete(chave);
+  }
 }
 
 function anotarFalha(chave) {
+  if (tentativas.size >= MAX_CHAVES) limparVencidas();
   const registro = tentativas.get(chave);
   if (!registro || Date.now() - registro.desde > JANELA_MS) {
     tentativas.set(chave, { falhas: 1, desde: Date.now() });
@@ -88,7 +109,9 @@ rotasAuth.post("/login", async (req, res) => {
   }
 
   const chave = `usuario:${usuario}`;
-  if (bloqueado(chave)) {
+  // req.ip = endereço de quem pediu (em produção, o que o Caddy informa: CONFIAR_PROXY="1")
+  const chaveIp = `ip:${req.ip}`;
+  if (bloqueado(chave) || bloqueado(chaveIp, MAX_FALHAS_IP)) {
     // 429 = "muitos pedidos"
     return res.status(429).json({ erro: "Muitas tentativas erradas. Espere 15 minutos." });
   }
@@ -100,10 +123,11 @@ rotasAuth.post("/login", async (req, res) => {
   const senhaConfere = atendente && (await bcrypt.compare(String(senha), atendente.senhaHash));
   if (!atendente || !atendente.ativo || !senhaConfere) {
     anotarFalha(chave);
+    anotarFalha(chaveIp);
     return res.status(401).json({ erro: "Usuário ou senha incorretos." });
   }
 
-  tentativas.delete(chave); // acertou: zera as falhas
+  tentativas.delete(chave); // acertou: zera as falhas do usuário (as do IP continuam contando)
   gravarSessao(res, atendente);
   await registrar(atendente.id, "login");
   res.json({ nome: atendente.nome, precisaTrocarSenha: atendente.precisaTrocarSenha });

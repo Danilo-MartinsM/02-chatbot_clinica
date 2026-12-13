@@ -4,6 +4,12 @@
 # desde que o domínio já aponte para o IP do servidor.
 # ============================================================
 {$DOMINIO} {
-	# sem compressão: o tempo real do painel (eventos) precisa sair na hora, sem ficar guardado
+	# Compressão (zstd ou gzip): o painel baixa ~4x menos (o style.css cai de 68 KB para ~18 KB).
+	# Ajuda principalmente quem abre o painel pelo celular ou numa internet fraca.
+	# O tempo real do painel (/api/eventos, tipo "text/event-stream") NÃO é comprimido
+	# pelo Caddy e sai na hora — conferido com o Caddy 2.10 em 13/12/2026.
+	encode zstd gzip
+
+	# Manda tudo para o nosso servidor Node (o serviço "app" do docker-compose.producao.yml)
 	reverse_proxy app:3000
 }

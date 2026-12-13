@@ -235,7 +235,10 @@ model Atendimento {
   mensagens Mensagem[]
   etiquetas AtendimentoEtiqueta[] // etiquetas aplicadas nesta conversa
 
-  @@index([setorId, status]) // deixa rápida a busca "atendimentos do setor X na aba Y"
+  // Deixa rápida a busca "atendimentos do setor X na aba Y". O fechadoEm no fim serve à aba
+  // Resolvidos (setor X, FECHADO, mais recentes primeiro): o banco já acha na ordem certa,
+  // sem precisar ordenar milhares de conversas antigas a cada página.
+  @@index([setorId, status, fechadoEm])
   @@index([contatoId, setorEntradaId, status]) // "este contato tem conversa aberta neste número?"
   @@index([setorId, criadoEm]) // métricas: "conversas do setor X criadas no período"
 }
