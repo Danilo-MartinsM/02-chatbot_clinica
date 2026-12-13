@@ -36,6 +36,7 @@ import {
   enviarAnexoDaAtendente,
   transferirAtendimento,
   pedirAvaliacao,
+  atualizarResumo,
 } from "../conversa.js";
 import { TAMANHO_MAXIMO } from "../anexos.js";
 import { recursos } from "../envio.js";
@@ -639,9 +640,30 @@ rotasAtendimentos.patch("/:id/fechar", (req, res) =>
     de: ["EM_ATENDIMENTO"],
     soQuemAssumiu: true,
     dados: { status: "FECHADO", fechadoEm: new Date() },
-    depois: pedirAvaliacao, // se o setor ligou a avaliação, o robô pergunta a nota
+    depois: (id) => {
+      // A IA relê a conversa e atualiza o resumo e os dados "por trás" (sem fazer a atendente
+      // esperar a IA): o painel recebe o aviso "atualizou" quando terminar.
+      atualizarResumo(id).catch((erro) => console.warn("Resumo ao encerrar:", erro.message));
+      return pedirAvaliacao(id); // se o setor ligou a avaliação, o robô pergunta a nota
+    },
   })
 );
+
+// Atualizar o resumo e os dados agora (botão no painel Dados). Qualquer um do setor pode.
+// Não muda nada na conversa: só o resumo e os dados que a IA anotou.
+rotasAtendimentos.post("/:id/resumo", async (req, res) => {
+  const a = await buscarDoMeuSetor(req, res);
+  if (!a) return;
+  try {
+    const atualizado = await atualizarResumo(a.id);
+    if (!atualizado) return res.status(400).json({ erro: "Esta conversa ainda não tem mensagens." });
+    await registrar(req.atendente.id, "atualizou resumo", { atendimentoId: a.id });
+    res.json({ ok: true, resumo: atualizado.resumo });
+  } catch (erro) {
+    console.warn("Atualizar resumo:", erro.message);
+    res.status(503).json({ erro: "A IA não respondeu agora. Tente de novo em alguns segundos." });
+  }
+});
 
 // ---------- Transferir para outro setor (ou para uma atendente) ----------
 // Para uma atendente ESPECÍFICA ("atendenteId"): ela precisa estar ATIVA e ser do setor de

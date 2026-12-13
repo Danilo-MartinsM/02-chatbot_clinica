@@ -214,3 +214,50 @@ test("STATUS: só aceita os status das 3 abas", async () => {
   const r = await pedido(url, "/api/atendimentos?status=FECHADO", { cookie: juliana });
   assert.equal(r.status, 400);
 });
+
+// ---------------- Resumo depois da triagem ----------------
+
+test("RESUMO: depois que a atendente assume, 'Atualizar' relê a conversa toda; encerrar também atualiza", async () => {
+  const juliana = await entrar(url, "juliana");
+  await mensagemDoPaciente(juliana, "5511900000077", "quero falar com atendente");
+  const { id } = await atendimentoDo("5511900000077");
+  await pedido(url, `/api/atendimentos/${id}/assumir`, { metodo: "PATCH", cookie: juliana });
+  await pedido(url, `/api/atendimentos/${id}/mensagens`, { metodo: "POST", cookie: juliana, corpo: { texto: "Qual o CPF?" } });
+  await mensagemDoPaciente(juliana, "5511900000077", "123.456.789-00");
+
+  // Sem chave do Gemini (testes), a IA "falsa" diz quantas mensagens leu: prova que leu tudo
+  let r = await pedido(url, `/api/atendimentos/${id}/resumo`, { metodo: "POST", cookie: juliana });
+  assert.equal(r.status, 200);
+  const total = (await atendimentoDo("5511900000077")).mensagens.filter((m) => m.remetente !== "SISTEMA").length;
+  assert.match(r.dados.resumo, new RegExp(`${total} mensagens`));
+  assert.equal((await prisma.atendimento.findUnique({ where: { id } })).resumoIA, r.dados.resumo);
+
+  // Outro setor não pode
+  const outro = await prisma.setor.create({ data: { nome: "Outro", telefoneWhatsapp: "15550000001", whatsappPhoneNumberId: "998" } });
+  await prisma.atendente.update({ where: { usuario: "fernanda" }, data: { setorId: outro.id } });
+  r = await pedido(url, `/api/atendimentos/${id}/resumo`, { metodo: "POST", cookie: await entrar(url, "fernanda") });
+  assert.equal(r.status, 404);
+
+  // Encerrar: o resumo é refeito "por trás" (a resposta não espera a IA)
+  await prisma.atendimento.update({ where: { id }, data: { resumoIA: "antigo" } });
+  r = await pedido(url, `/api/atendimentos/${id}/fechar`, { metodo: "PATCH", cookie: juliana });
+  assert.equal(r.status, 200);
+  let resumo = "antigo";
+  for (let i = 0; i < 50 && resumo === "antigo"; i++) {
+    await new Promise((ok) => setTimeout(ok, 20));
+    resumo = (await prisma.atendimento.findUnique({ where: { id } })).resumoIA;
+  }
+  assert.match(resumo, /Resumo de teste/);
+});
+
+test("RESUMO: CPF dito à atendente completa o MESMO paciente da triagem (não cria outro)", async () => {
+  const juliana = await entrar(url, "juliana");
+  await mensagemDoPaciente(juliana, "5511900000078", "quero falar com atendente");
+  const { id } = await atendimentoDo("5511900000078");
+  const paciente = await prisma.paciente.create({ data: { nome: "Maria Souza" } });
+  await prisma.atendimento.update({ where: { id }, data: { pacienteId: paciente.id, dadosColetados: { cpf: "123.456.789-09", plano: "Unimed" } } });
+  const r = await pedido(url, `/api/atendimentos/${id}/resumo`, { metodo: "POST", cookie: juliana });
+  assert.equal(r.status, 200);
+  assert.equal(await prisma.paciente.count(), 1);
+  assert.equal((await prisma.paciente.findUnique({ where: { id: paciente.id } })).cpf, "12345678909");
+});

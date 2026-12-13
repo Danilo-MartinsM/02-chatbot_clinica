@@ -390,3 +390,67 @@ function respostaModoFalso(mensagens) {
 }
 
 export const iaLigada = Boolean(gemini);
+
+// ============================================================
+// 6. Resumir a conversa INTEIRA (depois que a atendente assumiu)
+// ============================================================
+// A triagem (perguntarIA) para quando a conversa vai para a fila. Daí em diante a pessoa
+// continua contando coisas para a atendente, e o resumo e os dados ficavam "congelados".
+// Esta função relê a conversa toda (IA + atendente) e devolve um resumo e dados NOVOS.
+// Ela NÃO escreve nada para o contato: é só para a equipe.
+// Chamada ao ENCERRAR o atendimento e pelo botão "Atualizar resumo" do painel.
+const INSTRUCOES_RESUMO = `
+Você ajuda a equipe de uma clínica de HOME CARE (${NOME_CLINICA}). Abaixo está uma conversa de
+WhatsApp: o começo é a triagem feita pela assistente virtual (IA) e depois uma atendente humana
+continua o atendimento.
+Sua tarefa: escrever um RESUMO atualizado da conversa inteira para a equipe, em português, curto
+(até 6 linhas): quem é a pessoa, o que ela precisa, o que já foi combinado ou resolvido pela
+atendente e o que ainda está pendente. Sem diagnóstico, sem opinião médica.
+E atualizar os DADOS com o que a pessoa informou na conversa (inclusive depois da triagem).
+- Nunca invente. O que não foi dito, deixe "" (texto vazio): os dados que já existem continuam valendo.
+- Datas no formato DD/MM/AAAA.
+- "perfil": FAMILIAR, MEDICO (qualquer profissional de saúde), PACIENTE, ou "" se não der para saber.
+`.trim();
+
+// O mesmo formato da triagem, só com perfil, resumo e dados
+const FORMATO_RESUMO = {
+  type: "object",
+  properties: {
+    perfil: FORMATO_RESPOSTA.properties.perfil,
+    resumo: { type: "string", description: "Resumo atualizado da conversa inteira, para a equipe" },
+    dados: FORMATO_RESPOSTA.properties.dados,
+  },
+  required: ["perfil", "resumo", "dados"],
+};
+
+// A conversa vira um texto só, com quem falou em cada linha (a IA entende melhor assim
+// do que como "turnos", porque aqui são TRÊS vozes: contato, assistente e atendente)
+const QUEM_FALOU = { CONTATO: "Contato", IA: "Assistente virtual", ATENDENTE: "Atendente" };
+export function montarTranscricao(mensagens) {
+  return mensagens.map((m) => `${QUEM_FALOU[m.remetente] ?? m.remetente}: ${textoParaIA(m)}`).join("\n");
+}
+
+export async function resumirConversa(mensagens, dadosAtuais, contato = {}) {
+  if (!gemini) {
+    // Modo falso (sem chave): devolve algo previsível, para testar o painel
+    return { perfil: "", resumo: `Resumo de teste (IA sem chave): ${mensagens.length} mensagens na conversa.`, dados: {} };
+  }
+  const instrucoes =
+    INSTRUCOES_RESUMO +
+    `\n\nPERFIL JÁ IDENTIFICADO: ${contato.perfil || "(ainda não identificado)"}` +
+    `\nDados já coletados (JSON): ${JSON.stringify(dadosAtuais ?? {})}`;
+  const chamar = (nomeModelo, limiteMs) =>
+    gemini.models.generateContent({
+      model: nomeModelo,
+      contents: [{ role: "user", parts: [{ text: "CONVERSA:\n" + montarTranscricao(mensagens) }] }],
+      config: {
+        systemInstruction: instrucoes,
+        responseMimeType: "application/json",
+        responseJsonSchema: FORMATO_RESUMO,
+        temperature: 0.2,
+        abortSignal: AbortSignal.timeout(limiteMs),
+      },
+    });
+  const resultado = await chamarComReserva(chamar);
+  return JSON.parse(resultado.text);
+}

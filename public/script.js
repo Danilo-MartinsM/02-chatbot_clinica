@@ -728,7 +728,7 @@ function preencherDrawer(atendimento) {
   const dados = atendimento.dados; // o que a IA coletou
   const paciente = atendimento.paciente ?? {}; // o que já virou cadastro
 
-  let resumo = atendimento.resumoIA || "A IA ainda está conversando.";
+  let resumo = atendimento.resumoIA || "A IA ainda está conversando. Use Atualizar para resumir o que já foi dito.";
   if (dados.motivo) resumo += `\n\nMotivo: ${dados.motivo}`;
   document.querySelector("#drawer-resumo").textContent = resumo;
   resumoParaCopiar = resumo;
@@ -976,6 +976,23 @@ let resumoParaCopiar = "";
 document.querySelector("#botao-copiar-resumo").addEventListener("click", () =>
   copiarTexto(resumoParaCopiar, "Resumo copiado.")
 );
+// "Atualizar": a IA relê a conversa inteira e reescreve o resumo e os dados (src/conversa.js →
+// atualizarResumo). O painel se atualiza sozinho com o aviso "atualizou" do servidor.
+document.querySelector("#botao-atualizar-resumo").addEventListener("click", async (evento) => {
+  const botao = evento.currentTarget;
+  if (!atendimentoAberto || botao.disabled) return;
+  botao.disabled = true;
+  botao.textContent = "Atualizando…";
+  try {
+    await api(`/api/atendimentos/${atendimentoAberto}/resumo`, { method: "POST" });
+    mostrarToast("Resumo e dados atualizados.");
+  } catch (erro) {
+    mostrarToast(erro.message, "erro");
+  } finally {
+    botao.disabled = false;
+    botao.textContent = "Atualizar";
+  }
+});
 document.querySelector("#botao-copiar-tudo").addEventListener("click", () =>
   copiarTexto(linhasParaCopiar.join("\n"), "Todos os dados copiados.")
 );

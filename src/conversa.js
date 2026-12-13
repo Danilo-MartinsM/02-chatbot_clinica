@@ -12,7 +12,7 @@
 // ============================================================
 import { prisma } from "./db.js";
 import { emitir } from "./eventos.js";
-import { perguntarIA } from "./ia.js";
+import { perguntarIA, resumirConversa } from "./ia.js";
 import { enviarTexto, enviarAnexo, reagir, editar, apagar } from "./envio.js"; // Meta, Twilio ou WhatsApp Web
 import { salvarAnexo, lerAnexo, mimeLimpo, apagarAnexo } from "./anexos.js";
 import { webmParaOgg } from "./audio-ogg.js";
@@ -288,6 +288,49 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
   if (finalizado) {
     emitir(atendimento.setorId, "nova_na_fila", { atendimentoId, urgente: atendimento.urgente || urgente });
   }
+}
+
+// ============================================================
+// Atualizar o resumo e os dados DEPOIS da triagem
+// ============================================================
+// A IA relê a conversa inteira (triagem + atendente) e reescreve o resumo e os dados.
+// Não manda nada para o contato. Chamado ao encerrar e pelo botão "Atualizar resumo".
+// Se a IA falhar, o erro sobe (o botão mostra o aviso; ao encerrar, só vai para o log).
+export async function atualizarResumo(atendimentoId) {
+  const atendimento = await prisma.atendimento.findUnique({
+    where: { id: atendimentoId },
+    include: {
+      contato: true,
+      // Notas internas do SISTEMA ficam de fora (a IA só vê a conversa)
+      mensagens: { where: { remetente: { not: "SISTEMA" } }, orderBy: { enviadaEm: "asc" } },
+    },
+  });
+  if (!atendimento || !atendimento.mensagens.length) return null;
+
+  const ia = await resumirConversa(atendimento.mensagens, atendimento.dadosColetados, {
+    perfil: atendimento.contato.tipo,
+  });
+  const dados = juntarDados(atendimento.dadosColetados, ia.dados);
+  const resumo = (ia.resumo ?? "").trim() || atendimento.resumoIA;
+
+  await prisma.atendimento.update({
+    where: { id: atendimentoId },
+    data: { dadosColetados: dados, resumoIA: resumo },
+  });
+  await prisma.contato.update({
+    where: { id: atendimento.contatoId },
+    data: {
+      ...(dados.nomeContato && { nome: dados.nomeContato }),
+      // O perfil só é preenchido se ainda não tinha (a triagem já decidiu; não mudamos de ideia)
+      ...(ia.perfil && !atendimento.contato.tipo && { tipo: ia.perfil }),
+    },
+  });
+  // O paciente (cadastro) também ganha o que apareceu depois (ex.: CPF dito à atendente).
+  // Se a triagem já criou o paciente, COMPLETAMOS esse mesmo cadastro (sem criar outro).
+  if (atendimento.pacienteId) await completarPaciente(atendimento.pacienteId, dados);
+  else await salvarPaciente(atendimento, dados, ia.perfil || atendimento.contato.tipo);
+  emitir(atendimento.setorId, "atualizou", { atendimentoId });
+  return { resumo, dados };
 }
 
 // ============================================================
@@ -669,6 +712,25 @@ export function ligacaoSemParentesco(perfil, dados) {
   if (perfil === "PACIENTE") return "o próprio paciente";
   if (perfil === "MEDICO") return dados.profissao || "profissional de saúde";
   return null;
+}
+
+// Completa um paciente que já existe com o que apareceu na conversa. Só preenche o que veio
+// (nunca apaga um dado que já estava no cadastro).
+async function completarPaciente(pacienteId, dados) {
+  const campos = {
+    ...(dados.nomePaciente && { nome: dados.nomePaciente }),
+    ...(dados.carteirinha && { numeroCarteirinha: dados.carteirinha }),
+    ...(dados.endereco && { endereco: dados.endereco }),
+    ...(converterData(dados.dataNascimento) && { dataNascimento: converterData(dados.dataNascimento) }),
+  };
+  const cpf = (dados.cpf ?? "").replace(/\D/g, "") || null; // só os números
+  try {
+    await prisma.paciente.update({ where: { id: pacienteId }, data: { ...campos, ...(cpf && { cpf }) } });
+  } catch (erro) {
+    // P2002 = esse CPF já é de OUTRO paciente cadastrado: salva o resto e deixa o CPF para a equipe conferir
+    if (erro.code !== "P2002") throw erro;
+    await prisma.paciente.update({ where: { id: pacienteId }, data: campos });
+  }
 }
 
 // Ao fim da triagem: cria (ou reaproveita) o Paciente e liga ao Contato (Vinculo)

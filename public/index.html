@@ -265,7 +265,11 @@
         <div class="drawer__secao">
           <div class="drawer__secao-topo">
             <h3>Resumo da IA</h3>
-            <button class="copiar" id="botao-copiar-resumo" type="button" title="Copiar o resumo">Copiar</button>
+            <div class="drawer__botoes-resumo">
+              <!-- A IA relê a conversa inteira (inclusive o que a pessoa contou à atendente) -->
+              <button class="copiar" id="botao-atualizar-resumo" type="button" title="A IA relê a conversa toda e atualiza o resumo e os dados">Atualizar</button>
+              <button class="copiar" id="botao-copiar-resumo" type="button" title="Copiar o resumo">Copiar</button>
+            </div>
           </div>
           <p class="resumo" id="drawer-resumo"></p>
         </div>

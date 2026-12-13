@@ -1530,6 +1530,12 @@ textarea.login__campo {
   margin: 0;
 }
 
+/* "Atualizar" e "Copiar" lado a lado, no topo do Resumo da IA */
+.drawer__botoes-resumo {
+  display: flex;
+  gap: 6px;
+}
+
 /* Cada dado: o valor à esquerda e o "Copiar" à direita */
 .dados__linha {
   display: flex;
