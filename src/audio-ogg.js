@@ -58,6 +58,8 @@ export function lerWebmOpus(buf) {
   const faixas = []; // { numero, codec, privado }
   const pacotes = [];
 
+  // Anda pelos "blocos" do WebM entre as posições inicio e fim, guardando o que interessa
+  // (as faixas e os pedaços de áudio). Blocos que contêm outros blocos são abertos por dentro.
   function percorrer(inicio, fim) {
     let pos = inicio;
     while (pos < fim) {
@@ -86,6 +88,8 @@ export function lerWebmOpus(buf) {
     }
   }
 
+  // Escolhe a faixa de áudio em Opus (o único formato que o WhatsApp aceita como mensagem de voz)
+  // e confere se ela tem o cabeçalho "OpusHead", que vai no começo do arquivo Ogg.
   function escolherFaixa() {
     const opus = faixas.find((f) => f.codec === "A_OPUS");
     if (!opus) throw new Error("O áudio não está em Opus (formato não suportado).");
@@ -112,6 +116,7 @@ export function lerWebmOpus(buf) {
   return { opusHead, pacotes };
 }
 
+// Lê um número inteiro escrito em vários bytes seguidos (o byte mais importante primeiro).
 function lerInteiro(buf, inicio, fim) {
   let valor = 0;
   for (let i = inicio; i < fim; i++) valor = valor * 256 + buf[i];
@@ -144,6 +149,8 @@ const TABELA_CRC = new Uint32Array(256).map((_, i) => {
   return r >>> 0;
 });
 
+// CRC = um "dígito verificador" de cada página do Ogg: quem lê o arquivo confere se nada se corrompeu.
+// Usa a tabela pronta TABELA_CRC (feita uma vez só, lá em cima) para ser rápido.
 export function crcOgg(buf) {
   let crc = 0;
   for (const byte of buf) crc = ((crc << 8) ^ TABELA_CRC[((crc >>> 24) ^ byte) & 0xff]) >>> 0;

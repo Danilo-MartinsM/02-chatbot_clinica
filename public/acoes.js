@@ -78,6 +78,7 @@ function prepararMenu(balao, mensagem) {
   });
 }
 
+// Cria um item (botão) do menu ▾. perigo=true pinta de vermelho (ex.: Apagar).
 function itemDoMenu(texto, acao, { perigo = false } = {}) {
   const item = criarElemento("button", "menu-mensagem__item", texto);
   item.type = "button";
@@ -90,6 +91,8 @@ function itemDoMenu(texto, acao, { perigo = false } = {}) {
   return item;
 }
 
+// Monta e mostra o menu ▾ de uma mensagem, só com as ações que ela permite (mensagem.pode,
+// que vem do servidor) e que o WhatsApp ligado suporta.
 function abrirMenu(mensagem, posicao) {
   menu.innerHTML = "";
   const pode = mensagem.pode ?? {};
@@ -131,6 +134,7 @@ function abrirMenu(mensagem, posicao) {
   menu.querySelector("button")?.focus();
 }
 
+// Esconde o menu ▾
 function fecharMenu() {
   menu.hidden = true;
 }
@@ -160,6 +164,8 @@ async function reagirA(mensagem, emoji) {
 // "Respondendo a ..." em cima do campo; a próxima mensagem (ou arquivo) sai citando esta
 let respondendoA = null;
 
+// "Responder": mostra a barra acima do campo com o trecho da mensagem citada.
+// O id dela vai junto quando a atendente enviar (respondeAId).
 function responderA(mensagem) {
   respondendoA = mensagem;
   document.querySelector("#respondendo-autor").textContent = mensagem.autor;
@@ -169,6 +175,7 @@ function responderA(mensagem) {
   campoEnvio.focus();
 }
 
+// Fecha a barra de "respondendo a..." (botão X, Esc ou depois de enviar)
 function cancelarResposta() {
   respondendoA = null;
   const barra = document.querySelector("#respondendo");
@@ -176,6 +183,7 @@ function cancelarResposta() {
 }
 document.querySelector("#respondendo-cancelar").addEventListener("click", cancelarResposta);
 
+// "Editar": pede o texto novo numa janelinha e manda para o servidor (só WhatsApp Web, até 15 min)
 async function editarMensagem(mensagem) {
   const texto = await pedirTexto({
     titulo: "Editar mensagem",
@@ -193,6 +201,7 @@ async function editarMensagem(mensagem) {
   }
 }
 
+// "Apagar para todos": confirma antes, porque não tem volta no WhatsApp do contato
 async function apagarMensagem(mensagem) {
   const ok = await confirmar({
     titulo: "Apagar para todos?",
@@ -281,6 +290,7 @@ function prepararSelecao(balao, mensagem) {
   balao.addEventListener("keydown", (e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), alternar()));
 }
 
+// Modo SELEÇÃO (para encaminhar várias): esconde o campo de mensagem e mostra a barra de seleção
 function entrarNaSelecao(primeiraId) {
   modoSelecao = true;
   selecionadas.clear();
@@ -290,6 +300,7 @@ function entrarNaSelecao(primeiraId) {
   redesenharSelecao();
 }
 
+// Sai do modo seleção e volta o campo de mensagem
 function sairDaSelecao() {
   if (!modoSelecao) return;
   modoSelecao = false;

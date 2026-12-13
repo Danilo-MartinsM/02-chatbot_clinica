@@ -46,6 +46,9 @@ const ORIENTACAO_URGENCIA =
 // na ordem. Sem isso, a IA poderia responder 3 vezes ao mesmo tempo,
 // ou criaríamos 2 atendimentos para a mesma pessoa.
 const filas = new Map();
+// FILA por chave (ex.: um telefone): as tarefas da mesma chave rodam UMA DE CADA VEZ, na ordem.
+// Sem isso, duas mensagens do mesmo contato chegando juntas poderiam criar duas conversas.
+// Chaves diferentes (contatos diferentes) continuam rodando em paralelo.
 function naFila(chave, tarefa) {
   const anterior = filas.get(chave) ?? Promise.resolve();
   const atual = anterior.then(tarefa, tarefa); // roda depois da anterior (deu certo ou não)
@@ -407,6 +410,7 @@ async function acharPorIdExterno(idExterno) {
   return prisma.mensagem.findUnique({ where: { idExterno }, include: { atendimento: true } });
 }
 
+// O contato reagiu (👍, ❤️...) a uma mensagem: guarda a reação e avisa o painel.
 export async function reacaoDoContato({ idExterno, emoji }) {
   const mensagem = await acharPorIdExterno(idExterno);
   if (!mensagem) return; // reagiu a uma mensagem que o sistema não conhece
@@ -414,6 +418,7 @@ export async function reacaoDoContato({ idExterno, emoji }) {
   emitir(mensagem.atendimento.setorId, "atualizou", { atendimentoId: mensagem.atendimentoId });
 }
 
+// O contato editou uma mensagem no WhatsApp dele: atualiza o texto e marca como editada.
 export async function edicaoDoContato({ idExterno, texto }) {
   const mensagem = await acharPorIdExterno(idExterno);
   if (!mensagem || mensagem.remetente !== "CONTATO") return;
@@ -421,6 +426,7 @@ export async function edicaoDoContato({ idExterno, texto }) {
   emitir(mensagem.atendimento.setorId, "atualizou", { atendimentoId: mensagem.atendimentoId });
 }
 
+// O contato apagou uma mensagem "para todos": marca como apagada (o texto original fica no banco).
 export async function apagadaPeloContato({ idExterno }) {
   const mensagem = await acharPorIdExterno(idExterno);
   if (!mensagem || mensagem.remetente !== "CONTATO") return;
@@ -445,6 +451,8 @@ async function guardarReacao(mensagemId, deContato, emoji, atendenteId) {
 // Foto do perfil do WhatsApp: busca de novo no máximo 1 vez por dia.
 // Sem foto (a pessoa tirou, ou a privacidade dela não deixa): apaga a que tínhamos.
 const UM_DIA_MS = 24 * 60 * 60 * 1000;
+// Busca a foto do perfil no WhatsApp (no máximo uma vez por dia por contato) e guarda em uploads/.
+// buscarFoto é uma função do provedor (só o WhatsApp Web consegue a foto).
 async function atualizarFotoPerfil(contato, buscarFoto) {
   if (contato.fotoAtualizadaEm && Date.now() - contato.fotoAtualizadaEm.getTime() < UM_DIA_MS) return;
   const foto = await buscarFoto();

@@ -12,6 +12,8 @@ import { prisma } from "./db.js";
 const ultimaVisualizacao = new Map();
 const INTERVALO_VISUALIZACAO_MS = 30 * 60 * 1000;
 
+// Registra que a atendente ABRIU uma conversa. Para não encher o registro quando ela abre
+// a mesma conversa várias vezes seguidas, só anota de novo depois de 30 min (INTERVALO_VISUALIZACAO_MS).
 export function registrarVisualizacao(atendenteId, atendimentoId) {
   const chave = `${atendenteId}:${atendimentoId}`;
   const ultima = ultimaVisualizacao.get(chave) ?? 0;

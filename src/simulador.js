@@ -82,6 +82,7 @@ rotasSimulador.post(
     if (!telefone || !Buffer.isBuffer(req.body) || !req.body.length) {
       return res.status(400).json({ erro: "Informe telefone e arquivo." });
     }
+    // Lê um cabeçalho do pedido que veio "codificado" (o nome do arquivo pode ter acentos)
     const ler = (cabecalho) => {
       try {
         return decodeURIComponent(req.get(cabecalho) ?? "");

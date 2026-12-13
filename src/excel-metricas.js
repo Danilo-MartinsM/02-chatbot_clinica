@@ -40,11 +40,13 @@ const tempo = (minutos) => (minutos == null ? null : Math.round(minutos) / 1440)
 
 // "2026-12-12" → "sáb 12/12" (texto curto para a tabela e o gráfico)
 const DIAS_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+// "2026-12-12" → "sáb 12/12" (o rótulo de cada dia na aba Por dia)
 function rotuloDoDia(iso) {
   const [ano, mes, dia] = iso.split("-").map(Number);
   const semana = DIAS_SEMANA[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()];
   return `${semana} ${String(dia).padStart(2, "0")}/${String(mes).padStart(2, "0")}`;
 }
+// "2026-12-12" → "12/12/2026"
 const diaMesAno = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 // O exceljs grava datas como UTC. Para a planilha mostrar a hora DO BRASIL, criamos uma
@@ -53,6 +55,7 @@ const FUSO = process.env.FUSO_HORARIO || "America/Sao_Paulo";
 const partesDaHora = new Intl.DateTimeFormat("en-CA", {
   timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
+// Converte uma data para o relógio da clínica (veja o comentário logo acima)
 function horaDaClinica(data) {
   const p = Object.fromEntries(partesDaHora.formatToParts(data).map((x) => [x.type, x.value]));
   return new Date(Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute));
@@ -60,6 +63,7 @@ function horaDaClinica(data) {
 
 // ---------- Ajudantes de estilo ----------
 const fundo = (cor) => ({ type: "pattern", pattern: "solid", fgColor: { argb: `FF${cor}` } });
+// A fonte padrão das células; extra muda só o que precisar (negrito, cor...)
 const fonte = (extra = {}) => ({ name: FONTE, size: 11, color: { argb: `FF${COR.texto}` }, ...extra });
 const bordaFina = { bottom: { style: "thin", color: { argb: `FF${COR.borda}` } } };
 
@@ -117,9 +121,11 @@ function tabela(aba, { nome, linhaInicial, colunas, linhas }) {
 
 // Coluna A=1, B=2... → "$B$5:$B$11" com o nome da aba (o "endereço" que o gráfico usa)
 const LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+// Endereços de células no formato que os gráficos usam: 'Por dia'!$B$5:$B$35 (faixa) e 'Por dia'!$B$4 (uma célula)
 const faixa = (aba, coluna, de, ate) => `'${aba}'!$${LETRAS[coluna - 1]}$${de}:$${LETRAS[coluna - 1]}$${ate}`;
 const celulaRef = (aba, coluna, linha) => `'${aba}'!$${LETRAS[coluna - 1]}$${linha}`;
 
+// Frase em itálico no lugar da tabela quando o período não tem dados
 function avisoSemDados(aba, linha, texto) {
   const celula = aba.getCell(`A${linha}`);
   celula.value = texto;
@@ -159,6 +165,7 @@ export async function montarExcelDeMetricas(dados) {
   resumo.getCell("A3").value = `${periodoTexto} · gerada em ${dados.geradaEm}`;
   resumo.getCell("A3").font = fonte({ size: 10, color: { argb: `FF${COR.textoSuave}` } });
 
+  // "1 conversa" / "3 conversas" (palavra no plural quando não é 1)
   const vezes = (n, palavra) => `${n} ${palavra}${n === 1 ? "" : "s"}`;
   const av = m.avaliacao;
   tabela(resumo, {

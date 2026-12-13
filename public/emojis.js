@@ -21,6 +21,7 @@
   const campo = document.querySelector("#campo_enviar");
   if (!botao || !caixa || !campo) return;
 
+  // Lê do navegador quantas vezes cada emoji foi usado: { "😊": 5, "👍": 2 }
   function lerUso() {
     try {
       return JSON.parse(localStorage.getItem(CHAVE_USO)) || {};
@@ -29,12 +30,14 @@
     }
   }
 
+  // Soma +1 no uso de um emoji (para a fileira "Mais usados")
   function contarUso(emoji) {
     const uso = lerUso();
     uso[emoji] = (uso[emoji] || 0) + 1;
     localStorage.setItem(CHAVE_USO, JSON.stringify(uso));
   }
 
+  // Os emojis mais usados, do mais para o menos (no máximo QUANTOS_MAIS_USADOS)
   function maisUsados() {
     return Object.entries(lerUso())
       .sort((a, b) => b[1] - a[1]) // do mais usado para o menos usado
@@ -68,10 +71,12 @@
     }
   }
 
+  // Todos os botões de emoji da caixa, na ordem da tela
   function todosOsEmojis() {
     return [...caixa.querySelectorAll(".caixa-emojis__emoji")];
   }
 
+  // Põe o foco num emoji (setas do teclado). Só o focado fica "tabulável" (tabIndex 0).
   function focar(indice) {
     const lista = todosOsEmojis();
     const alvo = lista[Math.max(0, Math.min(indice, lista.length - 1))];
@@ -79,6 +84,7 @@
     alvo?.focus();
   }
 
+  // Abre a caixa de emojis acima do campo
   function abrir() {
     // Segunda proteção: campo travado (conversa que não é minha) não abre a caixa
     if (botao.disabled || campo.disabled) return;
@@ -88,6 +94,7 @@
     focar(0);
   }
 
+  // Fecha a caixa (e, normalmente, devolve o cursor ao campo de mensagem)
   function fechar(voltarParaCampo = true) {
     if (caixa.hidden) return;
     caixa.hidden = true;

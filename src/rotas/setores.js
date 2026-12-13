@@ -77,6 +77,7 @@ async function validar(corpo, { parcial = false, idAtual = null } = {}) {
   return { dados };
 }
 
+// GET /api/admin/setores — todos os setores, com quantas atendentes ativas cada um tem
 rotasSetoresAdmin.get("/setores", async (_req, res) => {
   const setores = await prisma.setor.findMany({
     orderBy: { id: "asc" },
@@ -95,6 +96,7 @@ rotasSetoresAdmin.get("/setores", async (_req, res) => {
   );
 });
 
+// POST /api/admin/setores — cria um setor (nome, número do WhatsApp, ID da Meta)
 rotasSetoresAdmin.post("/setores", async (req, res) => {
   const { dados, erro, status } = await validar(req.body ?? {});
   if (erro) return res.status(status ?? 400).json({ erro });
@@ -104,6 +106,7 @@ rotasSetoresAdmin.post("/setores", async (req, res) => {
   res.status(201).json(setor);
 });
 
+// PATCH /api/admin/setores/:id — muda os dados do setor (o número não pode repetir em outro)
 rotasSetoresAdmin.patch("/setores/:id", async (req, res) => {
   const id = Number(req.params.id);
   const atual = await prisma.setor.findUnique({ where: { id: Number.isInteger(id) ? id : -1 } });

@@ -41,6 +41,7 @@ function textoRico(texto, { tamanho = 1300, negrito = true, cor = "1F4D3A" } = {
 
 // Cor de preenchimento (colunas) ou de linha
 const preenchimento = (cor) => `<c:spPr><a:solidFill><a:srgbClr val="${cor}"/></a:solidFill></c:spPr>`;
+// A linha do gráfico de linhas, na cor pedida (28575 = espessura em unidades do Excel)
 const linha = (cor) =>
   `<c:spPr><a:ln w="28575" cap="rnd"><a:solidFill><a:srgbClr val="${cor}"/></a:solidFill><a:round/></a:ln></c:spPr>`;
 
@@ -50,6 +51,7 @@ function categorias({ ref, valores }) {
   const pontos = valores.map((v, i) => `<c:pt idx="${i}"><c:v>${xml(v)}</c:v></c:pt>`).join("");
   return `<c:cat><c:strRef><c:f>${xml(ref)}</c:f><c:strCache><c:ptCount val="${valores.length}"/>${pontos}</c:strCache></c:strRef></c:cat>`;
 }
+// Os números de uma série: onde estão (ref) + a cópia dos valores
 function valores({ ref, valores: lista, formato = "General" }) {
   const pontos = lista
     .map((v, i) => (v == null ? "" : `<c:pt idx="${i}"><c:v>${Number(v)}</c:v></c:pt>`))
@@ -57,6 +59,7 @@ function valores({ ref, valores: lista, formato = "General" }) {
   return `<c:val><c:numRef><c:f>${xml(ref)}</c:f><c:numCache><c:formatCode>${xml(formato)}</c:formatCode>` +
     `<c:ptCount val="${lista.length}"/>${pontos}</c:numCache></c:numRef></c:val>`;
 }
+// O nome da série (aparece na legenda), lido de uma célula
 const nomeDaSerie = (serie) =>
   `<c:tx><c:strRef><c:f>${xml(serie.refNome)}</c:f><c:strCache><c:ptCount val="1"/>` +
   `<c:pt idx="0"><c:v>${xml(serie.nome)}</c:v></c:pt></c:strCache></c:strRef></c:tx>`;
@@ -153,6 +156,7 @@ export function xmlDoGrafico(grafico) {
 
 // "Onde fica" cada gráfico na aba: do canto (coluna, linha) até o outro canto (contando do 0)
 function xmlDoDesenho(ancoras) {
+  // Uma "âncora": em que células o gráfico começa e termina na aba
   const um = ({ de, ate }, i) =>
     `<xdr:twoCellAnchor editAs="oneCell">` +
     `<xdr:from><xdr:col>${de.coluna}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${de.linha}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>` +
@@ -166,6 +170,7 @@ function xmlDoDesenho(ancoras) {
     ancoras.map(um).join("") + `</xdr:wsDr>`;
 }
 
+// Lista de "relacionamentos": como as partes do .xlsx apontam umas para as outras
 const relacoes = (lista) =>
   `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
   lista.map((r) => `<Relationship Id="${r.id}" Type="${r.tipo}" Target="${r.alvo}"/>`).join("") +

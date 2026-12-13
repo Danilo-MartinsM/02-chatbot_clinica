@@ -27,6 +27,7 @@ async function api(caminho) {
   return dados;
 }
 
+// Cria um elemento HTML com classe e texto (textContent: seguro, não interpreta HTML)
 function criarElemento(tag, classe, texto) {
   const elemento = document.createElement(tag);
   if (classe) elemento.className = classe;
@@ -61,10 +62,12 @@ function mostrarNumeros(caixa, itens) {
 
 // ---------- Dica ao passar o mouse (tooltip) ----------
 const dica = document.querySelector("#dica");
+// Liga a "dica" (balãozinho com o número exato) numa barra do gráfico: aparece com o mouse e com Tab
 function ligarDica(elemento, texto) {
   // aria-label: leitores de tela leem o mesmo texto da dica
   elemento.setAttribute("aria-label", texto);
   elemento.tabIndex = 0; // dá para chegar com Tab e ver a dica pelo teclado
+  // Mostra a dica centralizada em cima da barra
   const mostrar = () => {
     dica.textContent = texto;
     dica.hidden = false;
@@ -73,6 +76,7 @@ function ligarDica(elemento, texto) {
     dica.style.left = `${caixa.left + caixa.width / 2 + window.scrollX}px`;
     dica.style.top = `${caixa.top + window.scrollY - 8}px`;
   };
+  // Esconde a dica quando o mouse sai ou o foco vai para outro lugar
   const esconder = () => (dica.hidden = true);
   elemento.addEventListener("mouseenter", mostrar);
   elemento.addEventListener("focus", mostrar);
@@ -158,6 +162,7 @@ function desenharBarras(grafico, itens, vazio) {
   }
 }
 
+// Gráfico "Como terminou a triagem" (com a IA, transferida, urgente...)
 function desenharTriagem(triagem) {
   desenharBarras(
     document.querySelector("#grafico-triagem"),
@@ -170,6 +175,7 @@ function desenharTriagem(triagem) {
 // "4,3" (vírgula, como se escreve no Brasil)
 const nota = (valor) => (valor == null ? "—" : valor.toLocaleString("pt-BR", { minimumFractionDigits: 1 }));
 
+// Cartão "Avaliações": média, quantas, barras de 1 a 5 e a tabela por atendente
 function desenharAvaliacoes(av) {
   document.querySelector("#avaliacao-desligada").hidden = av.ligada;
   mostrarNumeros(document.querySelector("#numeros-avaliacao"), [
@@ -198,6 +204,7 @@ function desenharAvaliacoes(av) {
 const filtroDias = document.querySelector("#filtro-dias");
 const filtroSetor = document.querySelector("#filtro-setor");
 
+// Busca as métricas do período e setor escolhidos e redesenha a página inteira
 async function carregar() {
   // Os gráficos vão ser redesenhados: a barra embaixo do mouse some sem avisar
   // ("mouseleave" não acontece), então escondemos a dica aqui
@@ -236,6 +243,7 @@ async function carregar() {
     },
   ]);
 
+  // "1 conversa" / "3 conversas"
   const conversas = (n) => `${n} conversa${n === 1 ? "" : "s"}`;
   mostrarNumeros(document.querySelector("#numeros-periodo"), [
     { rotulo: "Conversas", valor: String(m.volume.total), detalhe: `${m.volume.urgentes} urgente${m.volume.urgentes === 1 ? "" : "s"}` },
@@ -297,6 +305,7 @@ document.querySelector("#baixar-conversas").addEventListener("click", (e) =>
 filtroDias.addEventListener("change", carregar);
 filtroSetor.addEventListener("change", carregar);
 
+// Começo da página: descobre quem é (admin escolhe o setor), carrega e atualiza a cada 1 minuto
 async function iniciar() {
   const eu = await api("/api/eu");
   // Admin: mostra o menu de setores, começando pelo setor dele

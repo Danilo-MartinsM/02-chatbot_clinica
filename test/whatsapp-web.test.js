@@ -1,3 +1,9 @@
+// ============================================================
+// test/whatsapp-web.test.js — testes do modo WhatsApp Web (src/whatsapp-web.js).
+// Nada aqui abre navegador nem WhatsApp: o "cliente" é um EventEmitter de mentira
+// que finge ser o WhatsApp (dispara "message", "qr", "ready"...). Assim dá para
+// testar os filtros, a mídia, os tiques e o gerente de vários números em segundos.
+// ============================================================
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";

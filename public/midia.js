@@ -29,6 +29,7 @@ function rotuloDoArquivo(nome) {
 // mesmo elemento (só mudando de lugar, na mesma hora), ele continua tocando.
 const anexosDesenhados = new Map();
 
+// Devolve o elemento do anexo da mensagem: o já desenhado (reaproveitado) ou um novo
 function montarAnexo(mensagem) {
   const anexo = mensagem.anexo;
   if (!anexo) return null;
@@ -39,6 +40,7 @@ function montarAnexo(mensagem) {
   return caixa;
 }
 
+// Desenha o anexo conforme o tipo: foto (clicável, abre grande), áudio, vídeo ou documento (link para baixar)
 function criarAnexo(mensagem, anexo) {
   const caixa = document.createElement("div");
   caixa.className = "anexo";
@@ -138,6 +140,7 @@ let zoom = 1;
 let giro = 0;
 let deslocamento = { x: 0, y: 0 };
 
+// Aplica no CSS o zoom, o giro e a posição atuais da foto ampliada
 function aplicarTransformacao() {
   // translate = mover; scale = aumentar; rotate = girar (tudo numa linha de CSS)
   fotoGrande.style.transform =
@@ -145,12 +148,14 @@ function aplicarTransformacao() {
   palco.classList.toggle("visualizador__palco--ampliado", zoom > 1);
 }
 
+// Aumenta (fator > 1) ou diminui (fator < 1) o zoom da foto
 function mudarZoom(fator) {
   zoom = Math.min(Math.max(zoom * fator, 0.5), 6); // entre 50% e 600%
   if (zoom <= 1) deslocamento = { x: 0, y: 0 }; // de volta ao centro
   aplicarTransformacao();
 }
 
+// Abre a foto em tela cheia, começando sem zoom e sem giro
 function abrirVisualizador(url, nome) {
   zoom = 1;
   giro = 0;

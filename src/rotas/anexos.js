@@ -17,6 +17,7 @@ export const rotasAnexos = Router();
 // sempre BAIXAM: assim um arquivo nunca "roda" dentro do painel.
 const MOSTRAR_NA_TELA = /^(image\/(jpeg|png|webp)|audio\/|video\/|application\/pdf)/;
 
+// GET /api/anexos/:id — abre o arquivo de uma mensagem (foto, áudio...), só se a conversa é do MEU setor
 rotasAnexos.get("/:id", async (req, res) => {
   const id = Number(req.params.id);
   const mensagem = Number.isInteger(id)
@@ -44,6 +45,7 @@ rotasAnexos.get("/:id", async (req, res) => {
 //   GET /api/contatos/:id/foto → a foto (só se o contato conversou com o MEU setor)
 export const rotasContatos = Router();
 
+// GET /api/contatos/:id/foto — a foto do perfil do contato, só se ele tem conversa no MEU setor
 rotasContatos.get("/:id/foto", async (req, res) => {
   const id = Number(req.params.id);
   const contato = Number.isInteger(id)

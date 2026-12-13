@@ -72,6 +72,7 @@ function responderErro(res, erro) {
 // \p{Extended_Pictographic} = "é um emoji" (regra do próprio Unicode)
 const UM_EMOJI = /^\p{Extended_Pictographic}/u;
 
+// POST /api/mensagens/:id/reacao { emoji } — reage a uma mensagem (emoji vazio = tira a reação)
 rotasMensagens.post("/:id/reacao", async (req, res) => {
   const mensagem = await minhaMensagem(req, res);
   if (!mensagem) return;

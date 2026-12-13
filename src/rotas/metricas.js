@@ -65,6 +65,7 @@ async function periodoESetor(req, res) {
   return { dias, setor };
 }
 
+// GET /api/metricas?dias=7&setorId=2 — os números da página Métricas
 rotasMetricas.get("/", async (req, res) => {
   const pedido = await periodoESetor(req, res);
   if (!pedido) return;
@@ -157,6 +158,7 @@ async function calcularMetricas(setor, dias) {
   const somaNotas = notas.reduce((soma, n) => soma + n.nota * n.quantas, 0);
   const umaCasa = (valor) => (valor == null ? null : Math.round(valor * 10) / 10); // 4.25 → 4.3
 
+  // Segundos → minutos com uma casa decimal (null continua null: "sem dados")
   const minutos = (segundos) => (segundos == null ? null : Math.round((segundos / 60) * 10) / 10);
 
   return {
@@ -214,12 +216,14 @@ const NOMES_PERFIL = { FAMILIAR: "Familiar", MEDICO: "Profissional de saúde", P
 
 // segundos → minutos com 1 casa (null fica null: célula vazia)
 const emMinutos = (segundos) => (segundos == null ? null : Math.round((segundos / 60) * 10) / 10);
+// Arredonda para uma casa decimal (null continua null)
 const umaCasa = (valor) => (valor == null ? null : Math.round(valor * 10) / 10);
 
 // "12/12/2026 18:23" no fuso da clínica
 const formatoDataHora = new Intl.DateTimeFormat("pt-BR", {
   timeZone: FUSO, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
 });
+// Data e hora no formato brasileiro, sem a vírgula (vazio quando não tem data)
 const dataHora = (data) => (data ? formatoDataHora.format(data).replace(",", "") : "");
 const hojeNoFuso = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: FUSO }).format(new Date()); // "2026-12-12"
@@ -277,6 +281,7 @@ async function conversasDoPeriodo(setor, dias) {
       etiquetas: { select: { etiqueta: { select: { nome: true, setorId: true } } } },
     },
   });
+  // Segundos entre duas datas (null se faltar uma delas ou se estiverem fora de ordem)
   const segundos = (de, ate) => (de && ate && ate >= de ? (ate - de) / 1000 : null);
   return conversas.map((a) => ({
     id: a.id,

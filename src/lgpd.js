@@ -219,6 +219,7 @@ export async function limparAntigos(dias) {
 export function agendarLimpeza() {
   const dias = Number(process.env.DIAS_GUARDA);
   if (!dias || dias < 1) return false;
+  // Roda a limpeza agora e depois a cada 6 horas. Um erro só é mostrado no terminal (não derruba o servidor).
   const rodar = () =>
     limparAntigos(dias).catch((erro) => console.error("Erro na limpeza automática:", erro.message));
   rodar();

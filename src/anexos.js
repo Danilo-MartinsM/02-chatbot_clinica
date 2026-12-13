@@ -77,6 +77,7 @@ export function caminhoDoAnexo(arquivo) {
   return join(PASTA_ANEXOS, arquivo);
 }
 
+// Lê o arquivo do disco e devolve o conteúdo (Buffer). Usado pela rota que abre o anexo no painel.
 export function lerAnexo(arquivo) {
   return readFile(caminhoDoAnexo(arquivo));
 }
@@ -95,6 +96,8 @@ const DESCRICAO = {
   DOCUMENTO: "um documento",
   FIGURINHA: "uma figurinha",
 };
+// O que a IA "vê" de uma mensagem: o texto, ou uma descrição do arquivo ("[enviou uma foto]").
+// A IA NUNCA recebe o arquivo em si (LGPD: fotos e documentos de saúde não saem do servidor).
 export function textoParaIA(mensagem) {
   if (!mensagem.tipo || mensagem.tipo === "TEXTO") return mensagem.texto;
   const legenda = mensagem.texto ? ` com a legenda: "${mensagem.texto}"` : "";

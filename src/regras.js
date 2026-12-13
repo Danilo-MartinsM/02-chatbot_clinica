@@ -20,6 +20,8 @@ const PALAVRAS_URGENCIA = [
 ];
 const PALAVRAS_HUMANO = ["atendente", "humano", "falar com uma pessoa", "falar com alguem"];
 
+// Procura palavras de urgência ("falta de ar") e de pedido de atendente ("quero falar com alguém")
+// no texto, sem diferenciar maiúsculas e acentos. É a 2ª camada de segurança, além da IA.
 export function detectarSinais(texto) {
   const t = normalizar(texto);
   return {
@@ -64,6 +66,7 @@ export function horaLocal(data = new Date(), fuso = FUSO) {
     minute: "2-digit",
     hourCycle: "h23",
   }).formatToParts(data);
+  // pegar("hour") = acha o pedaço "hora" na data formatada no fuso da clínica
   const pegar = (tipo) => partes.find((p) => p.type === tipo).value;
   const dias = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   return { dia: dias[pegar("weekday")], hora: `${pegar("hour")}:${pegar("minute")}` };

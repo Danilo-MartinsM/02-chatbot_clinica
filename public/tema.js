@@ -16,6 +16,7 @@
   // "O sistema está no modo escuro?" — e avisa quando a pessoa muda no Windows
   const sistemaEscuro = window.matchMedia("(prefers-color-scheme: dark)");
 
+  // A escolha salva ("auto", "claro" ou "escuro"); sem nada salvo, "auto" (segue o Windows)
   function lerEscolha() {
     try {
       const salvo = localStorage.getItem("tema");
@@ -25,6 +26,7 @@
     }
   }
 
+  // Aplica o tema na página (atributo data-tema no <html>, que o CSS usa) e atualiza o botão
   function aplicar(escolha) {
     const escuro = escolha === "escuro" || (escolha === "auto" && sistemaEscuro.matches);
     document.documentElement.dataset.tema = escuro ? "escuro" : "claro";

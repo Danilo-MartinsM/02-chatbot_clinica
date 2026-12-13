@@ -70,6 +70,7 @@ for (const [setorId, lista] of Object.entries(ETIQUETAS)) {
 
 // ---------- Ajudantes de data ----------
 const minutosAtras = (n) => new Date(AGORA.getTime() - n * 60000);
+// Uma data N minutos depois de outra
 const somar = (data, minutos) => new Date(data.getTime() + minutos * 60000);
 // "há N dias, às HH:MM" no relógio local
 function diaHora(diasAtras, hora, minuto = 0) {
@@ -82,6 +83,7 @@ function diaHora(diasAtras, hora, minuto = 0) {
 // ---------- Contatos (todos inventados) ----------
 // tipo: FAMILIAR, PACIENTE ou MEDICO (profissional de saúde)
 let ultimoTelefone = 0;
+// Cria um contato fictício. O telefone começa com 5500 (número que não existe) e muda para cada um.
 const C = (nome, perfil, tipo, extra = {}) => ({
   nome, perfil, tipo, primeiro: nome.split(" ")[0],
   telefone: `550099${String(1000000 + ++ultimoTelefone * 7919).slice(-7)}`, ...extra,
@@ -154,8 +156,11 @@ for (const [chave, c] of Object.entries(contatos)) {
 
 // ---------- Triagem da IA (o começo de quase toda conversa) ----------
 const pp = (c) => c.paciente?.split(" ")[0]; // primeiro nome do paciente
+// "Dona Maria" / "seu José" — como a atendente fictícia se refere ao paciente
 const tratamento = (c) => (/^(Zuleide|Iolanda|Olga|Maria|Nair|Dirce|Rosa|Lúcia|Clarice|Ivone)/.test(c.paciente ?? "") ? "Dona" : "seu");
 
+// As primeiras mensagens de uma conversa: o contato chega e a IA faz a triagem.
+// Cada passo é [quem, texto, minutos depois do anterior].
 function triagem(c, primeiraMensagem, motivo) {
   const passos = [
     ["c", primeiraMensagem, 0],
@@ -389,6 +394,7 @@ async function criarConversa(cfg) {
   let inicio = cfg.quando;
   if (cfg.ancoraFila) inicio = somar(cfg.ancoraFila, -linha.find((p) => p.quem === "fila").t);
   if (cfg.ancoraFim) inicio = somar(cfg.ancoraFim, -linha.at(-1).t);
+  // em(p) = a data de verdade de um passo; marco("fila") = acha um passo especial pelo nome
   const em = (p) => somar(inicio, p.t);
   const marco = (nome) => linha.find((p) => p.quem === nome);
 

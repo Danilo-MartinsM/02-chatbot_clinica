@@ -18,6 +18,7 @@
 let numeroNoTitulo = 0; // conversas com não lidas (0 = sem número)
 let tituloBase = document.title; // até o servidor responder, fica o <title> do HTML
 
+// Escreve o título da aba: "(3) Nome da Clínica" (ou "(99+)" quando passa de 99)
 function desenharTitulo() {
   const numero = numeroNoTitulo > 99 ? "99+" : String(numeroNoTitulo);
   document.title = (numeroNoTitulo > 0 ? `(${numero}) ` : "") + tituloBase;

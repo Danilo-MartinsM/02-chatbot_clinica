@@ -4,6 +4,34 @@
  * built: the project · redesign: polish · shape: app screen · v2.0.0 */
 
 /* ================================================================
+   ÍNDICE DESTE ARQUIVO — todo o visual do sistema (painel, login, conta, métricas).
+   Para achar uma parte, procure (Ctrl+F) o título dela, ex.: "6. PÁGINA DE CONTA".
+   Cores e tamanhos ficam todos na parte 0 (variáveis): mude lá, não no meio do arquivo.
+
+     - 0. CORES — troque aqui e o painel inteiro muda junto.
+     - 0b. MODO ESCURO — as mesmas variáveis, com outros valores.
+     - 1. COLUNA DA ESQUERDA
+     - 2. ÁREA DA DIREITA (conversa aberta)
+     - 3. DRAWER (dados do paciente, por cima da conversa)
+     - 4. TELA DE LOGIN (login.html)
+     - 5. PEÇAS NOVAS DO PAINEL LIGADO AO SERVIDOR
+     - 6. PÁGINA DE CONTA E ADMINISTRAÇÃO (conta.html)
+     - 7. HISTÓRICO, RESPOSTAS RÁPIDAS E CAMPO DE VÁRIAS LINHAS
+     - 8. TOASTS (avisos no canto) E MODAIS (caixinhas de confirmação)
+     - 9. BOTÕES DE COPIAR NO DRAWER
+     - MÉTRICAS (metricas.html)
+     - ABAS DO PAINEL (inspiradas no Ticketz)
+     - MÍDIA: anexos nos balões, envio de arquivo/áudio e visualizador de fotos
+     - AÇÕES NAS MENSAGENS (acoes.js): menu ▾, citação, reações, seleção
+     - PERFIL: foto (ou iniciais) do contato e "~nome do perfil"
+     - DIVISÓRIA arrastável entre a lista e a conversa
+     - WHATSAPP (página Conta, admin): um cartão por setor, com o QR Code
+     - HALLMARK — regras de acessibilidade para o painel inteiro
+     - ESQUELETO DE CARREGAMENTO (ui.js → mostrarEsqueleto)
+     - CELULAR E TABLET (telas com menos de 900 px de largura)
+   ================================================================ */
+
+/* ================================================================
    0. CORES — troque aqui e o painel inteiro muda junto.
    "var(--verde)" no resto do arquivo quer dizer "use a cor --verde".
    ================================================================ */

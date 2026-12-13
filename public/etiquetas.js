@@ -69,6 +69,7 @@ function lerFiltroEtiqueta() {
     return ""; // sem localStorage: começa em "Todas"
   }
 }
+// Lembra o filtro de etiqueta escolhido (continua o mesmo ao recarregar a página)
 function guardarFiltroEtiqueta(valor) {
   try {
     localStorage.setItem("filtroEtiqueta", valor);

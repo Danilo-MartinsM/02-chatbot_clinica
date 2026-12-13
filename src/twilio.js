@@ -82,6 +82,7 @@ const STATUS_TWILIO = {
   undelivered: "failed",
 };
 
+// POST /webhook/twilio/status — a Twilio avisa "enviada / entregue / lida / falhou" de cada mensagem nossa
 rotasTwilio.post("/status", (req, res) => {
   if (!assinaturaValida(req)) return res.sendStatus(403);
   res.sendStatus(204); // 204 = "ok, sem conteúdo"

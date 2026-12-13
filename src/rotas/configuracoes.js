@@ -17,6 +17,7 @@ import { MENSAGEM_FORA_HORARIO_PADRAO } from "../regras.js";
 // ---------- Leitura (todas as atendentes) ----------
 export const rotasRespostas = Router();
 
+// GET /api/respostas-rapidas — as respostas prontas do MEU setor (qualquer atendente lê)
 rotasRespostas.get("/", async (req, res) => {
   const lista = await prisma.respostaRapida.findMany({
     where: { setorId: req.atendente.setorId },
@@ -28,6 +29,7 @@ rotasRespostas.get("/", async (req, res) => {
 // ---------- Administração ----------
 export const rotasConfiguracoesAdmin = Router();
 
+// POST /api/admin/respostas-rapidas { titulo, texto } — o admin cria uma resposta pronta
 rotasConfiguracoesAdmin.post("/respostas-rapidas", async (req, res) => {
   const titulo = String(req.body?.titulo ?? "").trim();
   const texto = String(req.body?.texto ?? "").trim();
@@ -41,6 +43,7 @@ rotasConfiguracoesAdmin.post("/respostas-rapidas", async (req, res) => {
   res.status(201).json({ id: nova.id, titulo, texto });
 });
 
+// DELETE /api/admin/respostas-rapidas/:id
 rotasConfiguracoesAdmin.delete("/respostas-rapidas/:id", async (req, res) => {
   // deleteMany com o setor no where: só apaga se for do MEU setor
   const { count } = await prisma.respostaRapida.deleteMany({
@@ -53,6 +56,7 @@ rotasConfiguracoesAdmin.delete("/respostas-rapidas/:id", async (req, res) => {
 
 const FORMATO_HORA = /^([01]\d|2[0-3]):[0-5]\d$/; // "00:00" até "23:59"
 
+// GET /api/admin/horario — horário de funcionamento do MEU setor
 rotasConfiguracoesAdmin.get("/horario", async (req, res) => {
   const setor = await prisma.setor.findUnique({ where: { id: req.atendente.setorId } });
   res.json({
@@ -64,6 +68,7 @@ rotasConfiguracoesAdmin.get("/horario", async (req, res) => {
   });
 });
 
+// PUT /api/admin/horario — muda o horário, os dias e a mensagem de fora do horário
 rotasConfiguracoesAdmin.put("/horario", async (req, res) => {
   const inicio = String(req.body?.horarioInicio ?? "").trim();
   const fim = String(req.body?.horarioFim ?? "").trim();

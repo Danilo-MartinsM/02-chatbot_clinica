@@ -19,6 +19,7 @@ async function api(caminho, opcoes = {}) {
   return dados;
 }
 
+// Cria um elemento HTML com classe e texto (textContent: seguro, não interpreta HTML)
 function criarElemento(tag, classe, texto) {
   const elemento = document.createElement(tag);
   if (classe) elemento.classList.add(classe);
@@ -254,6 +255,7 @@ document.querySelector("#form-nova").addEventListener("submit", async (evento) =
 const formSetor = document.querySelector("#form-setor");
 let setorEmEdicao = null; // null = o formulário está CRIANDO; o setor = está EDITANDO esse setor
 
+// Carrega e desenha a tabela de setores (Conta → Setores)
 async function carregarSetores() {
   // Blocos cinza na tabela enquanto o servidor responde (ui.js → mostrarEsqueleto)
   mostrarEsqueleto(document.querySelector("#tabela-setores"), "tabela", 3);
@@ -393,6 +395,8 @@ const NOMES_ESTADOS = {
 let ultimoWhatsapp = ""; // o último desenho (em texto): só redesenha se algo mudou
 let timerWhatsapp = null;
 
+// Seção WhatsApp (só no modo de teste): pergunta a situação de cada setor e redesenha.
+// Enquanto algum está ligando ou mostrando QR Code, pergunta de novo a cada 3 s; senão, a cada 15 s.
 async function carregarWhatsapp() {
   clearTimeout(timerWhatsapp);
   let dados;
@@ -412,6 +416,7 @@ async function carregarWhatsapp() {
   if (dados.modoWeb) timerWhatsapp = setTimeout(carregarWhatsapp, mudando || !dados.iniciado ? 3000 : 15000);
 }
 
+// Desenha um cartão por setor: situação, QR Code (quando há) e os botões Conectar/Desconectar
 function desenharWhatsapp({ modoWeb, iniciado, setores: lista }) {
   const aviso = document.querySelector("#whatsapp-aviso");
   aviso.hidden = modoWeb && iniciado;
@@ -474,6 +479,7 @@ function desenharWhatsapp({ modoWeb, iniciado, setores: lista }) {
   }
 }
 
+// Botão Conectar: pede ao servidor para abrir o WhatsApp do setor (o QR aparece em seguida)
 async function conectarWhatsapp(setor, botao) {
   botao.disabled = true; // evita clicar duas vezes
   try {
@@ -485,6 +491,7 @@ async function conectarWhatsapp(setor, botao) {
   await carregarWhatsapp();
 }
 
+// Botão Desconectar: confirma antes (o número para de receber no painel até escanear de novo)
 async function desconectarWhatsapp(setor, botao) {
   if (setor.estado === "CONECTADO") {
     const ok = await confirmar({
@@ -536,6 +543,7 @@ async function salvarEtiqueta(etiqueta, mudancas, aviso) {
   await carregarEtiquetasAdmin();
 }
 
+// Carrega a lista de etiquetas do setor (Conta → Etiquetas), com Editar e Apagar em cada uma
 async function carregarEtiquetasAdmin() {
   const lista = await api("/api/etiquetas");
   const ul = document.querySelector("#lista-etiquetas-admin");
@@ -599,6 +607,7 @@ async function carregarEtiquetasAdmin() {
 const campoCorEtiqueta = document.querySelector("#etiqueta-cor");
 const previaEtiqueta = document.querySelector("#etiqueta-previa");
 for (const cor of CORES_ETIQUETA) campoCorEtiqueta.appendChild(new Option(cor.texto, cor.valor));
+// Mostra como a etiqueta vai ficar (nome + cor) enquanto o admin escolhe
 function atualizarPreviaEtiqueta() {
   previaEtiqueta.className = `etiqueta etiqueta--${campoCorEtiqueta.value}`;
   previaEtiqueta.textContent = document.querySelector("#etiqueta-nome").value.trim() || "Prévia";
@@ -682,6 +691,7 @@ document.querySelector("#form-resposta").addEventListener("submit", async (event
 // ---------- Horário de funcionamento (admin) ----------
 const caixasDias = document.querySelectorAll('input[name="dia"]');
 
+// Preenche o formulário de horário de funcionamento com o que está salvo
 async function carregarHorario() {
   const h = await api("/api/admin/horario");
   document.querySelector("#horario-inicio").value = h.horarioInicio ?? "";
@@ -748,6 +758,7 @@ const NOMES_ACOES = {
   apagou_etiqueta: "Apagou etiqueta",
 };
 
+// Carrega uma página do registro de acesso (LGPD), 20 ações por página
 async function carregarRegistros() {
   // Blocos cinza na tabela enquanto o servidor responde (ui.js → mostrarEsqueleto)
   mostrarEsqueleto(document.querySelector("#tabela-registros"), "tabela", 6);

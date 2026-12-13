@@ -30,6 +30,7 @@
 function mostrarEsqueleto(caixa, formato, quantos) {
   caixa.innerHTML = "";
   caixa.setAttribute("aria-busy", "true");
+  // Um bloco cinza do esqueleto (span dentro de tabela, div no resto)
   const bloco = (classe) => {
     const b = document.createElement(formato === "tabela" ? "span" : "div");
     b.className = `esqueleto ${classe}`;
@@ -83,6 +84,8 @@ document.body.appendChild(pilhaToasts);
 
 const ICONES_TOAST = { sucesso: "✓", erro: "!", info: "i" };
 
+// Mostra um aviso no canto da tela que some sozinho. tipo: "sucesso" (padrão), "info" ou "erro".
+// Erros ficam 2 s a mais na tela (dá tempo de ler).
 function mostrarToast(texto, tipo = "sucesso", duracaoMs = 4000) {
   const toast = document.createElement("div");
   toast.className = `toast toast--${tipo}`;
@@ -212,6 +215,7 @@ function abrirModal({
       if (evento.target === modal) aoCancelar();
     };
 
+    // Fecha a janela e limpa os "ouvintes" (senão eles se acumulariam a cada janela aberta)
     function terminar(resultado) {
       modal.querySelector("form").removeEventListener("submit", aoConfirmar);
       botaoCancelar.removeEventListener("click", aoCancelar);
@@ -232,6 +236,7 @@ function abrirModal({
   });
 }
 
+// Mostra o erro DENTRO da janela (ex.: "campo obrigatório") e devolve o cursor ao campo
 function mostrarErroModal(texto) {
   modalErro.textContent = texto;
   modalErro.hidden = false;

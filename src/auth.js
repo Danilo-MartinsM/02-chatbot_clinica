@@ -48,6 +48,7 @@ const JANELA_MS = 15 * 60 * 1000; // 15 minutos
 // faria o Map crescer até a memória do servidor acabar.
 const MAX_CHAVES = 10_000;
 
+// Este usuário (ou IP) já errou demais dentro da janela de 15 min? true = bloqueado.
 function bloqueado(chave, limite = MAX_FALHAS) {
   const registro = tentativas.get(chave);
   if (!registro) return false;
@@ -71,6 +72,7 @@ function limparVencidas() {
   }
 }
 
+// Soma 1 falha para a chave. Passada a janela de 15 min, a contagem recomeça do 1.
 function anotarFalha(chave) {
   if (tentativas.size >= MAX_CHAVES) limparVencidas();
   const registro = tentativas.get(chave);

@@ -22,6 +22,7 @@ const modoWeb = provedor === "web";
 // Só carrega o arquivo do WhatsApp Web quando ele está ligado (igual ao envio.js)
 const web = () => import("../whatsapp-web.js");
 
+// GET /api/admin/whatsapp — a situação de cada setor (conectado, esperando o QR, erro...)
 rotasWhatsappConexoes.get("/whatsapp", async (_req, res) => {
   const setores = await prisma.setor.findMany({
     orderBy: { id: "asc" },
@@ -46,6 +47,7 @@ async function setorDoPedido(req, res) {
   return setor;
 }
 
+// POST /api/admin/whatsapp/:setorId/conectar — começa a conexão; o QR Code aparece na situação
 rotasWhatsappConexoes.post("/whatsapp/:setorId/conectar", async (req, res) => {
   const setor = await setorDoPedido(req, res);
   if (!setor) return;
@@ -58,6 +60,7 @@ rotasWhatsappConexoes.post("/whatsapp/:setorId/conectar", async (req, res) => {
   }
 });
 
+// POST /api/admin/whatsapp/:setorId/desconectar — sai do WhatsApp e apaga o login salvo
 rotasWhatsappConexoes.post("/whatsapp/:setorId/desconectar", async (req, res) => {
   const setor = await setorDoPedido(req, res);
   if (!setor) return;

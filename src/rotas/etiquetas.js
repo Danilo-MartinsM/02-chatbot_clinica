@@ -43,6 +43,7 @@ const nomeRepetido = (erro) => erro instanceof Prisma.PrismaClientKnownRequestEr
 // ---------- Leitura (todas as atendentes) ----------
 export const rotasEtiquetas = Router();
 
+// GET /api/etiquetas — as etiquetas do MEU setor (qualquer atendente lê)
 rotasEtiquetas.get("/", async (req, res) => {
   const lista = await prisma.etiqueta.findMany({
     where: { setorId: req.atendente.setorId },
@@ -54,6 +55,7 @@ rotasEtiquetas.get("/", async (req, res) => {
 // ---------- Administração ----------
 export const rotasEtiquetasAdmin = Router();
 
+// POST /api/admin/etiquetas { nome, cor } — só admin
 rotasEtiquetasAdmin.post("/etiquetas", async (req, res) => {
   const nome = String(req.body?.nome ?? "").trim();
   const cor = String(req.body?.cor ?? "");
@@ -71,6 +73,7 @@ rotasEtiquetasAdmin.post("/etiquetas", async (req, res) => {
   }
 });
 
+// PATCH /api/admin/etiquetas/:id — muda nome e/ou cor (só admin, só do MEU setor)
 rotasEtiquetasAdmin.patch("/etiquetas/:id", async (req, res) => {
   const dados = {};
   if (req.body?.nome !== undefined) dados.nome = String(req.body.nome).trim();
@@ -93,6 +96,7 @@ rotasEtiquetasAdmin.patch("/etiquetas/:id", async (req, res) => {
   res.json({ ok: true });
 });
 
+// DELETE /api/admin/etiquetas/:id — só admin
 rotasEtiquetasAdmin.delete("/etiquetas/:id", async (req, res) => {
   // Apagar a etiqueta apaga junto as ligações com as conversas (onDelete: Cascade no schema)
   const { count } = await prisma.etiqueta.deleteMany({

@@ -74,6 +74,7 @@
   ajuda.addEventListener("click", (evento) => evento.target === ajuda && ajuda.close());
   document.body.appendChild(ajuda);
 
+  // Abre a janela "Atalhos de teclado" (tecla ? ou o botão Atalhos)
   function mostrarAjuda() {
     if (ajuda.open) return;
     ajuda.showModal(); // o <dialog> já fecha sozinho com Esc
@@ -100,6 +101,7 @@
     itens[destino].scrollIntoView({ block: "nearest" }); // mantém o item visível na lista
   }
 
+  // Ctrl+K ou /: vai para a aba Busca e põe o cursor no campo
   function abrirBusca() {
     const abaBusca = document.querySelector('.aba-topo[data-grupo="BUSCA"]');
     if (abaBusca.classList.contains("aba-topo--ativa")) {

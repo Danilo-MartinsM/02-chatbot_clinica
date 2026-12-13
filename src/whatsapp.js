@@ -198,6 +198,8 @@ async function mandarParaMeta(phoneNumberId, mensagem) {
 // Dois passos: (1) sobe o arquivo para a Meta e recebe um ID; (2) manda a mensagem com esse ID.
 const TIPO_NA_META = { IMAGEM: "image", AUDIO: "audio", VIDEO: "video", DOCUMENTO: "document", FIGURINHA: "sticker" };
 
+// Envia um arquivo (foto, áudio, vídeo, documento) pela Meta. Primeiro sobe o arquivo para a Meta
+// (ela devolve um id) e depois manda a mensagem apontando para esse id.
 export async function enviarAnexoMeta(phoneNumberIdDoSetor, telefone, { buffer, mime, nome, tipo, legenda, respondeA }) {
   const phoneNumberId = phoneNumberIdDoSetor || process.env.WHATSAPP_PHONE_NUMBER_ID;
   if (!whatsappLigado || !phoneNumberId) {

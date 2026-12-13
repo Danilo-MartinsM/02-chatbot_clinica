@@ -241,6 +241,7 @@ function filtroDeBusca(busca) {
 // "Nota interna"). Mensagens apagadas ficam de fora: no painel elas não mostram o texto.
 // LIMITE: no máximo 300 conversas por busca (termo muito comum, ex. "bom dia").
 const LIMITE_BUSCA_TEXTO = 300;
+// Devolve, para cada conversa do setor, a mensagem MAIS RECENTE que contém o termo (até 300 conversas)
 async function buscarNoTextoDasMensagens(setorId, termo) {
   return prisma.$queryRaw`
     SELECT DISTINCT ON (m."atendimentoId")
@@ -392,6 +393,7 @@ async function etiquetaDoMeuSetor(req, res) {
   return etiqueta;
 }
 
+// PUT /api/atendimentos/:id/etiquetas/:etiquetaId — aplica a etiqueta (repetir não dá erro)
 rotasAtendimentos.put("/:id/etiquetas/:etiquetaId", async (req, res) => {
   const a = await buscarDoMeuSetor(req, res);
   if (!a) return;
@@ -408,6 +410,7 @@ rotasAtendimentos.put("/:id/etiquetas/:etiquetaId", async (req, res) => {
   res.json({ ok: true });
 });
 
+// DELETE /api/atendimentos/:id/etiquetas/:etiquetaId — tira a etiqueta da conversa
 rotasAtendimentos.delete("/:id/etiquetas/:etiquetaId", async (req, res) => {
   const a = await buscarDoMeuSetor(req, res);
   if (!a) return;
@@ -428,6 +431,7 @@ rotasAtendimentos.get("/:id/mensagens", async (req, res) => {
     include: { atendente: true, reacoes: true, respondeA: { include: { atendente: true } } },
     orderBy: { enviadaEm: "asc" },
   });
+  // Quem escreveu cada mensagem, do jeito que o painel mostra
   const autorDe = (m) =>
     m.remetente === "IA"
       ? "Assistente virtual"
@@ -484,6 +488,7 @@ async function mensagemCitada(atendimentoId, id) {
   return citada;
 }
 
+// POST /api/atendimentos/:id/mensagens { texto, respondeAId? } — a atendente responde o contato
 rotasAtendimentos.post("/:id/mensagens", async (req, res) => {
   const a = await buscarDoMeuSetor(req, res);
   if (!a) return;
@@ -514,6 +519,7 @@ rotasAtendimentos.post("/:id/mensagens", async (req, res) => {
 // express.raw = "guarde o corpo como bytes" — só nesta rota, com o limite de 16 MB
 const lerArquivo = express.raw({ type: () => true, limit: TAMANHO_MAXIMO + 1024 });
 
+// Os nomes de arquivo chegam "codificados" no cabeçalho (por causa dos acentos): isto desfaz
 function decodificar(valor) {
   try {
     return decodeURIComponent(valor ?? "");
@@ -522,6 +528,7 @@ function decodificar(valor) {
   }
 }
 
+// POST /api/atendimentos/:id/anexos — a atendente manda um arquivo (o arquivo vai no corpo do pedido)
 rotasAtendimentos.post("/:id/anexos", lerArquivo, async (req, res) => {
   const a = await buscarDoMeuSetor(req, res);
   if (!a) return;
@@ -615,6 +622,7 @@ rotasAtendimentos.patch("/:id/assumir", async (req, res) => {
   res.json({ ok: true });
 });
 
+// Devolver: a conversa volta para a fila do setor (Aguardando), sem atendente
 rotasAtendimentos.patch("/:id/devolver", (req, res) =>
   mudarStatus(req, res, {
     acao: "devolveu",
@@ -624,6 +632,7 @@ rotasAtendimentos.patch("/:id/devolver", (req, res) =>
   })
 );
 
+// Encerrar: a conversa vai para Resolvidos (e o robô pede a nota, se o setor pede avaliação)
 rotasAtendimentos.patch("/:id/fechar", (req, res) =>
   mudarStatus(req, res, {
     acao: "encerrou",

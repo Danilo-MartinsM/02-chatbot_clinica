@@ -52,6 +52,7 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, "/")}`) {
   await prisma.$disconnect();
 }
 
+// Apaga tudo o que está listado no topo do arquivo. Com deVerdade=false só CONTA o que apagaria.
 export async function zerar({ deVerdade }) {
   const dono = await prisma.atendente.findUnique({ where: { usuario: CONTA_QUE_FICA } });
   if (!dono) throw new Error(`A conta "${CONTA_QUE_FICA}" não existe: não vou apagar as outras.`);

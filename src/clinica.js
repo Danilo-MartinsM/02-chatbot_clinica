@@ -20,12 +20,15 @@ const NOME_PADRAO = "Atendimento";
 // Na ordem de preferência: o SVG (vetor) fica nítido em qualquer tamanho
 const LOGOS_POSSIVEIS = ["logo.svg", "logo.png"];
 
+// Monta { nome, logo }. Recebe env e existe como parâmetros só para os testes poderem
+// fingir outros valores (sem mexer no .env nem criar arquivos de verdade).
 export function dadosDaClinica(env = process.env, existe = existsSync) {
   const nome = String(env.CLINICA_NOME ?? "").trim() || NOME_PADRAO;
   const arquivo = LOGOS_POSSIVEIS.find((nomeArquivo) => existe(`public/${nomeArquivo}`));
   return { nome: nome.slice(0, 80), logo: arquivo ? `/${arquivo}` : null };
 }
 
+// GET /api/clinica
 rotasClinica.get("/", (_req, res) => {
   res.json(dadosDaClinica());
 });

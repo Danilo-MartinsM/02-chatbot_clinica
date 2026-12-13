@@ -1,10 +1,26 @@
-// Adaptador experimental (WhatsApp Web, não oficial). Importado apenas quando WHATSAPP_PROVEDOR=web.
-// Agora com VÁRIOS números ao mesmo tempo: um WhatsApp para cada setor (ver "gerente" no fim do arquivo).
+// ============================================================
+// whatsapp-web.js — WhatsApp Web (NÃO OFICIAL), só para TESTES no seu computador.
+//
+// Importado apenas quando WHATSAPP_PROVEDOR=web (npm run dev:whatsapp-web).
+// Usa a biblioteca whatsapp-web.js (pasta experiments/whatsapp-web), que abre o
+// WhatsApp Web num navegador escondido e "lê a tela" por nós.
+//
+// Partes deste arquivo:
+//   localizarNavegador → acha o Chrome/Edge do computador
+//   criarAdaptadorWeb  → UMA conexão: recebe mensagens, manda texto/arquivo, reage, edita, apaga
+//   criarGerenteWeb    → VÁRIAS conexões, uma por setor (conectar pelo QR, desconectar, religar)
+//   funções no fim     → o que o resto do sistema chama (envio.js e rotas/whatsapp-conexoes.js)
+//
+// RISCO: o WhatsApp pode banir números que usam isso. Só chip separado e dados falsos.
+// O config.js recusa ligar este modo em produção.
+// ============================================================
 import { createRequire } from "node:module";
 import { existsSync, renameSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
+// Acha o Chrome/Edge do computador para o WhatsApp Web abrir "por baixo dos panos".
+// Ordem: WHATSAPP_TESTE_BROWSER_PATH do .env → navegador padrão do Puppeteer → caminhos comuns do Windows/Linux/Mac.
 export function localizarNavegador({ env = process.env, plataforma = process.platform, existe = existsSync, padrao } = {}) {
   const configurado = env.WHATSAPP_TESTE_BROWSER_PATH;
   if (configurado) {
@@ -90,6 +106,8 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
   // ID para citar ("responder"): o do WhatsApp, sem o "web:"
   const citacao = (respondeA) => (String(respondeA ?? "").startsWith("web:") ? { quotedMessageId: respondeA.slice(4) } : {});
 
+  // Cada mensagem que chega no WhatsApp conectado passa por aqui: filtra (grupo, status, número
+  // não autorizado, mensagem nossa), baixa a mídia e entrega ao fluxo da conversa (conversa.js).
   async function processar(msg) {
     if (!pronto) { diagnosticar("Mensagem ignorada: conexão ainda não está pronta."); return; }
     if (msg.fromMe) { diagnosticar("Mensagem ignorada: enviada pelo próprio número conectado. Use outro celular autorizado."); return; }
@@ -237,6 +255,8 @@ export function criarGerenteWeb({
     await c.client.destroy().catch(() => {});
   }
 
+  // Abre o WhatsApp de um setor: cria o "cliente" (navegador escondido) e acompanha os estados
+  // QR Code → conectado → desconectado. A situação fica em conexoes (o painel consulta).
   function conectar(setorId) {
     const atual = conexoes.get(setorId);
     // Já está ligando ou ligado: não abre outro navegador para o mesmo setor
@@ -316,6 +336,7 @@ export function criarGerenteWeb({
 // Ligação com o resto do sistema (o que o server.js, o envio.js e as rotas chamam)
 // ============================================================
 const PASTA_SESSOES = join(process.cwd(), ".wwebjs_auth"); // logins salvos (fora do git)
+// Pasta onde fica o login salvo do WhatsApp de cada setor (.wwebjs_auth/session-setor-N)
 const pastaDoSetor = (setorId) => join(PASTA_SESSOES, `session-setor-${setorId}`);
 
 let gerente;
@@ -370,6 +391,8 @@ export async function iniciarWhatsappWeb(receber, setorIds = []) {
 
 // ---------- Para as rotas do painel (admin) ----------
 export const webIniciado = () => Boolean(gerente);
+// ---------- Para a rota da página Conta > WhatsApp (src/rotas/whatsapp-conexoes.js) ----------
+// situação / conectar / desconectar o número de um setor
 export function situacaoSetorWeb(setorId) {
   return gerente ? gerente.situacao(setorId) : { estado: "DESCONECTADO", qr: null, numero: null, erro: null };
 }
@@ -385,6 +408,8 @@ export function desconectarSetorWeb(setorId) {
 // ---------- Para o envio.js: sempre pelo número do setor (setorId) ----------
 const naoConectado = { statusEntrega: "FALHOU", erroEntrega: "O WhatsApp deste setor não está conectado." };
 const naoConectadoAcao = { ok: false, erro: "O WhatsApp deste setor não está conectado." };
+// O adaptador (a conexão já pronta) do WhatsApp daquele setor, ou undefined se não está conectado.
+// As funções abaixo usam "?? naoConectado": sem conexão, devolvem a falha em vez de quebrar.
 const adaptadorDo = (setorId) => gerente?.adaptadorDo(setorId);
 
 export async function enviarTextoWeb(setorId, telefone, texto, opcoes) {
@@ -403,6 +428,7 @@ export async function apagarWeb(setorId, idExterno) {
   return adaptadorDo(setorId)?.apagar(idExterno) ?? naoConectadoAcao;
 }
 
+// Desliga todos os WhatsApps com calma (chamado quando o servidor desliga)
 export async function pararWhatsappWeb() {
   if (gerente) await gerente.pararTodos();
 }

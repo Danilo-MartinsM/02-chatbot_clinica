@@ -64,6 +64,7 @@ async function setorValido(valor, res) {
 // e a tabela não fica comprida demais na tela.
 const ATENDENTES_POR_PAGINA = 10;
 
+// GET /api/admin/atendentes?pagina=1 — lista as contas, 10 por página (nunca devolve o hash da senha)
 rotasAdmin.get("/atendentes", async (req, res) => {
   // count = "quantas existem no total" (para saber quantas páginas são)
   const total = await prisma.atendente.count();
@@ -81,6 +82,7 @@ rotasAdmin.get("/atendentes", async (req, res) => {
   res.json({ itens: lista.map(semSenha), pagina, totalPaginas, total });
 });
 
+// POST /api/admin/atendentes — cria uma conta com senha PROVISÓRIA (a pessoa troca no 1º acesso)
 rotasAdmin.post("/atendentes", async (req, res) => {
   const nome = String(req.body?.nome ?? "").trim();
   const usuario = String(req.body?.usuario ?? "").trim().toLowerCase();
@@ -118,6 +120,8 @@ rotasAdmin.post("/atendentes", async (req, res) => {
   res.status(201).json(semSenha(nova));
 });
 
+// PATCH /api/admin/atendentes/:id — muda nome, e-mail, setor, admin ou ativa/desativa.
+// Desativar ou tirar o admin derruba os logins dela na hora (sessaoVersao).
 rotasAdmin.patch("/atendentes/:id", async (req, res) => {
   const alvo = await buscarAtendente(req, res);
   if (!alvo) return;
@@ -168,6 +172,7 @@ rotasAdmin.patch("/atendentes/:id", async (req, res) => {
   res.json(semSenha(atualizado));
 });
 
+// POST /api/admin/atendentes/:id/senha — o admin define uma nova senha provisória para a conta
 rotasAdmin.post("/atendentes/:id/senha", async (req, res) => {
   const alvo = await buscarAtendente(req, res);
   if (!alvo) return;
@@ -229,6 +234,8 @@ rotasAdmin.delete("/contatos/:id", async (req, res) => {
 // Mostra as ações das pessoas do MEU setor e as do "sistema" (ex.: prazo de guarda).
 const REGISTROS_POR_PAGINA = 20;
 
+// GET /api/admin/registros?pagina=1 — registro de acesso (LGPD) do MEU setor, 20 por página.
+// Entram também as ações sem atendente (atendenteId vazio), como a limpeza automática.
 rotasAdmin.get("/registros", async (req, res) => {
   const where = { OR: [{ atendente: { setorId: req.atendente.setorId } }, { atendenteId: null }] };
   const total = await prisma.registroAcesso.count({ where }); // o MESMO filtro da lista

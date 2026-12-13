@@ -131,6 +131,7 @@ function formatarHora(data) {
 function montarAvatar(atendimento, classeExtra = "") {
   const avatar = criarElemento("span", `avatar ${classeExtra}`.trim(), "");
   avatar.setAttribute("aria-hidden", "true"); // decorativo: o nome já está escrito do lado
+  // Sem foto: as iniciais do nome (como no WhatsApp)
   const iniciais = () => {
     // Só letras: "Dr. Carlos Lima" → "CL"; telefone (só números) → ícone de pessoa
     const palavras = String(atendimento.nome ?? "").split(/\s+/).filter((p) => /\p{L}/u.test(p) && !/^dr[a]?\.?$/i.test(p));
@@ -181,6 +182,7 @@ function textoDaPrevia(ultima) {
   return quem + [midia, texto].filter(Boolean).join(" · ");
 }
 
+// Monta UM item da lista de conversas (foto, nome, prévia, tempo de espera, etiquetas, bolinha)
 function montarItem(atendimento) {
   const item = criarElemento("li", "conversa-item", "");
   if (atendimento.id === atendimentoAberto) item.classList.add("conversa-item--aberta");
@@ -272,6 +274,7 @@ function montarTrechoAchado(encontrada) {
   return trecho;
 }
 
+// Desenha a lista inteira (ou "Nenhuma conversa aqui.")
 function mostrarLista(lista) {
   listaConversas.innerHTML = "";
   if (lista.length === 0) {
@@ -349,6 +352,7 @@ const TIQUES = {
   FALHOU: { svg: '<path d="M12 3 2 20h20L12 3z" /><path d="M12 10v4M12 17h.01" />', rotulo: "Não entregue" },
 };
 
+// O tique da mensagem (🕓 ✓ ✓✓ ✓✓ azul ⚠), desenhado em SVG
 function montarTique(mensagem) {
   const situacao = mensagem.pendente ? "PENDENTE" : mensagem.statusEntrega;
   const tique = TIQUES[situacao];
@@ -411,6 +415,7 @@ async function carregarLista({ esqueleto = false } = {}) {
   }
 }
 
+// Mensagem de erro no lugar da lista, com o botão "Tentar de novo"
 function mostrarErroNaLista() {
   listaConversas.innerHTML = "";
   const caixa = criarElemento("li", "lista__erro", "");
@@ -423,6 +428,7 @@ function mostrarErroNaLista() {
   listaConversas.appendChild(caixa);
 }
 
+// Pede ao servidor a lista da aba atual (Abertas, Resolvidos ou Busca) e desenha
 async function buscarEDesenharLista() {
   if (statusAtual === "RESOLVIDOS") {
     // parametroDoFiltroEtiqueta() (etiquetas.js) = "&etiqueta=7" quando há filtro, senão ""
@@ -475,6 +481,7 @@ async function buscarEDesenharLista() {
   mostrarLista(lista);
 }
 
+// Atualiza os números das abas (selos) e o "(3)" do título da aba do navegador
 async function carregarContagem() {
   const contagem = await api("/api/atendimentos/contagem");
   // Cada sub-aba tem data-status; o número vai no selo (bolinha) dela, que some no zero
@@ -532,6 +539,9 @@ function focarParaResponder() {
   else if (!botaoAssumir.hidden) botaoAssumir.focus({ preventScroll: true });
 }
 
+// Carrega a conversa aberta (mensagens + dados) e redesenha. Opções:
+//   rolarAteOFim → desce até a última mensagem; focar → põe o cursor no campo;
+//   irPara → rola até uma mensagem específica (resultado da busca) e ela pisca
 async function carregarConversa({ rolarAteOFim = false, focar = false, irPara = null } = {}) {
   if (!atendimentoAberto) return;
   // Guardamos QUAL conversa estamos carregando: enquanto os pedidos vão e voltam,
@@ -586,6 +596,7 @@ async function carregarConversa({ rolarAteOFim = false, focar = false, irPara = 
     avatar.title = "Ver foto do perfil";
     avatar.setAttribute("aria-label", `Ver foto do perfil de ${atendimento.nome}`);
     avatar.classList.add("avatar--clicavel");
+    // Clicar na foto do topo abre a foto grande
     const abrir = () => abrirVisualizador(atendimento.foto, `Foto do perfil · ${atendimento.nome}`);
     avatar.addEventListener("click", abrir);
     avatar.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), abrir()));
@@ -672,6 +683,7 @@ const NOMES_TRIAGEM = {
 };
 const NOMES_STATUS = { IA_ATENDENDO: "com a IA", AGUARDANDO: "na fila", EM_ATENDIMENTO: "em atendimento" };
 
+// Drawer Dados → "Conversas anteriores" do mesmo contato (só leitura)
 async function mostrarAnteriores(id) {
   const lista = await api(`/api/atendimentos/${id}/anteriores`);
   if (id !== atendimentoAberto) return; // a atendente já abriu outra enquanto esperávamos
@@ -711,6 +723,7 @@ document.querySelector("#voltar-atual").addEventListener("click", () => {
   if (conversaDeOrigem) abrirAtendimento(conversaDeOrigem);
 });
 
+// Preenche o drawer Dados: resumo da IA, dados coletados (com botões Copiar), paciente, etiquetas
 function preencherDrawer(atendimento) {
   const dados = atendimento.dados; // o que a IA coletou
   const paciente = atendimento.paciente ?? {}; // o que já virou cadastro
@@ -854,6 +867,7 @@ const AVISO_DA_ACAO = {
   fechar: "Atendimento encerrado. Ele fica no Histórico.",
 };
 
+// assumir / devolver / fechar: manda ao servidor e ajusta a tela
 async function mudarStatus(acao) {
   try {
     await api(`/api/atendimentos/${atendimentoAberto}/${acao}`, { method: "PATCH" });
@@ -985,6 +999,7 @@ const PERFIL_CONTATO = { FAMILIAR: "Familiar ou responsável", MEDICO: "Profissi
 
 // Transforma os dados do servidor num texto que uma PESSOA consegue ler
 function textoParaTitular(d) {
+  // Ajudantes do texto da cópia LGPD: data e hora no formato brasileiro, e quem falou
   const data = (valor) => (valor ? new Date(valor).toLocaleString("pt-BR") : "-");
   const nascimento = (valor) => (valor ? new Date(valor).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : null);
   const QUEM = { CONTATO: "Você", IA: "Assistente virtual", ATENDENTE: "Atendente" };
@@ -1231,6 +1246,7 @@ function escolherArquivo(arquivo) {
   campoEnvio.focus();
 }
 
+// Cancela o arquivo escolhido (antes de enviar) e apaga a prévia
 function tirarAnexoPendente() {
   arquivoPendente = null;
   if (urlPrevia) URL.revokeObjectURL(urlPrevia); // libera a memória da prévia
@@ -1281,8 +1297,11 @@ function limparEnvioPendente() {
 let gravador = null;
 let pedacos = [];
 let relogioGravacao = null;
+// true enquanto o microfone está gravando
 const gravando = () => gravador?.state === "recording";
 
+// O formato de áudio que este navegador sabe gravar (de preferência Ogg/Opus, o do WhatsApp).
+// Se sair WebM, o servidor converte para Ogg (src/audio-ogg.js).
 function formatoDeAudio() {
   for (const tipo of ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm"]) {
     if (window.MediaRecorder?.isTypeSupported(tipo)) return tipo;
@@ -1385,10 +1404,12 @@ function semAcento(texto) {
   return texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }
 
+// A barra de respostas rápidas (digitando "/") está aberta?
 function barraAberta() {
   return !barraRespostas.hidden;
 }
 
+// Fecha a barra de respostas rápidas
 function fecharBarra() {
   barraRespostas.hidden = true;
   campoEnvio.setAttribute("aria-expanded", "false");
@@ -1479,6 +1500,7 @@ const botaoSom = document.querySelector("#botao-som");
 let somLigado = lerPreferenciaSom();
 let contexto; // o "aparelho de som" do navegador (Web Audio)
 
+// O som está ligado? (lembrado no navegador; o padrão é ligado)
 function lerPreferenciaSom() {
   try {
     return localStorage.getItem("somLigado") !== "nao";
@@ -1487,6 +1509,7 @@ function lerPreferenciaSom() {
   }
 }
 
+// Atualiza o texto do botão Som
 function mostrarBotaoSom() {
   botaoSom.textContent = somLigado ? "Som: ligado" : "Som: desligado";
 }
@@ -1608,6 +1631,7 @@ function lerPreferencia(chave, padrao) {
   }
 }
 
+// Guarda uma escolha liga/desliga no navegador ("sim" / "nao")
 function guardarPreferencia(chave, ligado) {
   try {
     localStorage.setItem(chave, ligado ? "sim" : "nao");
@@ -1621,6 +1645,7 @@ function avisosAtivos() {
   return temAvisos && avisosLigados && Notification.permission === "granted";
 }
 
+// Atualiza o botão Avisos (some se o navegador não tem avisos; "bloqueados" se a pessoa negou)
 function mostrarBotaoAvisos() {
   botaoAvisos.hidden = !temAvisos;
   if (!temAvisos) return;
@@ -1778,6 +1803,7 @@ function mudarLargura(largura) {
   return final;
 }
 
+// Lembra a largura da lista para a próxima vez
 function guardarLargura(largura) {
   try {
     localStorage.setItem("larguraLista", String(largura));
@@ -1800,6 +1826,7 @@ divisoria.addEventListener("pointerdown", (evento) => {
   document.body.classList.add("arrastando-divisoria"); // não seleciona texto enquanto arrasta
   const inicioX = evento.clientX;
   const inicioLargura = lateral.offsetWidth;
+  // Enquanto arrasta: muda a largura. Ao soltar: para de ouvir o mouse e guarda a largura.
   const mover = (e) => mudarLargura(inicioLargura + (e.clientX - inicioX));
   const soltar = () => {
     divisoria.removeEventListener("pointermove", mover);
