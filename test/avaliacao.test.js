@@ -149,3 +149,29 @@ test("AVALIAÇÃO nas MÉTRICAS: média, quantas, distribuição e por atendente
   const mes = (await pedido(url, "/api/metricas?dias=30", { cookie })).dados.avaliacao;
   assert.equal(mes.quantas, 4);
 });
+
+test("AVALIAÇÃO: profissional de saúde recebe também o link do Google; os outros, só a nota", async () => {
+  const { perguntaDeAvaliacao } = await import("../src/regras.js");
+  const link = "https://g.page/r/exemplo/review";
+  assert.equal(perguntaDeAvaliacao("FAMILIAR", link), PERGUNTA_AVALIACAO);
+  assert.equal(perguntaDeAvaliacao("MEDICO", ""), PERGUNTA_AVALIACAO); // sem link configurado
+  assert.equal(perguntaDeAvaliacao("MEDICO", "g.page/sem-https"), PERGUNTA_AVALIACAO); // link inválido
+  const texto = perguntaDeAvaliacao("MEDICO", link);
+  assert.ok(texto.startsWith(PERGUNTA_AVALIACAO));
+  assert.ok(texto.endsWith(link));
+
+  // De ponta a ponta: o contato é profissional de saúde e a clínica configurou o link
+  await ligarAvaliacao();
+  process.env.GOOGLE_AVALIACAO_LINK = link;
+  try {
+    const fernanda = await entrar(url, "fernanda");
+    await contatoEscreve(fernanda, "5500950000099", "quero falar com uma atendente");
+    const a = await prisma.atendimento.findFirst({ where: { contato: { telefone: "5500950000099" } } });
+    await prisma.contato.update({ where: { id: a.contatoId }, data: { tipo: "MEDICO" } });
+    await pedido(url, `/api/atendimentos/${a.id}/assumir`, { metodo: "PATCH", cookie: fernanda });
+    await pedido(url, `/api/atendimentos/${a.id}/fechar`, { metodo: "PATCH", cookie: fernanda });
+    assert.equal((await textosDa(a)).at(-1), texto);
+  } finally {
+    delete process.env.GOOGLE_AVALIACAO_LINK;
+  }
+});

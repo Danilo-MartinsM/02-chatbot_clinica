@@ -90,6 +90,14 @@ export const MENSAGEM_FORA_HORARIO_PADRAO =
 // ---------- Avaliação do atendimento (nota de 1 a 5) ----------
 export const PERGUNTA_AVALIACAO =
   "Como você avalia este atendimento? Responda com um número de 1 (ruim) a 5 (ótimo).";
+// Profissional de saúde (perfil MEDICO) recebe, junto com o pedido de nota, o link para
+// avaliar a clínica no Google. O link fica no .env (GOOGLE_AVALIACAO_LINK); sem link, nada muda.
+// Só aceita endereço https (para não mandar qualquer coisa digitada errado ao contato).
+export function perguntaDeAvaliacao(perfil, link = process.env.GOOGLE_AVALIACAO_LINK) {
+  const endereco = String(link ?? "").trim();
+  if (perfil !== "MEDICO" || !/^https:\/\/\S+$/.test(endereco)) return PERGUNTA_AVALIACAO;
+  return `${PERGUNTA_AVALIACAO}\n\nSe puder, avalie também a clínica no Google, ajuda muito o nosso trabalho: ${endereco}`;
+}
 export const AGRADECIMENTO_AVALIACAO = "Obrigado pela sua avaliação! 😊";
 export const HORAS_PARA_AVALIAR = 24;
 

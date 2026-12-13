@@ -23,7 +23,7 @@ import {
   dentroDoHorario,
   MENSAGEM_FORA_HORARIO_PADRAO,
   lerNotaDaAvaliacao,
-  PERGUNTA_AVALIACAO,
+  perguntaDeAvaliacao,
   AGRADECIMENTO_AVALIACAO,
   HORAS_PARA_AVALIAR,
 } from "./regras.js";
@@ -529,11 +529,13 @@ export async function pedirAvaliacao(atendimentoId) {
   });
   if (!atendimento?.setor.pedirAvaliacao || atendimento.status !== "FECHADO") return;
 
+  // Profissional de saúde ganha também o link de avaliação do Google (regras.js)
+  const texto = perguntaDeAvaliacao(atendimento.contato.tipo);
   const pergunta = await prisma.mensagem.create({
-    data: { atendimentoId, remetente: "IA", texto: PERGUNTA_AVALIACAO },
+    data: { atendimentoId, remetente: "IA", texto },
   });
   await prisma.atendimento.update({ where: { id: atendimentoId }, data: { avaliacaoPedidaEm: new Date() } });
-  await enviarERegistrar(atendimento, pergunta, PERGUNTA_AVALIACAO);
+  await enviarERegistrar(atendimento, pergunta, texto);
   emitir(atendimento.setorId, "atualizou", { atendimentoId });
 }
 
