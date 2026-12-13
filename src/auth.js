@@ -10,10 +10,15 @@
 //    QUEM está pedindo. Nunca confiamos num "atendenteId" mandado pelo navegador.
 //
 // Proteções extras:
-// - Limite de tentativas: 5 senhas erradas seguidas bloqueiam aquele usuário por 15 min,
-//   e 20 erradas vindas do MESMO endereço (IP) bloqueiam aquele IP por 15 min
-//   (impede alguém de testar uma senha comum em muitos usuários diferentes).
-// - "Versão da sessão": trocar a senha ou desativar a conta derruba os logins antigos.
+// - Limite de tentativas (todos por 15 min):
+//     5 senhas erradas para um usuário, vindas do MESMO endereço (IP), bloqueiam essa dupla
+//       usuário + IP. Um estranho errando a senha da Maria de propósito trava só a si mesmo:
+//       a Maria, do computador dela, continua entrando (revisão de segurança 13/12/2026);
+//     20 erradas do mesmo IP (em qualquer usuário) bloqueiam aquele IP (alguém testando uma
+//       senha comum em muitos usuários);
+//     100 erradas para um usuário, somando TODOS os IPs, bloqueiam o usuário (ataque vindo de
+//       muitos computadores ao mesmo tempo). Bem mais alto, para um estranho sozinho não chegar lá.
+// - "Versão da sessão": trocar a senha, desativar a conta ou clicar em Sair derruba os logins antigos.
 // ============================================================
 import { Router } from "express";
 import bcrypt from "bcryptjs";
@@ -21,6 +26,7 @@ import jwt from "jsonwebtoken";
 import { prisma } from "./db.js";
 import { registrar } from "./registro.js";
 import { recursos } from "./envio.js";
+import { desconectarAtendente } from "./eventos.js";
 
 const NOME_COOKIE = "sessao";
 const DURACAO_HORAS = 12; // um turno de trabalho
@@ -39,9 +45,11 @@ export function problemaNaSenha(senha, usuario) {
 
 // ---------- Limite de tentativas (guardado na memória do servidor) ----------
 // Map = "dicionário": chave → { falhas, desde }
-// As chaves são "usuario:maria" (por conta) e "ip:200.1.2.3" (por endereço de origem).
+// As chaves são "dupla:maria|200.1.2.3" (conta + endereço), "ip:200.1.2.3" (por endereço)
+// e "usuario:maria" (por conta, somando todos os endereços).
 const tentativas = new Map();
-const MAX_FALHAS = 5; // por usuário
+const MAX_FALHAS = 5; // por usuário + IP
+const MAX_FALHAS_USUARIO = 100; // por usuário, somando todos os IPs
 const MAX_FALHAS_IP = 20; // por IP (folga para uma recepção inteira atrás do mesmo IP)
 const JANELA_MS = 15 * 60 * 1000; // 15 minutos
 // Teto de chaves guardadas: sem ele, alguém mandando milhões de usuários inventados
@@ -65,10 +73,10 @@ function limparVencidas() {
   for (const [chave, registro] of tentativas) {
     if (agora - registro.desde > JANELA_MS) tentativas.delete(chave);
   }
-  // Ainda cheio (ataque em andamento)? Esquece as anotações por USUÁRIO e mantém as por IP,
-  // que são as que seguram quem está atacando.
+  // Ainda cheio (ataque em andamento)? Esquece as anotações por usuário e por dupla e mantém
+  // as por IP, que são as que seguram quem está atacando.
   if (tentativas.size >= MAX_CHAVES) {
-    for (const chave of tentativas.keys()) if (chave.startsWith("usuario:")) tentativas.delete(chave);
+    for (const chave of tentativas.keys()) if (!chave.startsWith("ip:")) tentativas.delete(chave);
   }
 }
 
@@ -87,6 +95,11 @@ function anotarFalha(chave) {
 export function zerarTentativas() {
   tentativas.clear();
 }
+
+// Um hash de mentira, para o "usuário não existe" levar o MESMO tempo que "senha errada".
+// Sem isso, quem mede o tempo da resposta descobre quais usuários existem
+// (conferir a senha com o bcrypt é a parte demorada: ~0,1 s).
+const HASH_DE_MENTIRA = bcrypt.hashSync("senha-que-ninguem-usa", 10);
 
 // ---------- Cookie de sessão ----------
 function gravarSessao(res, atendente) {
@@ -110,10 +123,11 @@ rotasAuth.post("/login", async (req, res) => {
     return res.status(400).json({ erro: "Informe usuário e senha." });
   }
 
-  const chave = `usuario:${usuario}`;
   // req.ip = endereço de quem pediu (em produção, o que o Caddy informa: CONFIAR_PROXY="1")
+  const chaveDupla = `dupla:${usuario}|${req.ip}`;
   const chaveIp = `ip:${req.ip}`;
-  if (bloqueado(chave) || bloqueado(chaveIp, MAX_FALHAS_IP)) {
+  const chaveUsuario = `usuario:${usuario}`;
+  if (bloqueado(chaveDupla) || bloqueado(chaveIp, MAX_FALHAS_IP) || bloqueado(chaveUsuario, MAX_FALHAS_USUARIO)) {
     // 429 = "muitos pedidos"
     return res.status(429).json({ erro: "Muitas tentativas erradas. Espere 15 minutos." });
   }
@@ -122,22 +136,42 @@ rotasAuth.post("/login", async (req, res) => {
 
   // Mesma mensagem para "usuário não existe" e "senha errada":
   // assim ninguém descobre quais usuários existem.
-  const senhaConfere = atendente && (await bcrypt.compare(String(senha), atendente.senhaHash));
+  // Usuário inexistente também passa pelo bcrypt (com o hash de mentira): mesmo tempo de resposta
+  const senhaConfere = await bcrypt.compare(String(senha), atendente?.senhaHash ?? HASH_DE_MENTIRA);
   if (!atendente || !atendente.ativo || !senhaConfere) {
-    anotarFalha(chave);
+    anotarFalha(chaveDupla);
     anotarFalha(chaveIp);
+    anotarFalha(chaveUsuario);
     return res.status(401).json({ erro: "Usuário ou senha incorretos." });
   }
 
-  tentativas.delete(chave); // acertou: zera as falhas do usuário (as do IP continuam contando)
+  tentativas.delete(chaveDupla); // acertou: zera as falhas desta dupla (as do IP e do usuário continuam contando)
   gravarSessao(res, atendente);
   await registrar(atendente.id, "login");
   res.json({ nome: atendente.nome, precisaTrocarSenha: atendente.precisaTrocarSenha });
 });
 
-// POST /api/logout — apaga o cookie
-rotasAuth.post("/logout", (req, res) => {
-  res.clearCookie(NOME_COOKIE);
+// POST /api/logout — encerra o login DE VERDADE.
+// Só apagar o cookie não basta: se alguém tivesse copiado o cookie antes, ele continuaria
+// valendo até vencer (12 h). Por isso aumentamos a "versão da sessão" da conta: todo cookie
+// antigo dela deixa de valer na hora — também os de outros aparelhos (Sair = sair de todos).
+// (Revisão de segurança 13/12/2026.)
+rotasAuth.post("/logout", async (req, res) => {
+  try {
+    const { id, v } = jwt.verify(req.cookies[NOME_COOKIE], process.env.JWT_SEGREDO);
+    // "v" no filtro: um cookie que já era antigo não derruba quem entrou depois
+    const { count } = await prisma.atendente.updateMany({
+      where: { id, sessaoVersao: v },
+      data: { sessaoVersao: { increment: 1 } },
+    });
+    if (count) {
+      desconectarAtendente(id); // fecha também o "tempo real" (SSE) aberto com o cookie antigo
+      await registrar(id, "logout");
+    }
+  } catch {
+    // Sem cookie, ou cookie inválido/vencido: não há login para encerrar
+  }
+  res.clearCookie(NOME_COOKIE, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
   res.json({ ok: true });
 });
 

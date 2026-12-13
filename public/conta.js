@@ -746,6 +746,7 @@ const NOMES_ACOES = {
   alterou_atendente: "Alterou conta",
   redefiniu_senha: "Redefiniu senha de outra pessoa",
   trocou_a_propria_senha: "Trocou a própria senha",
+  logout: "Saiu do sistema",
   criou_resposta_rapida: "Criou resposta rápida",
   apagou_resposta_rapida: "Apagou resposta rápida",
   alterou_horario: "Alterou o horário",

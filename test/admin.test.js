@@ -5,6 +5,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { prepararBanco, ligarServidor, pedido, entrar, prisma } from "./ajuda.js";
+import { app } from "../src/app.js";
 
 let url, fechar;
 before(async () => ({ url, fechar } = await ligarServidor()));
@@ -118,7 +119,7 @@ test("ADMIN: não consegue tirar o próprio acesso (evita ficar sem admin)", asy
   }
 });
 
-test("LIMITE: 5 senhas erradas bloqueiam o usuário, mesmo acertando depois", async () => {
+test("LIMITE: 5 senhas erradas bloqueiam o usuário NAQUELE computador, mesmo acertando depois", async () => {
   for (let i = 0; i < 5; i++) {
     const r = await pedido(url, "/api/login", {
       metodo: "POST", corpo: { usuario: "fernanda", senha: "errada" + i },
@@ -160,4 +161,76 @@ test("SEGURANÇA: as páginas saem com os cabeçalhos de proteção", async () =
   assert.equal(resposta.headers.get("x-powered-by"), null);
   // Só o microfone (para gravar áudio) fica liberado, e só para o próprio site
   assert.match(resposta.headers.get("permissions-policy"), /microphone=\(self\), camera=\(\)/);
+});
+
+// ---------- Revisão de segurança (13/12/2026) ----------
+
+// Finge pedidos vindos de computadores diferentes: com "trust proxy", o servidor usa o IP
+// que o cabeçalho X-Forwarded-For informa (em produção, quem manda esse cabeçalho é o Caddy).
+async function deOutroIp(ip, corpo) {
+  return pedido(url, "/api/login", { metodo: "POST", corpo, headers: { "X-Forwarded-For": ip } });
+}
+
+test("LIMITE: um estranho errando a senha de alguém de propósito NÃO trava a conta dessa pessoa", async () => {
+  app.set("trust proxy", 1);
+  try {
+    // O "atacante" (IP 203.0.113.9) erra 5 vezes a senha da Fernanda: ele fica bloqueado...
+    for (let i = 0; i < 5; i++) await deOutroIp("203.0.113.9", { usuario: "fernanda", senha: "chute" + i });
+    const atacante = await deOutroIp("203.0.113.9", { usuario: "fernanda", senha: "senha-de-teste" });
+    assert.equal(atacante.status, 429);
+    // ...mas a Fernanda, do computador dela, entra normalmente
+    const fernanda = await deOutroIp("198.51.100.7", { usuario: "fernanda", senha: "senha-de-teste" });
+    assert.equal(fernanda.status, 200);
+  } finally {
+    app.set("trust proxy", false);
+  }
+});
+
+test("LIMITE: ataque de muitos computadores contra a mesma conta é bloqueado (100 erradas no total)", async () => {
+  app.set("trust proxy", 1);
+  try {
+    // 100 erradas, cada uma de um IP diferente (nenhum IP chega ao limite dele)
+    for (let i = 0; i < 100; i++) await deOutroIp(`10.0.${Math.floor(i / 250)}.${i % 250}`, { usuario: "fernanda", senha: "x" + i });
+    const r = await deOutroIp("198.51.100.7", { usuario: "fernanda", senha: "senha-de-teste" });
+    assert.equal(r.status, 429);
+  } finally {
+    app.set("trust proxy", false);
+  }
+});
+
+test("SAIR: depois do Sair, o cookie antigo não vale mais (nem se alguém tiver copiado)", async () => {
+  const cookie = await entrar(url, "fernanda");
+  assert.equal((await pedido(url, "/api/eu", { cookie })).status, 200);
+  const sair = await pedido(url, "/api/logout", { metodo: "POST", cookie });
+  assert.equal(sair.status, 200);
+  assert.equal((await pedido(url, "/api/eu", { cookie })).status, 401);
+  // E dá para entrar de novo normalmente
+  const nova = await entrar(url, "fernanda");
+  assert.equal((await pedido(url, "/api/eu", { cookie: nova })).status, 200);
+  // Um cookie que JÁ era antigo, ao clicar em Sair, não derruba o login novo
+  await pedido(url, "/api/logout", { metodo: "POST", cookie });
+  assert.equal((await pedido(url, "/api/eu", { cookie: nova })).status, 200);
+});
+
+test("SAIR: sem cookie (ou com cookie falso) responde ok e não quebra", async () => {
+  assert.equal((await pedido(url, "/api/logout", { metodo: "POST" })).status, 200);
+  assert.equal((await pedido(url, "/api/logout", { metodo: "POST", cookie: "sessao=falso" })).status, 200);
+});
+
+test("TEMPO REAL: desativar a conta fecha o painel que já estava aberto ouvindo o setor", async () => {
+  const juliana = await entrar(url, "juliana");
+  const fernanda = await entrar(url, "fernanda");
+  const resposta = await fetch(url + "/api/eventos", { headers: { Cookie: fernanda } });
+  assert.equal(resposta.status, 200);
+  const leitor = resposta.body.getReader();
+  const conta = await prisma.atendente.findUnique({ where: { usuario: "fernanda" } });
+  await pedido(url, `/api/admin/atendentes/${conta.id}`, { metodo: "PATCH", cookie: juliana, corpo: { ativo: false } });
+  // A conexão termina (done = true) em vez de ficar aberta para sempre
+  const fim = await Promise.race([
+    (async () => {
+      for (;;) if ((await leitor.read()).done) return "fechou";
+    })(),
+    new Promise((ok) => setTimeout(() => ok("continuou aberta"), 2000)),
+  ]);
+  assert.equal(fim, "fechou");
 });

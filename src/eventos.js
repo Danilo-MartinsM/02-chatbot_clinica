@@ -8,7 +8,7 @@
 // (É mais simples que WebSocket porque só o servidor fala.)
 // ============================================================
 
-// Painéis conectados agora. Cada um: { setorId, res }
+// Painéis conectados agora. Cada um: { setorId, atendenteId, res }
 const conexoes = new Set();
 
 // Rota GET /api/eventos — o painel chama uma vez e fica ouvindo
@@ -21,7 +21,7 @@ export function rotaEventos(req, res) {
   });
   res.flushHeaders();
 
-  const conexao = { setorId: req.atendente.setorId, res };
+  const conexao = { setorId: req.atendente.setorId, atendenteId: req.atendente.id, res };
   conexoes.add(conexao);
 
   // A cada 25 s manda um "comentário" vazio para a conexão não cair
@@ -40,6 +40,19 @@ export function emitir(setorId, tipo, dados = {}) {
   for (const conexao of conexoes) {
     if (conexao.setorId === setorId) {
       conexao.res.write(texto);
+    }
+  }
+}
+
+// Fecha o "tempo real" de uma atendente (conta desativada, senha trocada, Sair).
+// O login é conferido só quando a conexão ABRE; sem isto, um painel já aberto continuaria
+// recebendo os avisos do setor mesmo depois de a conta ser desativada.
+// (Se o login ainda vale, o navegador reconecta sozinho em segundos; se não vale, recebe 401.)
+export function desconectarAtendente(atendenteId) {
+  for (const conexao of conexoes) {
+    if (conexao.atendenteId === atendenteId) {
+      conexao.res.end();
+      conexoes.delete(conexao);
     }
   }
 }

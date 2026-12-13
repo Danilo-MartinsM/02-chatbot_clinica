@@ -58,6 +58,10 @@ async function receberDaTwilio(dados) {
   const texto = dados.Body?.trim() ?? "";
   if (Number(dados.NumMedia ?? 0) > 0 && dados.MediaUrl0) {
     try {
+      // Só baixamos arquivos dos servidores da PRÓPRIA Twilio. Sem esta conferência, um aviso
+      // poderia apontar para qualquer endereço (até da rede interna do servidor) e o nosso
+      // servidor iria buscá-lo mandando a senha da conta junto.
+      if (!enderecoDaTwilio(dados.MediaUrl0)) throw new Error("endereço de mídia fora da Twilio");
       const resposta = await fetch(dados.MediaUrl0, {
         headers: { Authorization: "Basic " + Buffer.from(`${SID}:${AUTH_TOKEN}`).toString("base64") },
       });
@@ -70,6 +74,16 @@ async function receberDaTwilio(dados) {
     }
   }
   return receberMensagemDoContato({ ...base, texto: texto || "[mensagem vazia]" });
+}
+
+// true se o endereço é https e de um servidor da Twilio (ex.: https://api.twilio.com/2010-04-01/...)
+export function enderecoDaTwilio(endereco) {
+  try {
+    const url = new URL(endereco);
+    return url.protocol === "https:" && (url.hostname === "api.twilio.com" || url.hostname.endsWith(".twilio.com"));
+  } catch {
+    return false; // nem é um endereço válido
+  }
 }
 
 // ---------- 2. Avisos de status (enviada, entregue, lida, falhou) ----------
@@ -105,11 +119,17 @@ rotasTwilio.post("/status", (req, res) => {
 // A Twilio assina cada aviso: HMAC-SHA1 (com o Auth Token) de
 // "URL completa + cada campo do formulário em ordem alfabética (nome+valor)".
 function assinaturaValida(req) {
+  // Sem o Auth Token no .env, a "assinatura" seria calculada com uma chave VAZIA, que
+  // qualquer pessoa consegue reproduzir. Então: sem Twilio configurada, nada entra por aqui.
+  // (Revisão de segurança 13/12/2026: antes disso, dava para criar conversas falsas no painel.)
+  // (lido do .env na hora, e não da constante, para o teste automático conseguir simular "sem token")
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
+  if (!authToken) return false;
   const recebida = req.get("x-twilio-signature") ?? "";
   const texto = Object.keys(req.body ?? {})
     .sort()
     .reduce((acumulado, campo) => acumulado + campo + req.body[campo], urlCompleta(req));
-  const calculada = crypto.createHmac("sha1", AUTH_TOKEN ?? "").update(texto, "utf8").digest("base64");
+  const calculada = crypto.createHmac("sha1", authToken).update(texto, "utf8").digest("base64");
   return (
     recebida.length === calculada.length &&
     crypto.timingSafeEqual(Buffer.from(recebida), Buffer.from(calculada))

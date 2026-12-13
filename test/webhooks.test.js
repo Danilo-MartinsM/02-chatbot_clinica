@@ -6,6 +6,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import http from "node:http";
 import { prepararBanco, ligarServidor, pedido, esperarAte, prisma } from "./ajuda.js";
 import { aguardarFilas } from "../src/conversa.js";
 
@@ -157,4 +158,50 @@ test("TWILIO: mensagem verdadeira entra no mesmo fluxo da Meta", async () => {
   );
   assert.equal(contato.nomePerfil, "Contato Twilio");
   await esperarAte(() => prisma.mensagem.findFirst({ where: { remetente: "IA" } }));
+});
+
+// Revisão de segurança (13/12/2026): sem o Auth Token no .env, a assinatura seria feita com
+// chave VAZIA, que qualquer pessoa reproduz. Agora a porta da Twilio fica fechada.
+test("TWILIO: sem Auth Token no .env, nem a assinatura com chave vazia entra", async () => {
+  const tokenDeVerdade = process.env.TWILIO_AUTH_TOKEN;
+  process.env.TWILIO_AUTH_TOKEN = "";
+  try {
+    const texto = Object.keys(entradaTwilio)
+      .sort()
+      .reduce((acc, k) => acc + k + entradaTwilio[k], url + "/webhook/twilio");
+    const assinaturaVazia = crypto.createHmac("sha1", "").update(texto).digest("base64");
+    const r = await avisoTwilio("/webhook/twilio", entradaTwilio, assinaturaVazia);
+    assert.equal(r.status, 403);
+    await new Promise((ok) => setTimeout(ok, 200));
+    assert.equal(await prisma.contato.count(), 0);
+  } finally {
+    process.env.TWILIO_AUTH_TOKEN = tokenDeVerdade;
+  }
+});
+
+// A mídia só é baixada de servidores da Twilio: um endereço qualquer (aqui, um servidor
+// "da rede interna" que montamos) nunca é chamado, e a conversa segue com um aviso no texto.
+test("TWILIO: mídia com endereço fora da Twilio não é baixada", async () => {
+  let chamado = false;
+  const interno = http.createServer((_req, res) => {
+    chamado = true;
+    res.end("segredo interno");
+  });
+  await new Promise((ok) => interno.listen(0, ok));
+  try {
+    const campos = {
+      ...entradaTwilio,
+      NumMedia: "1",
+      MediaUrl0: `http://127.0.0.1:${interno.address().port}/segredo`,
+      MediaContentType0: "text/plain",
+    };
+    const r = await avisoTwilio("/webhook/twilio", campos);
+    assert.equal(r.status, 200);
+    const mensagem = await esperarAte(() => prisma.mensagem.findFirst({ where: { remetente: "CONTATO" } }));
+    assert.match(mensagem.texto, /não pôde ser baixada/);
+    assert.equal(mensagem.anexoArquivo, null);
+    assert.equal(chamado, false);
+  } finally {
+    await new Promise((ok) => interno.close(ok));
+  }
 });

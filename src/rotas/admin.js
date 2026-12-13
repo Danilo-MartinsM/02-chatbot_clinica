@@ -20,7 +20,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../db.js";
 import { problemaNaSenha } from "../auth.js";
 import { registrar } from "../registro.js";
-import { emitir } from "../eventos.js";
+import { emitir, desconectarAtendente } from "../eventos.js";
 import { exportarDadosDoContato, apagarDadosDoContato } from "../lgpd.js";
 import { calcularPagina } from "../paginacao.js";
 
@@ -166,6 +166,8 @@ rotasAdmin.patch("/atendentes/:id", async (req, res) => {
     data: dados,
     include: { setor: true },
   });
+  // Login derrubado: fecha também o "tempo real" que o painel dela já tinha aberto
+  if (dados.sessaoVersao) desconectarAtendente(alvo.id);
   await registrar(req.atendente.id, "alterou_atendente", {
     detalhe: `${alvo.usuario}: ${Object.keys(dados).join(", ")}`,
   });
@@ -187,6 +189,7 @@ rotasAdmin.post("/atendentes/:id/senha", async (req, res) => {
       sessaoVersao: { increment: 1 }, // derruba os logins com a senha antiga
     },
   });
+  desconectarAtendente(alvo.id); // o painel aberto com a senha antiga para de receber avisos
   await registrar(req.atendente.id, "redefiniu_senha", { detalhe: alvo.usuario });
   res.json({ ok: true });
 });
