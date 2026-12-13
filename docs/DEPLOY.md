@@ -216,34 +216,68 @@ Teste mandando um "oi" de um celular para o número da clínica: a conversa apar
 ## Passo 12 — Backup automático (não pule!)
 
 **Backup** = cópia de segurança. Sem ele, um disco com defeito apaga todas as conversas.
+Todo dia às 3h o servidor faz sozinho uma cópia do banco e dos anexos, **criptografada** (trancada
+com uma senha: quem pegar o arquivo não consegue ler) e manda uma cópia **para fora do servidor**.
 
-Teste uma vez à mão:
+### 12.1 — Onde guardar a cópia de fora (uma vez só)
 
-```bash
-bash scripts/backup-producao.sh
-```
+Escolha um serviço de armazenamento em nuvem e crie uma conta da clínica. Sugestão barata e
+simples: **Backblaze B2** (alguns centavos de dólar por mês para este tamanho). Também servem
+Amazon S3, Cloudflare R2, Google Drive e outros (o programa **rclone** fala com quase todos).
 
-Ele cria, na pasta `backups/`, um arquivo do banco e um dos anexos, e apaga os com mais de 14 dias.
-Para rodar sozinho todo dia às 3h:
-
-```bash
-crontab -e
-```
-
-e cole no fim do arquivo (uma linha só):
-
-```
-0 3 * * * cd /root/02-chatbot_clinica && bash scripts/backup-producao.sh >> backups/backup.log 2>&1
-```
-
-**Copie os backups para fora do servidor** de vez em quando (se o servidor sumir, eles somem junto).
-No seu computador:
+No servidor, instale o rclone e cadastre o destino (ele faz perguntas; dê o nome **nuvem**):
 
 ```bash
-scp -r root@203.0.113.10:/root/02-chatbot_clinica/backups ./backups-clinica
+apt-get install -y rclone
+rclone config
 ```
 
-Guarde em lugar protegido: são **dados de saúde**.
+Depois teste: `rclone mkdir nuvem:clinica-backups && rclone lsd nuvem:` (deve listar a pasta).
+No `.env`, preencha:
+
+```
+BACKUP_DESTINO="nuvem:clinica-backups"
+```
+
+> Os arquivos chegam lá **já criptografados**: a empresa da nuvem não consegue ler os dados de saúde.
+
+### 12.2 — Ligar o backup automático
+
+```bash
+bash scripts/agendar-backup.sh
+```
+
+Ele instala o que falta, **cria a senha de backup e mostra na tela uma vez só**, agenda o backup
+para todo dia às 3h e já faz o primeiro.
+
+> **Copie a senha de backup para o gerenciador de senhas da clínica, FORA do servidor.**
+> Se o servidor sumir e ninguém tiver a senha, os backups **não abrem** — nem para você.
+
+Confira: `ls -lh backups/` (arquivos terminados em `.gpg`) e `rclone ls nuvem:clinica-backups`.
+O histórico fica em `backups/backup.log`. Ficam 14 dias de cópias no servidor e 90 na nuvem
+(`DIAS_BACKUP` e `DIAS_BACKUP_REMOTO` no `.env`).
+
+### 12.3 — Ser avisado se o backup parar (opcional, recomendado)
+
+Crie uma conta grátis em **healthchecks.io**, crie um "check" diário e cole o endereço dele no `.env`:
+
+```
+BACKUP_AVISO_URL="https://hc-ping.com/seu-codigo"
+```
+
+Todo backup que der certo "avisa" esse endereço. Se um dia o aviso não chegar, ele manda um e-mail.
+
+### 12.4 — Teste de verdade (uma vez por mês)
+
+Um backup só vale se **abre**. Baixe a cópia mais recente da nuvem e confira que a senha abre:
+
+```bash
+rclone copy nuvem:clinica-backups /tmp/teste --max-age 2d
+gpg --batch --pinentry-mode loopback --passphrase-file /root/.backup-senha -d "$(ls -t /tmp/teste/banco-*.gpg | head -1)" | gunzip | head
+rm -rf /tmp/teste
+```
+
+Deve aparecer o começo do banco (linhas de SQL).
 
 ---
 
@@ -265,10 +299,19 @@ Depois disso, as atendentes só precisam recarregar o painel (F5).
 > Substitui os dados atuais pelos da cópia. O que entrou depois da cópia se perde.
 
 ```bash
-bash scripts/restaurar-backup.sh backups/banco-2026-12-13_0300.sql.gz backups/anexos-2026-12-13_0300.tar.gz
+bash scripts/restaurar-backup.sh backups/banco-2026-12-13_0300.sql.gz.gpg backups/anexos-2026-12-13_0300.tar.gz.gpg
 ```
 
-Ele pede para digitar `SIM`, para o app, volta o banco e os anexos e liga o app de novo.
+Ele confere se a senha de backup abre os arquivos (senha errada = não mexe em nada), pede para
+digitar `SIM`, para o app, volta o banco e os anexos e liga o app de novo.
+
+**Servidor novo** (o antigo sumiu): instale tudo pelos passos 1 a 10, crie o arquivo da senha com a
+senha guardada no gerenciador e baixe as cópias da nuvem:
+
+```bash
+( umask 077 && echo 'A-SENHA-DE-BACKUP' > /root/.backup-senha )
+rclone copy nuvem:clinica-backups backups --max-age 2d
+```
 
 ## Comandos do dia a dia (no servidor)
 

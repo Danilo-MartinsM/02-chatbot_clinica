@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Scripts do servidor (Linux) sempre com fim de linha LF, mesmo editados no Windows
+*.sh text eol=lf
