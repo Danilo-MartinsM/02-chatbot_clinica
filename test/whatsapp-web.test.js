@@ -7,19 +7,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { argumentosNavegador, temposServidor, criarAdaptadorWeb, criarGerenteWeb, localizarNavegador } from "../src/whatsapp-web.js";
+import { criarAdaptadorWeb, criarGerenteWeb } from "../src/whatsapp-web.js";
 import { conferirConfiguracao } from "../src/config.js";
-
-test("WEB: navegador explícito prevalece e caminho inválido tem erro claro", () => {
-  assert.equal(localizarNavegador({ env: { WHATSAPP_TESTE_BROWSER_PATH: "browser" }, existe: (p) => p === "browser", padrao: "padrao" }), "browser");
-  assert.throws(() => localizarNavegador({ env: { WHATSAPP_TESTE_BROWSER_PATH: "ausente" }, existe: () => false }), /WHATSAPP_TESTE_BROWSER_PATH/);
-});
-
-test("WEB: usa Chrome baixado primeiro e procura navegador do Windows se ausente", () => {
-  assert.equal(localizarNavegador({ env: {}, padrao: "baixado", existe: (p) => p === "baixado" }), "baixado");
-  assert.match(localizarNavegador({ env: {}, plataforma: "win32", existe: (p) => p.endsWith("msedge.exe") }), /msedge\.exe$/);
-  assert.throws(() => localizarNavegador({ env: {}, plataforma: "linux", existe: () => false }), /browser:whatsapp-web/);
-});
 
 function preparar() {
   const client = new EventEmitter();
@@ -271,16 +260,6 @@ test("GERENTE: falha ao abrir o navegador aparece como erro no painel", async ()
   assert.equal(gerente.situacao(1).estado, "DESCONECTADO");
   assert.match(gerente.situacao(1).erro, /sem navegador/);
   assert.equal(fechou, 1);
-});
-
-test("WEB: no servidor (WHATSAPP_WEB_SERVIDOR=1) o navegador liga com as opções do Docker; no computador, sem extras", () => {
-  assert.deepEqual(argumentosNavegador({}), []);
-  assert.deepEqual(argumentosNavegador({ WHATSAPP_WEB_SERVIDOR: "1" }), ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]);
-});
-
-test("WEB: no servidor os tempos-limite ficam folgados (máquina fraca); no computador, padrão da biblioteca", () => {
-  assert.deepEqual(temposServidor({}), {});
-  assert.deepEqual(temposServidor({ WHATSAPP_WEB_SERVIDOR: "1" }), { authTimeoutMs: 300000, protocolTimeout: 600000 });
 });
 
 test("GERENTE: conectar pelo número mostra o código de 8 letras (com tracinho) e ao confirmar fica conectado", () => {

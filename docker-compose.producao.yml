@@ -42,7 +42,7 @@ services:
       context: .
       args:
         # Só no ENSAIO com WhatsApp pelo QR Code: WHATSAPP_WEB_SERVIDOR="1" no .env coloca o
-        # Chromium na imagem (veja o Dockerfile). Vazio = imagem normal, só Meta.
+        # a biblioteca Baileys na imagem (veja o Dockerfile). Vazio = imagem normal, só Meta.
         COM_WHATSAPP_WEB: ${WHATSAPP_WEB_SERVIDOR:-}
     restart: unless-stopped
     # init: um "porteiro" pequeno que repassa o aviso de desligar (SIGTERM) ao Node,
@@ -58,7 +58,7 @@ services:
     volumes:
       - dados_anexos:/app/uploads
       # Login salvo do WhatsApp pelo QR Code (só no ensaio): sem o volume, teria que escanear de novo a cada atualização
-      - dados_whatsapp:/app/.wwebjs_auth
+      - dados_whatsapp:/app/.whatsapp-sessoes
     depends_on:
       banco:
         condition: service_healthy

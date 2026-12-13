@@ -374,7 +374,8 @@ WHATSAPP_WEB_SERVIDOR="1"
 WHATSAPP_TESTE_NUMEROS="5585999999999"   # o(s) celular(es) que podem conversar com o chip
 ```
 
-Depois `docker compose -f docker-compose.producao.yml up -d --build` (a imagem ganha o Chromium,
-fica com ~2 GB e a montagem demora mais). No painel, **Conta → WhatsApp → Conectar** e escaneie o QR
-com o WhatsApp do chip (Aparelhos conectados). Num servidor de 1 GB, conecte **um setor só**.
+Depois `docker compose -f docker-compose.producao.yml up -d --build` (a imagem ganha a biblioteca
+Baileys, que fala direto com o WhatsApp, sem navegador: cabe até num servidor de 1 GB). No painel,
+**Conta → WhatsApp**: **Conectar com QR Code** (leia com o WhatsApp do chip, em Aparelhos conectados) ou
+**Conectar com número** (digite no celular o código que o painel mostrar). Guia: `docs/TESTE-WHATSAPP-WEB.md`.
 Para voltar à Meta: `WHATSAPP_PROVEDOR="meta"`, `WHATSAPP_WEB_SERVIDOR=""` e `up -d --build`.

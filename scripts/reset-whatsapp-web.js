@@ -1,14 +1,14 @@
 // Execute com o teste parado. Arquiva (não apaga) os logins salvos do WhatsApp de teste:
-// o antigo ("session-teste-clinica") e os de cada setor ("session-setor-N").
+// um por setor ("setor-N", na pasta .whatsapp-sessoes).
 // No dia a dia não precisa: use Conectar/Desconectar no painel (Conta > WhatsApp).
 import { readdir, rename } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-const raiz = new URL("../.wwebjs_auth/", import.meta.url);
+const raiz = new URL("../.whatsapp-sessoes/", import.meta.url);
 let pastas = [];
 try {
   pastas = (await readdir(raiz, { withFileTypes: true }))
-    .filter((p) => p.isDirectory() && /^session-(teste-clinica|setor-\d+)$/.test(p.name))
+    .filter((p) => p.isDirectory() && /^setor-\d+$/.test(p.name))
     .map((p) => p.name);
 } catch (erro) {
   if (erro.code !== "ENOENT") throw erro;

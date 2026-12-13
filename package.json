@@ -19,9 +19,8 @@
     "meta:verificar": "node --env-file=.env scripts/meta-verificar.js",
     "ia:avaliar-perfis": "node --env-file=.env scripts/avaliar-perfis.js",
     "dev:whatsapp-web": "node scripts/teste-whatsapp-web.js",
-    "test:whatsapp-web": "node --test test/whatsapp-web.test.js test/config.test.js",
+    "test:whatsapp-web": "node --test test/baileys-cliente.test.js test/whatsapp-web.test.js test/config.test.js",
     "setup:whatsapp-web": "npm install --prefix experiments/whatsapp-web",
-    "browser:whatsapp-web": "npm exec --prefix experiments/whatsapp-web -- puppeteer browsers install chrome",
     "reset:whatsapp-web": "node scripts/reset-whatsapp-web.js"
   },
   "dependencies": {

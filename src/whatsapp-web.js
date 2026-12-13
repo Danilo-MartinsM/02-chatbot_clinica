@@ -1,12 +1,12 @@
 // ============================================================
-// whatsapp-web.js — WhatsApp Web (NÃO OFICIAL), só para TESTES no seu computador.
+// whatsapp-web.js — WhatsApp pelo "modo WhatsApp Web" (NÃO OFICIAL), só para TESTES.
 //
-// Importado apenas quando WHATSAPP_PROVEDOR=web (npm run dev:whatsapp-web).
-// Usa a biblioteca whatsapp-web.js (pasta experiments/whatsapp-web), que abre o
-// WhatsApp Web num navegador escondido e "lê a tela" por nós.
+// Importado apenas quando WHATSAPP_PROVEDOR=web (npm run dev:whatsapp-web, ou o ensaio no
+// servidor com WHATSAPP_WEB_SERVIDOR=1).
+// Usa a biblioteca Baileys (pasta experiments/whatsapp-web), que conversa direto com o
+// WhatsApp, sem navegador. A "tradução" da Baileys fica em src/baileys-cliente.js.
 //
 // Partes deste arquivo:
-//   localizarNavegador → acha o Chrome/Edge do computador
 //   criarAdaptadorWeb  → UMA conexão: recebe mensagens, manda texto/arquivo, reage, edita, apaga
 //   criarGerenteWeb    → VÁRIAS conexões, uma por setor (conectar pelo QR, desconectar, religar)
 //   funções no fim     → o que o resto do sistema chama (envio.js e rotas/whatsapp-conexoes.js)
@@ -15,55 +15,15 @@
 // O config.js recusa ligar este modo em produção.
 // ============================================================
 import { createRequire } from "node:module";
-import { existsSync, renameSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-
-// Acha o Chrome/Edge do computador para o WhatsApp Web abrir "por baixo dos panos".
-// Ordem: WHATSAPP_TESTE_BROWSER_PATH do .env → navegador padrão do Puppeteer → caminhos comuns do Windows/Linux/Mac.
-export function localizarNavegador({ env = process.env, plataforma = process.platform, existe = existsSync, padrao } = {}) {
-  const configurado = env.WHATSAPP_TESTE_BROWSER_PATH;
-  if (configurado) {
-    if (!existe(configurado)) throw new Error("WHATSAPP_TESTE_BROWSER_PATH não aponta para um navegador existente.");
-    return configurado;
-  }
-  if (padrao && existe(padrao)) return padrao;
-  if (plataforma === "win32") {
-    const candidatos = [
-      join(env.PROGRAMFILES || "C:\\Program Files", "Google", "Chrome", "Application", "chrome.exe"),
-      join(env["PROGRAMFILES(X86)"] || "C:\\Program Files (x86)", "Google", "Chrome", "Application", "chrome.exe"),
-      ...(env.LOCALAPPDATA ? [join(env.LOCALAPPDATA, "Google", "Chrome", "Application", "chrome.exe")] : []),
-      join(env["PROGRAMFILES(X86)"] || "C:\\Program Files (x86)", "Microsoft", "Edge", "Application", "msedge.exe"),
-      join(env.PROGRAMFILES || "C:\\Program Files", "Microsoft", "Edge", "Application", "msedge.exe"),
-    ];
-    const encontrado = candidatos.find(existe);
-    if (encontrado) return encontrado;
-  }
-  throw new Error("Navegador não encontrado. Execute: npm run browser:whatsapp-web. Ou configure WHATSAPP_TESTE_BROWSER_PATH no arquivo local.");
-}
-// Opções extras do navegador escondido quando ele roda DENTRO do Docker, no servidor
-// (WHATSAPP_WEB_SERVIDOR=1). No seu computador não precisa de nada disso.
-//   --no-sandbox            o "cercadinho" do Chrome não funciona dentro do container (o próprio
-//                           container já isola; e o Chrome roda sem ser administrador)
-//   --disable-dev-shm-usage o Docker dá só 64 MB de memória compartilhada; sem isso o Chrome trava
-//   --disable-gpu           servidor não tem placa de vídeo (e economiza memória)
-export function argumentosNavegador(env = process.env) {
-  return env.WHATSAPP_WEB_SERVIDOR === "1" ? ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"] : [];
-}
-
-// Tempos-limite mais folgados no servidor: numa máquina fraca (ex.: VM grátis com 1 GB),
-// o WhatsApp Web leva MINUTOS para carregar e a biblioteca desistia em 30 s ("auth timeout").
-//   authTimeoutMs   quanto esperar o site do WhatsApp carregar (padrão da biblioteca: 30 s)
-//   protocolTimeout quanto esperar cada "pedido" ao navegador (padrão do Puppeteer: 3 min)
-// No computador fica o padrão (lá carrega em segundos).
-export function temposServidor(env = process.env) {
-  return env.WHATSAPP_WEB_SERVIDOR === "1" ? { authTimeoutMs: 5 * 60_000, protocolTimeout: 10 * 60_000 } : {};
-}
+import { criarClienteBaileys, MidiaBaileys } from "./baileys-cliente.js";
 
 // Tipos de mensagem do WhatsApp Web que o sistema aceita (texto + mídias)
 const TIPOS_MIDIA_WEB = new Set(["image", "video", "audio", "ptt", "document", "sticker"]);
 
-// MessageMedia: a "classe" da biblioteca para montar um arquivo a enviar (vem por parâmetro
+// MessageMedia: a "classe" que monta um arquivo a enviar (MidiaBaileys; vem por parâmetro
 // para os testes poderem usar uma de mentira)
 // aoEvento: o que fazer quando o CONTATO reage, edita ou apaga uma mensagem, e quando
 // uma mensagem nossa muda de situação (entregue, lida)
@@ -239,14 +199,14 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
 //   estado: "DESCONECTADO" → "INICIANDO" → "AGUARDANDO_QR" → "CONECTADO"
 //           (ou, conectando pelo NÚMERO: "INICIANDO" → "AGUARDANDO_CODIGO" → "CONECTADO",
 //            com um código de 8 letras que a pessoa digita no celular em vez de ler o QR)
-//           (quem já escaneou antes pula o QR: o login fica salvo na pasta .wwebjs_auth)
+//           (quem já escaneou antes pula o QR: o login fica salvo na pasta .whatsapp-sessoes)
 //
 // Tudo que fala com o mundo real vem por PARÂMETRO (criarCliente, gerarImagemQr,
 // temSessaoSalva, apagarSessao). Assim os testes usam peças "de mentira" e não abrem
 // nenhum navegador nem WhatsApp de verdade.
 // ============================================================
 export function criarGerenteWeb({
-  criarCliente, // (setorId, { telefone }) => client do whatsapp-web.js (telefone = conectar pelo número)
+  criarCliente, // (setorId, { telefone }) => client (baileys-cliente.js; telefone = conectar pelo número)
   gerarImagemQr, // (codigo) => Promise<"data:image/png;base64,..."> (a imagem que o painel mostra)
   permitidos, // Set com os números de teste autorizados (WHATSAPP_TESTE_NUMEROS)
   receber, // função do conversa.js que recebe as mensagens
@@ -318,9 +278,13 @@ export function criarGerenteWeb({
     });
     // "LOGOUT" = alguém removeu o aparelho pelo celular (WhatsApp > Aparelhos conectados)
     client.on("disconnected", (motivo) => {
-      encerrar(setorId, c, motivo === "LOGOUT"
-        ? "O aparelho foi desconectado pelo celular. Clique em Conectar para escanear de novo."
-        : "A conexão caiu. Clique em Conectar para ligar de novo.");
+      const mensagens = {
+        LOGOUT: "O aparelho foi desconectado pelo celular. Clique em Conectar para escanear de novo.",
+        TEMPO: "O QR Code (ou o código) venceu antes de ser usado. Clique em Conectar para gerar outro.",
+        CONFLICT: "Este número foi aberto em outro lugar. Clique em Conectar para ligar de novo aqui.",
+      };
+      // Motivo com frase pronta (ex.: o WhatsApp recusou o pedido de código): mostra como veio
+      encerrar(setorId, c, mensagens[motivo] ?? (String(motivo ?? "").includes(" ") ? motivo : "A conexão caiu. Clique em Conectar para ligar de novo."));
     });
     client.on("auth_failure", () => encerrar(setorId, c, "O login salvo não vale mais. Clique em Conectar para escanear de novo."));
 
@@ -365,61 +329,41 @@ export function criarGerenteWeb({
 // ============================================================
 // Ligação com o resto do sistema (o que o server.js, o envio.js e as rotas chamam)
 // ============================================================
-const PASTA_SESSOES = join(process.cwd(), ".wwebjs_auth"); // logins salvos (fora do git)
-// Pasta onde fica o login salvo do WhatsApp de cada setor (.wwebjs_auth/session-setor-N)
-const pastaDoSetor = (setorId) => join(PASTA_SESSOES, `session-setor-${setorId}`);
+// Logins salvos (fora do git): uma pasta por setor, .whatsapp-sessoes/setor-N
+const PASTA_SESSOES = join(process.cwd(), ".whatsapp-sessoes");
+const pastaDoSetor = (setorId) => join(PASTA_SESSOES, `setor-${setorId}`);
 
 let gerente;
 
-// setorIds: os setores cadastrados (para religar os que já tinham escaneado)
+// setorIds: os setores cadastrados (para religar os que já tinham conectado)
 export async function iniciarWhatsappWeb(receber, setorIds = []) {
+  // A Baileys e o desenhista de QR ficam na pasta experiments/whatsapp-web (dependências só do teste)
   const requireTeste = createRequire(new URL("../experiments/whatsapp-web/package.json", import.meta.url));
-  const whatsapp = requireTeste("whatsapp-web.js");
+  const baileys = requireTeste("@whiskeysockets/baileys");
   const QRCode = requireTeste("qrcode"); // desenha o QR como imagem para o painel
-  const puppeteer = requireTeste("puppeteer");
-  let padrao;
-  try { padrao = puppeteer.executablePath(); } catch { /* tenta navegador instalado */ }
-  const executablePath = localizarNavegador({ padrao });
-  console.log(`Navegador do WhatsApp de teste: ${executablePath}`);
-
-  // Antes havia UM login só ("teste-clinica"). Se ele existir, passa a ser o do setor
-  // de WHATSAPP_TESTE_SETOR_ID: o chip que já estava conectado continua, sem escanear de novo.
-  const antigo = join(PASTA_SESSOES, "session-teste-clinica");
-  const setorAntigo = Number(process.env.WHATSAPP_TESTE_SETOR_ID);
-  if (setorAntigo && existsSync(antigo) && !existsSync(pastaDoSetor(setorAntigo))) {
-    renameSync(antigo, pastaDoSetor(setorAntigo));
-    console.log(`Login salvo do WhatsApp de teste passou a ser do setor ${setorAntigo}.`);
-  }
 
   const permitidos = new Set((process.env.WHATSAPP_TESTE_NUMEROS || "").split(",").map((n) => n.trim()).filter(Boolean));
   // O que o contato faz numa mensagem que já existe (reagir, editar, apagar)
   const { reacaoDoContato, edicaoDoContato, apagadaPeloContato, atualizarStatusEntrega } = await import("./conversa.js");
   gerente = criarGerenteWeb({
-    criarCliente: (setorId, { telefone } = {}) =>
-      new whatsapp.Client({
-        // Com telefone: "Conectar com número" (código de 8 letras) em vez do QR Code
-        ...(telefone ? { pairWithPhoneNumber: { phoneNumber: telefone, showNotification: true } } : {}),
-        // clientId diferente = pasta de login diferente = um WhatsApp por setor
-        authStrategy: new whatsapp.LocalAuth({ clientId: `setor-${setorId}`, dataPath: PASTA_SESSOES }),
-        puppeteer: { headless: true, executablePath, args: argumentosNavegador(), protocolTimeout: temposServidor().protocolTimeout },
-        authTimeoutMs: temposServidor().authTimeoutMs,
-      }),
+    // Um "client" por setor, cada um com a sua pasta de login
+    criarCliente: (setorId, { telefone } = {}) => criarClienteBaileys({ baileys, pastaSessao: pastaDoSetor(setorId), telefone }),
     gerarImagemQr: (codigo) => QRCode.toDataURL(codigo, { margin: 1, width: 264 }),
     permitidos,
     receber,
-    MessageMedia: whatsapp.MessageMedia,
+    MessageMedia: MidiaBaileys,
     aoEvento: {
       reacao: reacaoDoContato,
       edicao: edicaoDoContato,
       apagada: apagadaPeloContato,
       entrega: ({ idExterno, status }) => atualizarStatusEntrega(idExterno, status),
     },
-    temSessaoSalva: (setorId) => existsSync(pastaDoSetor(setorId)),
-    // maxRetries: no Windows o Chrome às vezes demora a soltar os arquivos
+    // Já conectou antes = existe o arquivo de credenciais da Baileys
+    temSessaoSalva: (setorId) => existsSync(join(pastaDoSetor(setorId), "creds.json")),
     apagarSessao: (setorId) => rm(pastaDoSetor(setorId), { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }).catch(() => {}),
   });
   gerente.religarSalvos(setorIds);
-  console.log("Para conectar números: painel > Conta > WhatsApp (o QR Code aparece na tela).");
+  console.log("Para conectar números: painel > Conta > WhatsApp (QR Code ou código pelo número).");
 }
 
 // ---------- Para as rotas do painel (admin) ----------

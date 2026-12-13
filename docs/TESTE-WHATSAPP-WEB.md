@@ -1,16 +1,22 @@
-# Teste experimental por QR Code
+# Teste experimental por QR Code (ou código pelo número)
 
-Usa whatsapp-web.js, uma integração não oficial pelo WhatsApp Web. Pode parar de funcionar e há risco de bloqueio da conta. Use um número separado e dados fictícios neste teste.
+Usa a **Baileys** (`@whiskeysockets/baileys`), uma integração **não oficial** que conversa direto com
+os servidores do WhatsApp, como o WhatsApp Web faz, mas **sem abrir navegador**: gasta uns 50 a
+100 MB de memória. Pode parar de funcionar quando o WhatsApp muda algo, e há **risco de bloqueio do
+número**. Use um chip separado e dados fictícios.
 
 ## Preparar
 
-1. Instale as dependências experimentais com `npm run setup:whatsapp-web` (inclui o navegador usado pela biblioteca). Elas ficam separadas das dependências do app. Se estiver preparando o projeto do zero, execute também `npm ci` na raiz.
+1. Instale as dependências experimentais com `npm run setup:whatsapp-web`. Elas ficam separadas das
+   dependências do app (pasta `experiments/whatsapp-web`). Projeto do zero: rode também `npm ci` na raiz.
 2. Mantenha o `.env` existente com banco, login e Gemini configurados. Não precisa alterar as chaves da Meta.
 3. Copie `.env.whatsapp-web.example` para `.env.whatsapp-web.local`.
-4. Preencha `WHATSAPP_TESTE_NUMEROS` com o número de OUTRO celular, incluindo DDI e DDD, só dígitos. Somente esses números serão atendidos. Confira o número efetivamente usado pelo WhatsApp, que pode diferir quanto ao nono dígito.
-5. Os números da clínica são conectados pelo painel (veja "Rodar"), um por setor. `WHATSAPP_TESTE_SETOR_ID` agora é opcional: só serve para o login salvo de antes desta mudança continuar valendo no setor indicado.
+4. Preencha `WHATSAPP_TESTE_NUMEROS` com o número de OUTRO celular, com DDI e DDD, só dígitos. Só esses
+   números são atendidos. Confira o número que o WhatsApp usa de verdade, que pode não ter o nono dígito
+   (ex.: `558581234567`).
 
-Por padrão, este modo usa o mesmo banco do `.env`: os atendimentos aparecem no painel e ficam gravados nele. Para isolar os dados, configure um banco separado em `DATABASE_URL` no arquivo local e aplique as migrações e o seed nesse banco antes de iniciar. Não use números de pacientes na lista.
+Por padrão, este modo usa o mesmo banco do `.env`. Para isolar os dados, configure outro banco em
+`DATABASE_URL` no arquivo local e aplique as migrações e o seed nele. Não use números de pacientes na lista.
 
 ## Rodar
 
@@ -18,30 +24,51 @@ Por padrão, este modo usa o mesmo banco do `.env`: os atendimentos aparecem no 
 npm run dev:whatsapp-web
 ```
 
-O painel abre em http://localhost:3001, com os usuários do banco configurado. Entre com uma conta **admin** e abra **Conta > WhatsApp**: aparece um cartão por setor. Clique em **Conectar** no setor desejado; em alguns segundos o QR Code aparece na tela. No celular do número de teste da clínica, abra **WhatsApp > Aparelhos conectados > Conectar aparelho** e escaneie. O cartão passa para **Conectado** e mostra o número.
+O painel abre em http://localhost:3001. Entre com uma conta **admin** e abra **Conta > WhatsApp**: aparece
+um cartão por setor, com duas formas de conectar:
 
-Dá para conectar vários números ao mesmo tempo, **um por setor** (cada um abre um Chrome escondido, uns 200 a 300 MB de memória). O mesmo celular não pode ficar em dois setores: o sistema recusa. O login de cada setor fica salvo em `.wwebjs_auth/session-setor-N`: ao reiniciar o servidor, os números conectados voltam sozinhos. **Desconectar** tira o aparelho da lista do celular e apaga o login salvo; para voltar, escaneie de novo. No modo normal (Meta, porta 3000) a seção só mostra um aviso, porque lá o número é ligado no site da Meta.
+- **Conectar com QR Code**: o QR aparece em segundos. No celular do chip: **WhatsApp > Aparelhos
+  conectados > Conectar aparelho** e leia o QR.
+- **Conectar com número**: digite o número do chip (DDI + DDD, só dígitos) e clique. O painel mostra um
+  código como `ABCD-1234`. No celular do chip: **Aparelhos conectados > Conectar aparelho > Conectar com
+  número de telefone** e digite o código.
 
-Do OUTRO celular autorizado, mande um texto para um número conectado. A mensagem entra no setor daquele número, a triagem usa a mesma IA do projeto e o atendimento aparece no painel. Envie `atendente`, assuma a conversa pelo painel e responda para verificar a passagem para atendimento humano. Sem chave Gemini, vale o modo falso já existente.
+O cartão passa para **Conectado** e mostra o número. Dá para conectar vários números, **um por setor**. O
+mesmo celular não pode ficar em dois setores. O login de cada setor fica salvo em `.whatsapp-sessoes/setor-N`:
+ao reiniciar o servidor, os números voltam sozinhos. **Desconectar** tira o aparelho da lista do celular e
+apaga o login salvo.
 
-O teste atende conversas individuais com texto, fotos, áudios, vídeos, documentos e figurinhas. Grupos, status, canais e mensagens do próprio número são ignorados. Funciona tudo o que o painel oferece: responder citando, reagir, editar (até 15 min), apagar para todos (até 60 h), encaminhar, áudio gravado como mensagem de voz, foto e nome do perfil do contato e os tiques de entrega e leitura (✓, ✓✓, ✓✓ azul). O que o contato faz no celular (reagir, citar, editar, apagar) também aparece no painel. Mensagens enviadas manualmente pelo celular da clínica não são espelhadas no painel: faça o atendimento pelo painel.
+Do OUTRO celular autorizado, mande um texto para o número conectado: a conversa entra no setor daquele
+número, a IA faz a triagem e o atendimento aparece no painel. Funciona o que o painel oferece: texto, fotos,
+áudios (inclusive mensagem de voz), vídeos, documentos, figurinhas, responder citando, reagir, editar (até
+15 min), apagar para todos, nome e foto do perfil, e os tiques (✓, ✓✓, ✓✓ azul). O que o contato faz no
+celular (reagir, citar, editar, apagar) também aparece. Grupos, status e mensagens do próprio número são
+ignorados. Mensagens mandadas pelo celular da clínica não aparecem no painel: atenda pelo painel.
 
-Este servidor (porta 3001) não reinicia sozinho quando o código muda: depois de atualizar o projeto, pare com Ctrl+C e rode `npm run dev:whatsapp-web` de novo. Se o painel avisar "servidor desatualizado", é isso.
+Este servidor (porta 3001) não reinicia sozinho quando o código muda: pare com Ctrl+C e rode de novo.
 
-Não precisa de webhook público nem túnel. As sessões ficam salvas localmente e são ignoradas pelo Git e Docker. Não execute duas instâncias com as mesmas sessões. Se a conexão cair ou o aparelho for removido pelo celular, o cartão do setor mostra o motivo: clique em **Conectar** de novo. Ctrl+C desliga o servidor mas mantém os logins salvos.
+## Problemas
 
-## Navegador não encontrado
+- **QR/código venceu**: o cartão avisa; clique em Conectar de novo.
+- **Login salvo "travado"** (falha sempre ao ligar): pare o servidor, rode `npm run reset:whatsapp-web`
+  (arquiva os logins, não apaga) e conecte de novo pelo painel.
+- **Mensagem ignorada**: o terminal mostra o motivo (ex.: número fora de `WHATSAPP_TESTE_NUMEROS`).
+  Mudar a lista só exige reiniciar.
 
-Se um login salvo ficar "travado" (falha sempre ao iniciar), pare o servidor com Ctrl+C, execute `npm run reset:whatsapp-web` e depois `npm run dev:whatsapp-web`. O comando arquiva os logins salvos (não apaga) e os números são conectados de novo pelo painel. Alterar a lista de números autorizados exige apenas reiniciar; não exige desconectar o aparelho pelo celular.
+## No servidor (ensaio)
 
-O teste usa primeiro o navegador baixado pelo Puppeteer; se estiver ausente, procura Chrome e Edge instalados no Windows. Você também pode definir `WHATSAPP_TESTE_BROWSER_PATH` no arquivo `.env.whatsapp-web.local` com o caminho completo do executável. Se nenhum estiver disponível ou houver incompatibilidade com o navegador instalado, execute `npm run browser:whatsapp-web` para baixar a versão do Chrome esperada pelo Puppeteer e reinicie o teste.
+Veja `docs/DEPLOY.md`, seção "Ensaio com WhatsApp pelo QR Code": `WHATSAPP_PROVEDOR="web"`,
+`WHATSAPP_WEB_SERVIDOR="1"` e `WHATSAPP_TESTE_NUMEROS` no `.env` do servidor.
 
 ## Voltar à Meta
 
-Pare o teste e execute `npm run dev`. O provedor e a porta do `.env` original continuam disponíveis. Este modo experimental recusa execução com NODE_ENV=production e desativa os webhooks Meta/Twilio durante o teste.
+Pare o teste e rode `npm run dev`. Fora do ensaio no servidor, este modo recusa `NODE_ENV=production`.
 
 ## Verificação automatizada
 
-`npm run test:whatsapp-web` verifica filtros de entrada, vários números ao mesmo tempo (conectar, QR, desconectar, mesmo celular em dois setores), resolução de identificador LID, envio, mídia, perfil, tiques, desconexão e configuração sem conectar uma conta real. As ações (reagir, editar, apagar, encaminhar) são testadas em `test/acoes.test.js`, dentro do `npm test`. O teste completo com QR Code depende da conexão manual do celular.
+`npm run test:whatsapp-web` testa, sem conectar conta real: o "tradutor" da Baileys
+(`test/baileys-cliente.test.js`: QR, código pelo número, religar, mensagens, mídia, LID, envio, ações e
+tiques), os filtros de entrada e o gerente de vários números (`test/whatsapp-web.test.js`). A conexão de
+verdade depende do celular.
 
-Referências: https://wwebjs.dev/guide/creating-your-bot/ e https://docs.wwebjs.dev/Client.html
+Referência: https://baileys.wiki

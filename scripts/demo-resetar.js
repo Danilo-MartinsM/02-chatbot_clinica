@@ -6,7 +6,7 @@
 //   conversas (pasta uploads/) e TODAS as contas menos a "danilo".
 // O que FICA: os setores e a configuração deles (número, ID da Meta, horário,
 //   mensagem fora do horário, respostas rápidas, etiquetas criadas) e a conta
-//   "danilo" com a senha atual. A sessão do WhatsApp Web (.wwebjs_auth) não é tocada.
+//   "danilo" com a senha atual. Os logins do WhatsApp de teste (.whatsapp-sessoes) não são tocados.
 //
 // Rodar:  node --env-file=.env scripts/demo-resetar.js --sim
 //   (sem o --sim ele só mostra o que faria; é de propósito, para ninguém apagar sem querer)

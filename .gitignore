@@ -4,6 +4,7 @@ node_modules/
 
 .wwebjs_auth/
 .wwebjs_cache/
+.whatsapp-sessoes/
 .env.whatsapp-web.local
 
 # Fotos, áudios e documentos das conversas (dados de saúde: nunca no git)

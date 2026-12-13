@@ -17,22 +17,13 @@ ENV NODE_ENV=production
 
 # ---------- Só para o ENSAIO com WhatsApp pelo QR Code (opcional) ----------
 # O docker-compose.producao.yml passa COM_WHATSAPP_WEB=1 quando o .env tem
-# WHATSAPP_WEB_SERVIDOR="1". Aí a imagem ganha o Chromium (o navegador escondido que
-# abre o WhatsApp Web) e a biblioteca whatsapp-web.js. Sem isso (o normal), nada muda
-# e a imagem continua pequena.
-# Fica ANTES do nosso código: assim mudar o código não refaz o Chromium (montagem rápida).
-# (PUPPETEER_SKIP_DOWNLOAD: não baixa outro Chrome; usamos o Chromium do sistema.)
+# WHATSAPP_WEB_SERVIDOR="1". Aí a imagem ganha a biblioteca Baileys (não oficial, fala direto
+# com o WhatsApp, sem navegador). Sem isso (o normal, só Meta), a pasta fica sem dependências.
 ARG COM_WHATSAPP_WEB=""
 COPY experiments/whatsapp-web/package.json experiments/whatsapp-web/package-lock.json ./experiments/whatsapp-web/
-RUN if [ "$COM_WHATSAPP_WEB" = "1" ]; then \
-      apt-get update && apt-get install -y --no-install-recommends chromium fonts-noto-color-emoji \
-      && rm -rf /var/lib/apt/lists/* \
-      && PUPPETEER_SKIP_DOWNLOAD=true npm ci --omit=dev --prefix experiments/whatsapp-web; \
-    fi
-# Onde o sistema procura o navegador (src/whatsapp-web.js → localizarNavegador)
-ENV WHATSAPP_TESTE_BROWSER_PATH=/usr/bin/chromium
-# Pastas do login salvo do WhatsApp (.wwebjs_auth, num volume) e do cache da biblioteca
-RUN mkdir -p /app/.wwebjs_auth /app/.wwebjs_cache && chown node:node /app/.wwebjs_auth /app/.wwebjs_cache
+RUN if [ "$COM_WHATSAPP_WEB" = "1" ]; then npm ci --omit=dev --prefix experiments/whatsapp-web; fi
+# Pasta dos logins salvos do WhatsApp de teste (fica num volume; o usuário "node" escreve nela)
+RUN mkdir -p /app/.whatsapp-sessoes && chown node:node /app/.whatsapp-sessoes
 
 # 1º só os arquivos de dependências: assim o Docker reaproveita esta etapa
 # enquanto o package.json não mudar (montagens bem mais rápidas)
