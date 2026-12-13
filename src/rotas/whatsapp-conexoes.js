@@ -5,6 +5,8 @@
 //   GET  /api/admin/whatsapp                    → cada setor com a situação da conexão
 //                                                 (e a imagem do QR Code, quando está esperando)
 //   POST /api/admin/whatsapp/:setorId/conectar     → abre o WhatsApp do setor (gera o QR)
+//        corpo opcional { telefone: "5585..." }      → em vez do QR, gera um CÓDIGO de 8 letras
+//                                                      para digitar no celular ("Conectar com número")
 //   POST /api/admin/whatsapp/:setorId/desconectar  → tira o aparelho do celular e apaga o login salvo
 //
 // Na API oficial da Meta não existe QR Code (o número é ligado no site da Meta):
@@ -49,10 +51,15 @@ async function setorDoPedido(req, res) {
 
 // POST /api/admin/whatsapp/:setorId/conectar — começa a conexão; o QR Code aparece na situação
 rotasWhatsappConexoes.post("/whatsapp/:setorId/conectar", async (req, res) => {
+  // Conectar pelo número: só dígitos, com DDI e DDD (o mesmo formato do cadastro do setor)
+  const telefone = req.body?.telefone ? String(req.body.telefone).replace(/\D/g, "") : "";
+  if (req.body?.telefone && !/^\d{10,15}$/.test(telefone)) {
+    return res.status(400).json({ erro: "Número inválido: use DDI e DDD, só dígitos (ex.: 558581234567)." });
+  }
   const setor = await setorDoPedido(req, res);
   if (!setor) return;
   try {
-    const situacao = (await web()).conectarSetorWeb(setor.id);
+    const situacao = (await web()).conectarSetorWeb(setor.id, telefone ? { telefone } : {});
     await registrar(req.atendente.id, "conectou_whatsapp", { detalhe: setor.nome });
     res.json(situacao);
   } catch (erro) {

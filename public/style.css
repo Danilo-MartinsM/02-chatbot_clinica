@@ -2784,7 +2784,8 @@ textarea.login__campo {
 }
 
 .whatsapp-estado--INICIANDO,
-.whatsapp-estado--AGUARDANDO_QR {
+.whatsapp-estado--AGUARDANDO_QR,
+.whatsapp-estado--AGUARDANDO_CODIGO {
   background: var(--amarelo-claro);
   color: var(--amarelo-texto);
 }
@@ -2811,6 +2812,10 @@ textarea.login__campo {
 
 .whatsapp-botoes {
   margin-top: auto; /* empurra os botões para o pé do cartão */
+  display: flex;
+  flex-wrap: wrap; /* cartão estreito: o campo do número desce para a linha de baixo */
+  gap: 8px;
+  align-items: center;
 }
 
 
@@ -3125,4 +3130,26 @@ textarea.login__campo {
   font-family: var(--fonte);
   font-size: 15px;
   text-align: center;
+}
+
+/* "Conectar com número": o código de 8 letras, grande e espaçado, para digitar no celular */
+.whatsapp-codigo {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  color: var(--verde-texto);
+  user-select: all; /* um clique seleciona o código inteiro */
+}
+
+/* Campo do número do chip, ao lado do botão "Conectar com número" */
+.whatsapp-telefone {
+  min-width: 0;
+  width: 220px;
+  padding: 7px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: inherit;
+  font: inherit;
 }

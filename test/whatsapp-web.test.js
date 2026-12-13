@@ -148,9 +148,10 @@ function prepararGerente({ salvos = [] } = {}) {
   const apagadas = [];
   const recebidas = [];
   const gerente = criarGerenteWeb({
-    criarCliente: (setorId) => {
+    criarCliente: (setorId, opcoes = {}) => {
       const client = new EventEmitter();
       Object.assign(client, {
+        opcoes, // o que o gerente pediu ao criar (ex.: { telefone })
         iniciou: 0, saiu: 0, fechou: 0,
         initialize: async () => { client.iniciou++; },
         logout: async () => { client.saiu++; },
@@ -193,7 +194,7 @@ test("GERENTE: conectar mostra o QR, e ao escanear fica conectado com o número"
   assert.equal(clientes.get(1).iniciou, 1);
 
   escanear(1, "5585900000001");
-  assert.deepEqual(gerente.situacao(1), { estado: "CONECTADO", qr: null, numero: "5585900000001", erro: null });
+  assert.deepEqual(gerente.situacao(1), { estado: "CONECTADO", qr: null, codigo: null, numero: "5585900000001", erro: null });
 });
 
 test("GERENTE: dois setores ao mesmo tempo, e cada resposta sai pelo número do seu setor", async () => {
@@ -280,4 +281,15 @@ test("WEB: no servidor (WHATSAPP_WEB_SERVIDOR=1) o navegador liga com as opçõe
 test("WEB: no servidor os tempos-limite ficam folgados (máquina fraca); no computador, padrão da biblioteca", () => {
   assert.deepEqual(temposServidor({}), {});
   assert.deepEqual(temposServidor({ WHATSAPP_WEB_SERVIDOR: "1" }), { authTimeoutMs: 300000, protocolTimeout: 600000 });
+});
+
+test("GERENTE: conectar pelo número mostra o código de 8 letras (com tracinho) e ao confirmar fica conectado", () => {
+  const { gerente, clientes, escanear } = prepararGerente();
+  gerente.conectar(1, { telefone: "558581234567" });
+  assert.deepEqual(clientes.get(1).opcoes, { telefone: "558581234567" });
+  clientes.get(1).emit("code", "ABCD1234");
+  assert.equal(gerente.situacao(1).estado, "AGUARDANDO_CODIGO");
+  assert.equal(gerente.situacao(1).codigo, "ABCD-1234");
+  escanear(1, "558581234567"); // digitou o código no celular
+  assert.deepEqual(gerente.situacao(1), { estado: "CONECTADO", qr: null, codigo: null, numero: "558581234567", erro: null });
 });

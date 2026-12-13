@@ -237,6 +237,8 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
 // uma "conexão": { estado, qr, numero, erro, client, adaptador }.
 //
 //   estado: "DESCONECTADO" → "INICIANDO" → "AGUARDANDO_QR" → "CONECTADO"
+//           (ou, conectando pelo NÚMERO: "INICIANDO" → "AGUARDANDO_CODIGO" → "CONECTADO",
+//            com um código de 8 letras que a pessoa digita no celular em vez de ler o QR)
 //           (quem já escaneou antes pula o QR: o login fica salvo na pasta .wwebjs_auth)
 //
 // Tudo que fala com o mundo real vem por PARÂMETRO (criarCliente, gerarImagemQr,
@@ -244,7 +246,7 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
 // nenhum navegador nem WhatsApp de verdade.
 // ============================================================
 export function criarGerenteWeb({
-  criarCliente, // (setorId) => client do whatsapp-web.js
+  criarCliente, // (setorId, { telefone }) => client do whatsapp-web.js (telefone = conectar pelo número)
   gerarImagemQr, // (codigo) => Promise<"data:image/png;base64,..."> (a imagem que o painel mostra)
   permitidos, // Set com os números de teste autorizados (WHATSAPP_TESTE_NUMEROS)
   receber, // função do conversa.js que recebe as mensagens
@@ -259,8 +261,8 @@ export function criarGerenteWeb({
   // O que o painel pode ver de uma conexão (nunca o "client" inteiro)
   function situacao(setorId) {
     const c = conexoes.get(setorId);
-    if (!c) return { estado: "DESCONECTADO", qr: null, numero: null, erro: null };
-    return { estado: c.estado, qr: c.qr, numero: c.numero, erro: c.erro };
+    if (!c) return { estado: "DESCONECTADO", qr: null, codigo: null, numero: null, erro: null };
+    return { estado: c.estado, qr: c.qr, codigo: c.codigo, numero: c.numero, erro: c.erro };
   }
 
   // A conexão "c" ainda é a atual do setor? (depois de desconectar e conectar de novo,
@@ -270,19 +272,21 @@ export function criarGerenteWeb({
   // Fecha o navegador escondido e marca como desconectado (com o motivo, se houver)
   async function encerrar(setorId, c, erro = null) {
     if (!ehAtual(setorId, c)) return;
-    Object.assign(c, { estado: "DESCONECTADO", qr: null, numero: null, erro });
+    Object.assign(c, { estado: "DESCONECTADO", qr: null, codigo: null, numero: null, erro });
     await c.client.destroy().catch(() => {});
   }
 
   // Abre o WhatsApp de um setor: cria o "cliente" (navegador escondido) e acompanha os estados
   // QR Code → conectado → desconectado. A situação fica em conexoes (o painel consulta).
-  function conectar(setorId) {
+  // telefone (opcional): o número do chip, só dígitos com DDI e DDD. Com ele, em vez do QR
+  // o WhatsApp gera um CÓDIGO de 8 letras para digitar no celular ("Conectar com número").
+  function conectar(setorId, { telefone } = {}) {
     const atual = conexoes.get(setorId);
     // Já está ligando ou ligado: não abre outro navegador para o mesmo setor
     if (atual && atual.estado !== "DESCONECTADO") return situacao(setorId);
 
-    const client = criarCliente(setorId);
-    const c = { estado: "INICIANDO", qr: null, numero: null, erro: null, client };
+    const client = criarCliente(setorId, { telefone });
+    const c = { estado: "INICIANDO", qr: null, codigo: null, numero: null, erro: null, client };
     conexoes.set(setorId, c);
     c.adaptador = criarAdaptadorWeb({ client, permitidos, receber, setorId, MessageMedia, aoEvento, diagnosticar });
 
@@ -292,6 +296,13 @@ export function criarGerenteWeb({
       const imagem = await gerarImagemQr(codigo).catch(() => null);
       if (!ehAtual(setorId, c) || c.estado === "CONECTADO") return;
       Object.assign(c, { estado: "AGUARDANDO_QR", qr: imagem, erro: imagem ? null : "Não foi possível desenhar o QR Code." });
+    });
+    // Conectando pelo número: o WhatsApp manda o código (ex.: "ABCD1234") e troca a cada ~3 min.
+    // Mostramos com um tracinho no meio ("ABCD-1234"), igual ao celular, para facilitar a digitação.
+    client.on("code", (codigo) => {
+      if (!ehAtual(setorId, c) || c.estado === "CONECTADO") return;
+      const texto = String(codigo ?? "");
+      Object.assign(c, { estado: "AGUARDANDO_CODIGO", codigo: texto.length === 8 ? `${texto.slice(0, 4)}-${texto.slice(4)}` : texto, erro: null });
     });
     client.on("ready", () => {
       if (!ehAtual(setorId, c)) return;
@@ -303,7 +314,7 @@ export function criarGerenteWeb({
         encerrar(setorId, c, "Este número já está conectado em outro setor. Use outro chip.");
         return;
       }
-      Object.assign(c, { estado: "CONECTADO", qr: null, numero, erro: null });
+      Object.assign(c, { estado: "CONECTADO", qr: null, codigo: null, numero, erro: null });
     });
     // "LOGOUT" = alguém removeu o aparelho pelo celular (WhatsApp > Aparelhos conectados)
     client.on("disconnected", (motivo) => {
@@ -384,8 +395,10 @@ export async function iniciarWhatsappWeb(receber, setorIds = []) {
   // O que o contato faz numa mensagem que já existe (reagir, editar, apagar)
   const { reacaoDoContato, edicaoDoContato, apagadaPeloContato, atualizarStatusEntrega } = await import("./conversa.js");
   gerente = criarGerenteWeb({
-    criarCliente: (setorId) =>
+    criarCliente: (setorId, { telefone } = {}) =>
       new whatsapp.Client({
+        // Com telefone: "Conectar com número" (código de 8 letras) em vez do QR Code
+        ...(telefone ? { pairWithPhoneNumber: { phoneNumber: telefone, showNotification: true } } : {}),
         // clientId diferente = pasta de login diferente = um WhatsApp por setor
         authStrategy: new whatsapp.LocalAuth({ clientId: `setor-${setorId}`, dataPath: PASTA_SESSOES }),
         puppeteer: { headless: true, executablePath, args: argumentosNavegador(), protocolTimeout: temposServidor().protocolTimeout },
@@ -414,11 +427,11 @@ export const webIniciado = () => Boolean(gerente);
 // ---------- Para a rota da página Conta > WhatsApp (src/rotas/whatsapp-conexoes.js) ----------
 // situação / conectar / desconectar o número de um setor
 export function situacaoSetorWeb(setorId) {
-  return gerente ? gerente.situacao(setorId) : { estado: "DESCONECTADO", qr: null, numero: null, erro: null };
+  return gerente ? gerente.situacao(setorId) : { estado: "DESCONECTADO", qr: null, codigo: null, numero: null, erro: null };
 }
-export function conectarSetorWeb(setorId) {
+export function conectarSetorWeb(setorId, opcoes) {
   if (!gerente) throw new Error("WhatsApp de teste ainda não iniciou.");
-  return gerente.conectar(setorId);
+  return gerente.conectar(setorId, opcoes);
 }
 export function desconectarSetorWeb(setorId) {
   if (!gerente) throw new Error("WhatsApp de teste ainda não iniciou.");

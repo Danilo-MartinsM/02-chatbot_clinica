@@ -25,7 +25,7 @@ test("WHATSAPP: admin vê cada setor com a situação da conexão", async () => 
   assert.equal(r.dados.modoWeb, true);
   assert.equal(r.dados.iniciado, false); // nos testes o WhatsApp não liga
   assert.deepEqual(r.dados.setores, [
-    { id: setor.id, nome: "Setor de Teste", telefoneWhatsapp: "15550000000", estado: "DESCONECTADO", qr: null, numero: null, erro: null },
+    { id: setor.id, nome: "Setor de Teste", telefoneWhatsapp: "15550000000", estado: "DESCONECTADO", qr: null, codigo: null, numero: null, erro: null },
   ]);
 });
 
@@ -42,4 +42,11 @@ test("WHATSAPP: setor que não existe = 404; WhatsApp ainda não iniciado = 409 
   const r = await pedido(url, `/api/admin/whatsapp/${setor.id}/conectar`, { metodo: "POST", cookie: juliana });
   assert.equal(r.status, 409);
   assert.match(r.dados.erro, /ainda não iniciou/);
+});
+
+test("WHATSAPP: conectar pelo número recusa número inválido com 400", async () => {
+  const juliana = await entrar(url, "juliana");
+  const r = await pedido(url, `/api/admin/whatsapp/${setor.id}/conectar`, { metodo: "POST", cookie: juliana, corpo: { telefone: "123" } });
+  assert.equal(r.status, 400);
+  assert.match(r.dados.erro, /DDI e DDD/);
 });

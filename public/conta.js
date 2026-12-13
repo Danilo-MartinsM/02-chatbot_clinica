@@ -390,6 +390,7 @@ const NOMES_ESTADOS = {
   DESCONECTADO: "Desconectado",
   INICIANDO: "Iniciando…",
   AGUARDANDO_QR: "Aguardando o QR Code",
+  AGUARDANDO_CODIGO: "Aguardando o código",
   CONECTADO: "Conectado",
 };
 let ultimoWhatsapp = ""; // o último desenho (em texto): só redesenha se algo mudou
@@ -412,7 +413,7 @@ async function carregarWhatsapp() {
     ultimoWhatsapp = textoNovo;
     desenharWhatsapp(dados);
   }
-  const mudando = dados.setores.some((s) => s.estado === "INICIANDO" || s.estado === "AGUARDANDO_QR");
+  const mudando = dados.setores.some((s) => ["INICIANDO", "AGUARDANDO_QR", "AGUARDANDO_CODIGO"].includes(s.estado));
   if (dados.modoWeb) timerWhatsapp = setTimeout(carregarWhatsapp, mudando || !dados.iniciado ? 3000 : 15000);
 }
 
@@ -456,15 +457,33 @@ function desenharWhatsapp({ modoWeb, iniciado, setores: lista }) {
       cartao.appendChild(qr);
       cartao.appendChild(criarElemento("p", "cartao__ajuda", "No celular: WhatsApp → Aparelhos conectados → Conectar aparelho."));
     }
+    // Conectando pelo número: o código de 8 letras, grande, para digitar no celular
+    if (setor.estado === "AGUARDANDO_CODIGO" && setor.codigo) {
+      cartao.appendChild(criarElemento("p", "whatsapp-codigo", setor.codigo));
+      cartao.appendChild(
+        criarElemento("p", "cartao__ajuda", "No celular do chip: WhatsApp → Aparelhos conectados → Conectar aparelho → \"Conectar com número de telefone\" e digite este código.")
+      );
+    }
     if (setor.erro) cartao.appendChild(criarElemento("p", "whatsapp-erro", setor.erro));
 
     if (modoWeb && iniciado) {
       const botoes = criarElemento("div", "whatsapp-botoes");
       if (setor.estado === "DESCONECTADO") {
-        const conectar = criarElemento("button", "botao", "Conectar");
+        const conectar = criarElemento("button", "botao", "Conectar com QR Code");
         conectar.classList.add("botao--principal");
         conectar.addEventListener("click", () => conectarWhatsapp(setor, conectar));
         botoes.appendChild(conectar);
+        // Outra forma: pelo NÚMERO do chip (o celular recebe um aviso e a pessoa digita um código)
+        const telefone = document.createElement("input");
+        telefone.className = "whatsapp-telefone";
+        telefone.type = "tel";
+        telefone.inputMode = "numeric";
+        telefone.placeholder = "Número do chip (ex.: 558581234567)";
+        telefone.setAttribute("aria-label", `Número do chip do setor ${setor.nome}, com DDI e DDD`);
+        telefone.value = setor.telefoneWhatsapp ?? "";
+        const comNumero = criarElemento("button", "botao", "Conectar com número");
+        comNumero.addEventListener("click", () => conectarWhatsapp(setor, comNumero, telefone.value));
+        botoes.append(telefone, comNumero);
       } else {
         // "Cancelar" enquanto espera o QR; "Desconectar" quando já está conectado
         const texto = setor.estado === "CONECTADO" ? "Desconectar" : "Cancelar";
@@ -479,12 +498,22 @@ function desenharWhatsapp({ modoWeb, iniciado, setores: lista }) {
   }
 }
 
-// Botão Conectar: pede ao servidor para abrir o WhatsApp do setor (o QR aparece em seguida)
-async function conectarWhatsapp(setor, botao) {
+// Botão Conectar: pede ao servidor para abrir o WhatsApp do setor (o QR aparece em seguida).
+// Com telefone ("Conectar com número"), em vez do QR aparece um código de 8 letras.
+async function conectarWhatsapp(setor, botao, telefone) {
+  const digitos = String(telefone ?? "").replace(/\D/g, "");
+  if (telefone !== undefined && !/^\d{10,15}$/.test(digitos)) {
+    return mostrarToast("Digite o número do chip com DDI e DDD, só números (ex.: 558581234567).", "erro");
+  }
   botao.disabled = true; // evita clicar duas vezes
   try {
-    await api(`/api/admin/whatsapp/${setor.id}/conectar`, { method: "POST" });
-    mostrarToast(`Abrindo o WhatsApp de ${setor.nome}. O QR Code aparece em alguns segundos.`);
+    await api(`/api/admin/whatsapp/${setor.id}/conectar`, {
+      method: "POST",
+      ...(digitos ? { corpo: { telefone: digitos } } : {}),
+    });
+    mostrarToast(digitos
+      ? `Abrindo o WhatsApp de ${setor.nome}. O código aparece aqui e o celular recebe um aviso.`
+      : `Abrindo o WhatsApp de ${setor.nome}. O QR Code aparece em alguns segundos.`);
   } catch (erro) {
     mostrarToast(erro.message, "erro");
   }
