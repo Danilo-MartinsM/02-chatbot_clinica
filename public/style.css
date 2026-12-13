@@ -169,7 +169,7 @@ body {
   display: flex;
   /* filhos lado a lado */
   font-family: var(--fonte);
-  font-size: 20px;
+  font-size: 15px;
   color: var(--texto);
   background: var(--fundo);
 }
@@ -179,7 +179,7 @@ body {
    1. COLUNA DA ESQUERDA
    ================================================================ */
 .lateral {
-  width: 440px;
+  width: 340px;
   /* largura fixa */
   display: flex;
   flex-direction: column;
@@ -189,19 +189,19 @@ body {
 }
 
 .lateral__topo {
-  padding: 18px;
+  padding: 16px;
   background: var(--verde-escuro);
   color: var(--branco);
 }
 
 .lateral__titulo {
   margin: 0;
-  font-size: 23px;
+  font-size: 18px;
 }
 
 .lateral__usuario {
-  margin: 5px 0 0;
-  font-size: 17px;
+  margin: 4px 0 0;
+  font-size: 13px;
   opacity: 0.8;
 }
 
@@ -214,12 +214,12 @@ body {
 .aba {
   flex: 1;
   /* as 3 abas dividem a largura igualmente */
-  padding: 14px 5px;
+  padding: 12px 4px;
   border: none;
   border-bottom: 3px solid transparent;
   background: none;
   font: inherit;
-  font-size: 17px;
+  font-size: 13px;
   color: var(--texto-suave);
   cursor: pointer;
 }
@@ -244,7 +244,7 @@ body {
 }
 
 .conversa-item {
-  padding: 14px 18px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--borda);
   cursor: pointer;
 }
@@ -266,7 +266,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
 
 .conversa-item__nome {
@@ -274,13 +274,13 @@ body {
 }
 
 .conversa-item__tempo {
-  font-size: 16px;
+  font-size: 12px;
   color: var(--texto-suave);
 }
 
 .conversa-item__detalhe {
-  margin-top: 5px;
-  font-size: 17px;
+  margin-top: 4px;
+  font-size: 13px;
   color: var(--texto-suave);
 }
 
@@ -290,7 +290,7 @@ body {
   min-width: 0;
   margin-top: 2px;
   overflow: hidden;
-  font-size: 17px;
+  font-size: 15px;
   color: var(--texto-suave);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -299,14 +299,14 @@ body {
 /* Bolinha verde com o número de mensagens não lidas (como no WhatsApp) */
 .conversa-item__nao-lidas {
   flex-shrink: 0;
-  min-width: 25px;
-  padding: 2px 8px;
+  min-width: 22px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: var(--verde);
   color: var(--branco);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
-  line-height: 21px;
+  line-height: 18px;
   text-align: center;
 }
 
@@ -360,9 +360,9 @@ body {
 }
 
 .etiqueta-urgente {
-  padding: 2px 7px;
+  padding: 2px 6px;
   border-radius: 4px;
-  font-size: 15px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--branco);
   background: var(--cor-urgente);
@@ -390,36 +390,36 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 14px 23px;
+  padding: 12px 20px;
   background: var(--superficie);
   border-bottom: 1px solid var(--borda);
 }
 
 .conversa__nome {
   margin: 0;
-  font-size: 21px;
+  font-size: 16px;
 }
 
 .conversa__info {
   margin: 2px 0 0;
-  font-size: 17px;
+  font-size: 13px;
   color: var(--texto-suave);
 }
 
 .conversa__acoes {
   display: flex;
-  gap: 9px;
+  gap: 8px;
 }
 
 /* --- Botões (usados no cabeçalho e no envio) --- */
 .botao {
-  padding: 9px 16px;
+  padding: 8px 14px;
   border: 1px solid var(--verde);
   border-radius: 6px;
   background: var(--superficie);
   color: var(--verde-texto);
   font: inherit;
-  font-size: 18px;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -442,8 +442,8 @@ body {
   /* só esta parte rola; o envio fica parado */
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 23px;
+  gap: 10px;
+  padding: 20px;
 }
 
 /* Balão padrão = mensagem do contato (à esquerda, branco) */
@@ -451,7 +451,7 @@ body {
   max-width: 60%;
   align-self: flex-start;
   /* gruda na esquerda */
-  padding: 9px 14px;
+  padding: 8px 12px;
   border: 1px solid var(--borda);
   border-radius: 8px;
   background: var(--superficie);
@@ -460,7 +460,7 @@ body {
 .balao__autor {
   display: block;
   margin-bottom: 2px;
-  font-size: 16px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--verde-texto);
 }
@@ -472,9 +472,9 @@ body {
 
 .balao__hora {
   display: block;
-  margin-top: 5px;
+  margin-top: 4px;
   text-align: right;
-  font-size: 15px;
+  font-size: 11px;
   color: var(--texto-suave);
 }
 
@@ -501,7 +501,7 @@ body {
   background: transparent;
   border-style: dashed;
   color: var(--texto-suave);
-  font-size: 17px;
+  font-size: 13px;
   text-align: center;
 }
 
@@ -512,8 +512,8 @@ body {
 /* --- Campo de envio --- */
 .envio {
   display: flex;
-  gap: 9px;
-  padding: 14px 23px;
+  gap: 8px;
+  padding: 12px 20px;
   background: var(--superficie);
   border-top: 1px solid var(--borda);
 }
@@ -521,7 +521,7 @@ body {
 .envio__campo {
   flex: 1;
   /* o campo estica; o botão fica do tamanho dele */
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: 1px solid var(--borda);
   border-radius: 6px;
   font: inherit;
@@ -538,9 +538,9 @@ body {
   right: 0;
   bottom: 0;
   /* preso no topo, na direita e embaixo da .conversa */
-  width: 460px;
+  width: 320px;
   overflow-y: auto;
-  padding: 23px;
+  padding: 20px;
   background: var(--superficie);
   border-left: 1px solid var(--borda);
   box-shadow: -4px 0 12px var(--sombra-media);
@@ -556,36 +556,36 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 23px;
+  margin-bottom: 20px;
 }
 
 .drawer__titulo {
   margin: 0;
-  font-size: 21px;
+  font-size: 16px;
 }
 
 .drawer__fechar {
   border: none;
   background: none;
   font: inherit;
-  font-size: 17px;
+  font-size: 13px;
   color: var(--verde-texto);
   cursor: pointer;
 }
 
 .drawer__secao {
-  margin-bottom: 23px;
+  margin-bottom: 20px;
 }
 
 .drawer__secao h3 {
-  margin: 0 0 9px;
-  font-size: 17px;
+  margin: 0 0 8px;
+  font-size: 13px;
   color: var(--texto-suave);
 }
 
 .resumo {
   margin: 0;
-  padding: 14px;
+  padding: 12px;
   border-radius: 6px;
   background: var(--fundo);
   line-height: 1.5;
@@ -597,12 +597,12 @@ body {
 }
 
 .dados dt {
-  font-size: 16px;
+  font-size: 12px;
   color: var(--texto-suave);
 }
 
 .dados dd {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
 }
 
 
@@ -618,8 +618,8 @@ body {
 
 /* O cartão branco com o formulário */
 .login {
-  width: 483px;
-  padding: 37px;
+  width: 360px;
+  padding: 32px;
   border-radius: 10px;
   background: var(--superficie);
   box-shadow: 0 4px 16px var(--sombra-media);
@@ -627,7 +627,7 @@ body {
 
 .login__titulo {
   margin: 0;
-  font-size: 26px;
+  font-size: 20px;
   color: var(--verde-texto);
   text-align: center; /* nome da clínica centralizado acima do formulário */
 }
@@ -651,7 +651,7 @@ body {
   align-items: center;
   gap: 9px;
   margin: 0 0 6px;
-  font-size: 15px;
+  font-size: 20px;
   font-weight: 600;
   opacity: 0.9;
 }
@@ -679,8 +679,8 @@ body {
 }
 
 .login__subtitulo {
-  margin: 5px 0 28px;
-  font-size: 18px;
+  margin: 4px 0 24px;
+  font-size: 14px;
   color: var(--texto-suave);
 }
 
@@ -688,16 +688,16 @@ body {
 .login__form {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .login__rotulo {
-  font-size: 17px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .login__campo {
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: 1px solid var(--borda);
   border-radius: 6px;
   font: inherit;
@@ -722,7 +722,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 9px;
+  gap: 8px;
 }
 
 .lateral__sair {
@@ -731,14 +731,14 @@ body {
   background: none;
   color: var(--branco);
   font: inherit;
-  font-size: 16px;
-  padding: 5px 12px;
+  font-size: 12px;
+  padding: 4px 10px;
   cursor: pointer;
 }
 
 /* Lista sem conversas */
 .lista__vazia {
-  padding: 28px 18px;
+  padding: 24px 16px;
   text-align: center;
   color: var(--texto-suave);
 }
@@ -772,7 +772,7 @@ body {
 }
 
 .simulador {
-  width: 552px;
+  width: 420px;
   display: flex;
   flex-direction: column;
   background: var(--fundo);
@@ -781,15 +781,15 @@ body {
 }
 
 .simulador__topo {
-  padding: 18px;
+  padding: 16px;
   background: var(--verde-escuro);
   color: var(--branco);
 }
 
 .simulador__campos {
   display: flex;
-  gap: 9px;
-  margin-top: 14px;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .simulador__campos .envio__campo {
@@ -800,7 +800,7 @@ body {
 
 .simulador__digitando {
   margin: 0;
-  font-size: 16px;
+  font-size: 12px;
   color: var(--texto-suave);
 }
 
@@ -809,12 +809,12 @@ body {
 .tique {
   display: inline-flex;
   vertical-align: -3px;
-  margin-left: 5px;
+  margin-left: 4px;
 }
 
 .tique svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor; /* o desenho usa a cor do texto */
   stroke-width: 2;
@@ -823,8 +823,8 @@ body {
 }
 
 .tique--pendente svg {
-  width: 15px;
-  height: 15px;
+  width: 13px;
+  height: 13px;
   stroke-width: 2.2;
 }
 
@@ -854,7 +854,7 @@ body {
 .lateral__links {
   display: flex;
   flex-wrap: wrap; /* lista estreita: os botões descem para a linha de baixo em vez de sumir */
-  gap: 7px;
+  gap: 6px;
 }
 
 /* Links com cara de botão (o "Conta" e o "Voltar ao painel") */
@@ -872,39 +872,39 @@ a.lateral__sair {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 18px 28px;
+  padding: 16px 24px;
   background: var(--verde-escuro);
   color: var(--branco);
 }
 
 .conta {
-  max-width: 1380px;
+  max-width: 980px;
   margin: 0 auto;
-  padding: 28px 18px 55px;
+  padding: 24px 16px 48px;
 }
 
 .cartao {
-  margin-bottom: 28px;
-  padding: 23px 28px;
+  margin-bottom: 24px;
+  padding: 20px 24px;
   border-radius: 10px;
   background: var(--superficie);
   box-shadow: 0 2px 8px var(--sombra-leve);
 }
 
 .cartao h2 {
-  margin: 0 0 18px;
-  font-size: 23px;
+  margin: 0 0 16px;
+  font-size: 17px;
   color: var(--verde-texto);
   text-wrap: balance; /* título quebrado em linhas de tamanho parecido */
 }
 
 .cartao h3 {
-  margin: 28px 0 12px;
-  font-size: 18px;
+  margin: 24px 0 10px;
+  font-size: 14px;
 }
 
 .aviso {
-  padding: 14px 18px;
+  padding: 12px 16px;
   border-radius: 8px;
   background: var(--cor-urgente-clara);
   color: var(--urgente-texto);
@@ -914,8 +914,8 @@ a.lateral__sair {
 .formulario {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  max-width: 598px;
+  gap: 8px;
+  max-width: 380px;
 }
 
 /* ---------- Cartão "Minha senha" ----------
@@ -992,24 +992,24 @@ a.lateral__sair {
 
 .formulario--linha .login__campo {
   flex: 1;
-  min-width: 184px;
+  min-width: 160px;
 }
 
 .formulario label {
-  font-size: 17px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .formulario__check {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   white-space: nowrap; /* "Pedir nota" numa linha só, mesmo em coluna estreita */
 }
 
 .formulario__msg {
-  margin: 5px 0 0;
-  font-size: 18px;
+  margin: 4px 0 0;
+  font-size: 14px;
   color: var(--verde-texto);
 }
 
@@ -1020,26 +1020,26 @@ a.lateral__sair {
 .tabela {
   width: 100%;
   border-collapse: collapse; /* bordas das células "grudadas" */
-  font-size: 18px;
+  font-size: 14px;
 }
 
 .tabela th,
 .tabela td {
-  padding: 9px;
+  padding: 8px;
   text-align: left;
   border-bottom: 1px solid var(--borda);
   vertical-align: top;
 }
 
 .tabela th {
-  font-size: 17px;
+  font-size: 13px;
   color: var(--texto-suave);
 }
 
 .tabela td .botao {
-  margin: 0 5px 5px 0;
-  padding: 5px 9px;
-  font-size: 16px;
+  margin: 0 4px 4px 0;
+  padding: 4px 8px;
+  font-size: 12px;
 }
 
 .tabela__linha--inativa {
@@ -1053,7 +1053,7 @@ a.lateral__sair {
 
 /* Caixa de busca do Histórico, logo abaixo das abas */
 .busca {
-  padding: 12px 14px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--borda);
 }
 
@@ -1064,7 +1064,7 @@ a.lateral__sair {
 /* A caixa de texto de envio cresce até 5 linhas e depois rola */
 textarea.envio__campo {
   resize: none;
-  max-height: 138px;
+  max-height: 120px;
   line-height: 1.4;
   font-family: inherit;
 }
@@ -1192,11 +1192,11 @@ textarea.envio__campo {
   position: absolute;
   bottom: calc(100% + 6px); /* logo acima do botão */
   left: 0;
-  width: 391px;
-  max-height: 299px;
+  width: 280px;
+  max-height: 260px;
   overflow-y: auto;
   margin: 0;
-  padding: 5px 0;
+  padding: 4px 0;
   list-style: none;
   background: var(--superficie);
   border: 1px solid var(--borda);
@@ -1206,7 +1206,7 @@ textarea.envio__campo {
 }
 
 .respostas__item {
-  padding: 9px 14px;
+  padding: 8px 12px;
   cursor: pointer;
 }
 
@@ -1215,25 +1215,25 @@ textarea.envio__campo {
 }
 
 .respostas__vazia {
-  padding: 9px 14px;
-  font-size: 17px;
+  padding: 8px 12px;
+  font-size: 13px;
   color: var(--texto-suave);
 }
 
 /* A coluna das abas agora tem 4 abas: letra um pouco menor */
 .aba {
-  font-size: 16px;
+  font-size: 12px;
 }
 
 /* ---------- Conta: respostas rápidas e horário ---------- */
 .cartao__ajuda {
-  margin: -9px 0 18px;
-  font-size: 17px;
+  margin: -8px 0 16px;
+  font-size: 13px;
   color: var(--texto-suave);
 }
 
 .lista-simples {
-  margin: 0 0 18px;
+  margin: 0 0 16px;
   padding: 0;
   list-style: none;
 }
@@ -1242,8 +1242,8 @@ textarea.envio__campo {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 14px;
-  padding: 12px 0;
+  gap: 12px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--borda);
 }
 
@@ -1255,42 +1255,42 @@ textarea.envio__campo {
 }
 
 .lista-simples__texto {
-  margin: 5px 0 0;
-  font-size: 17px;
+  margin: 4px 0 0;
+  font-size: 13px;
   color: var(--texto-suave);
   white-space: pre-wrap;
 }
 
 .formulario__linha-dupla {
   display: flex;
-  gap: 14px;
+  gap: 12px;
 }
 
 .formulario__linha-dupla label {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .dias {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin: 5px 0;
-  padding: 9px 14px;
+  gap: 10px;
+  margin: 4px 0;
+  padding: 8px 12px;
   border: 1px solid var(--borda);
   border-radius: 6px;
 }
 
 .dias legend {
-  font-size: 17px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .dias label {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-weight: normal;
 }
 
@@ -1306,7 +1306,7 @@ textarea.login__campo {
 }
 
 .lateral__links {
-  margin-top: 12px;
+  margin-top: 10px;
 }
 
 .lateral__sair {
@@ -1320,15 +1320,15 @@ textarea.login__campo {
 
 /* ---------- Drawer: LGPD ---------- */
 .drawer__ajuda {
-  margin: 0 0 9px;
-  font-size: 16px;
+  margin: 0 0 8px;
+  font-size: 12px;
   color: var(--texto-suave);
 }
 
 .drawer__botoes {
   display: flex;
   flex-wrap: wrap;
-  gap: 9px;
+  gap: 8px;
 }
 
 /* Botão de ação perigosa (apagar): vermelho */
@@ -1349,16 +1349,16 @@ textarea.login__campo {
   bottom: 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   z-index: 1000;
-  max-width: min(437px, calc(100% - 46px));
+  max-width: min(380px, calc(100% - 40px));
 }
 
 .toast {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: 10px;
+  padding: 12px 14px;
   border-radius: 10px;
   border-left: 5px solid var(--verde);
   background: var(--superficie);
@@ -1379,10 +1379,10 @@ textarea.login__campo {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 25px;
-  height: 25px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  font-size: 17px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--branco);
   background: var(--verde);
@@ -1398,14 +1398,14 @@ textarea.login__campo {
 
 .toast__texto {
   flex: 1;
-  font-size: 18px;
+  font-size: 14px;
   line-height: 1.4;
 }
 
 .toast__fechar {
   border: none;
   background: none;
-  font-size: 23px;
+  font-size: 18px;
   line-height: 1;
   color: var(--texto-suave);
   cursor: pointer;
@@ -1431,7 +1431,7 @@ textarea.login__campo {
 
 /* ---------- Modal ---------- */
 .modal {
-  width: min(506px, calc(100% - 37px));
+  width: min(440px, calc(100% - 32px));
   padding: 0;
   border: none;
   border-radius: 12px;
@@ -1461,13 +1461,13 @@ textarea.login__campo {
 .modal__caixa {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 28px;
+  gap: 12px;
+  padding: 24px;
 }
 
 .modal__titulo {
   margin: 0;
-  font-size: 23px;
+  font-size: 18px;
   color: var(--verde-texto);
 }
 
@@ -1480,15 +1480,15 @@ textarea.login__campo {
 
 .modal__erro {
   margin: 0;
-  font-size: 17px;
+  font-size: 13px;
   color: var(--urgente-texto);
 }
 
 .modal__botoes {
   display: flex;
   justify-content: flex-end;
-  gap: 9px;
-  margin-top: 5px;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 /* Botão de confirmar em ação perigosa: vermelho cheio */
@@ -1510,12 +1510,12 @@ textarea.login__campo {
 .drawer__acoes-topo {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
 
 .botao--pequeno {
-  padding: 5px 12px;
-  font-size: 16px;
+  padding: 4px 10px;
+  font-size: 12px;
 }
 
 /* Título da seção com o botão "Copiar" na mesma linha */
@@ -1523,7 +1523,7 @@ textarea.login__campo {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 9px;
+  margin-bottom: 8px;
 }
 
 .drawer__secao-topo h3 {
@@ -1535,7 +1535,7 @@ textarea.login__campo {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 9px;
+  gap: 8px;
 }
 
 .dados__valor {
@@ -1545,12 +1545,12 @@ textarea.login__campo {
 /* Botão discreto, com cara de link, que fica mais forte ao passar o mouse */
 .copiar {
   flex: none;
-  padding: 2px 9px;
+  padding: 2px 8px;
   border: 1px solid transparent;
   border-radius: 4px;
   background: none;
   font: inherit;
-  font-size: 16px;
+  font-size: 12px;
   color: var(--verde-texto);
   cursor: pointer;
 }
@@ -1567,12 +1567,12 @@ textarea.login__campo {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  margin-top: 14px;
+  gap: 12px;
+  margin-top: 12px;
 }
 
 .paginacao__texto {
-  font-size: 17px;
+  font-size: 13px;
   color: var(--texto-suave);
 }
 
@@ -1589,15 +1589,15 @@ textarea.login__campo {
 .filtros {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px;
-  margin-bottom: 18px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .filtros label {
   display: flex;
   align-items: center;
-  gap: 9px;
-  font-size: 18px;
+  gap: 8px;
+  font-size: 14px;
   color: var(--texto-suave);
 }
 
@@ -1617,33 +1617,33 @@ textarea.login__campo {
 /* --- Quadros com um número grande --- */
 .numeros {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(173px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
 }
 
 .numero {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 14px 16px;
+  padding: 12px 14px;
   border: 1px solid var(--borda);
   border-radius: 8px;
 }
 
 .numero__valor {
-  font-size: 35px;
+  font-size: 26px;
   font-weight: 700;
   color: var(--texto);
   font-variant-numeric: tabular-nums; /* números com a mesma largura, não "pulam" ao mudar */
 }
 
 .numero__rotulo {
-  font-size: 17px;
+  font-size: 13px;
   color: var(--texto-suave);
 }
 
 .numero__detalhe {
-  font-size: 16px;
+  font-size: 12px;
   color: var(--texto-suave);
 }
 
@@ -1652,8 +1652,8 @@ textarea.login__campo {
   display: flex;
   align-items: stretch;
   gap: 2px; /* 2px de espaço entre as barras */
-  height: 230px;
-  padding-top: 9px;
+  height: 200px;
+  padding-top: 8px;
 }
 
 .grafico-barras__coluna {
@@ -1677,7 +1677,7 @@ textarea.login__campo {
 
 .grafico-barras__barra {
   width: 100%;
-  max-width: 55px;
+  max-width: 48px;
   min-height: 2px;
   border-radius: 4px 4px 0 0; /* só a ponta de cima arredondada; a base fica reta na linha */
   background: var(--cor-grafico);
@@ -1698,14 +1698,14 @@ textarea.login__campo {
 
 .grafico-barras__valor {
   margin-bottom: 2px;
-  font-size: 16px;
+  font-size: 12px;
   color: var(--texto);
 }
 
 .grafico-barras__dia {
-  height: 21px;
-  margin-top: 5px;
-  font-size: 15px;
+  height: 18px;
+  margin-top: 4px;
+  font-size: 11px;
   text-align: center;
   white-space: nowrap;
   color: var(--texto-suave);
@@ -1715,15 +1715,15 @@ textarea.login__campo {
 .barras-horizontais {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .barras-horizontais__linha {
   display: grid;
-  grid-template-columns: 218px 1fr 103px;
+  grid-template-columns: 190px 1fr 90px;
   align-items: center;
-  gap: 14px;
-  font-size: 18px;
+  gap: 12px;
+  font-size: 14px;
   outline-offset: 2px;
 }
 
@@ -1732,7 +1732,7 @@ textarea.login__campo {
 }
 
 .barras-horizontais__trilho {
-  height: 16px;
+  height: 14px;
 }
 
 .barras-horizontais__barra {
@@ -1753,8 +1753,8 @@ textarea.login__campo {
 }
 
 .tabela-dados {
-  margin-top: 14px;
-  font-size: 18px;
+  margin-top: 12px;
+  font-size: 14px;
 }
 
 .tabela-dados summary {
@@ -1766,11 +1766,11 @@ textarea.login__campo {
 .dica-grafico {
   position: absolute;
   transform: translate(-50%, -100%);
-  padding: 7px 12px;
+  padding: 6px 10px;
   border-radius: 6px;
   background: var(--verde-escuro); /* escuro nos dois temas: o texto branco sempre lê bem */
   color: var(--branco);
-  font-size: 17px;
+  font-size: 13px;
   white-space: nowrap;
   pointer-events: none; /* a dica não "rouba" o mouse da barra */
   z-index: 10;
@@ -1778,7 +1778,7 @@ textarea.login__campo {
 
 @media (max-width: 600px) {
   .barras-horizontais__linha {
-    grid-template-columns: 1fr 81px;
+    grid-template-columns: 1fr 70px;
   }
   .barras-horizontais__trilho {
     grid-column: 1 / -1;
@@ -1788,7 +1788,7 @@ textarea.login__campo {
 
 /* Texto de ajuda logo abaixo dos quadros de números: um respiro */
 .numeros + .cartao__ajuda {
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 /* ============================================================
@@ -1809,20 +1809,20 @@ textarea.login__campo {
   flex-direction: column; /* ícone em cima, texto embaixo */
   align-items: center;
   gap: 2px;
-  padding: 12px 5px 9px;
+  padding: 10px 4px 8px;
   border: none;
   border-bottom: 3px solid transparent;
   background: none;
   font: inherit;
-  font-size: 16px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--texto-suave);
   cursor: pointer;
 }
 
 .aba-topo__icone {
-  width: 25px;
-  height: 25px;
+  width: 22px;
+  height: 22px;
   fill: currentColor; /* o desenho usa a mesma cor do texto */
 }
 
@@ -1844,14 +1844,14 @@ textarea.login__campo {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 21px;
-  height: 21px;
-  padding: 0 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   margin-left: 2px;
   border-radius: 9px;
   background: var(--verde);
   color: var(--branco);
-  font-size: 15px;
+  font-size: 11px;
   font-weight: 700;
   vertical-align: 6px; /* sobe um pouco, como um expoente */
 }
@@ -2028,10 +2028,10 @@ textarea.login__campo {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 9px;
-  padding: 9px 14px;
+  gap: 8px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--borda);
-  font-size: 17px;
+  font-size: 13px;
   color: var(--texto-suave);
   cursor: pointer;
   user-select: none;
@@ -2051,8 +2051,8 @@ textarea.login__campo {
 
 .interruptor__trilho {
   position: relative;
-  width: 39px;
-  height: 21px;
+  width: 34px;
+  height: 18px;
   border-radius: 9px;
   background: var(--borda);
   transition: background 0.2s;
@@ -2064,8 +2064,8 @@ textarea.login__campo {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: var(--superficie);
   box-shadow: 0 1px 2px var(--sombra-maxima);
@@ -2093,32 +2093,32 @@ textarea.login__campo {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  min-width: 46px;
-  height: 46px;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
   padding: 0;
   border-radius: 50%;
 }
 
 .botao--icone svg {
-  width: 25px;
-  height: 25px;
+  width: 22px;
+  height: 22px;
   fill: currentColor;
 }
 
 /* --- Anexo dentro do balão --- */
 .balao--com-anexo {
-  max-width: min(60%, 414px);
+  max-width: min(60%, 360px);
 }
 
 .anexo {
-  margin: 2px 0 5px;
+  margin: 2px 0 4px;
 }
 
 .anexo__imagem {
   display: block;
   max-width: 100%;
-  max-height: 368px;
+  max-height: 320px;
   border-radius: 6px;
   cursor: zoom-in;
   object-fit: cover;
@@ -2126,22 +2126,22 @@ textarea.login__campo {
 
 .anexo__figurinha {
   display: block;
-  width: 161px;
-  height: 161px;
+  width: 140px;
+  height: 140px;
   object-fit: contain;
 }
 
 .anexo__audio {
   display: block;
-  width: 322px;
+  width: 280px;
   max-width: 100%;
-  height: 46px;
+  height: 40px;
 }
 
 .anexo__video {
   display: block;
   max-width: 100%;
-  max-height: 368px;
+  max-height: 320px;
   border-radius: 6px;
   background: var(--preto-video);
 }
@@ -2150,8 +2150,8 @@ textarea.login__campo {
 .anexo__documento {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 9px 12px;
+  gap: 10px;
+  padding: 8px 10px;
   border-radius: 6px;
   background: var(--tinta-leve);
   color: var(--texto);
@@ -2166,12 +2166,12 @@ textarea.login__campo {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 53px;
+  width: 40px;
+  height: 46px;
   border-radius: 4px;
   background: var(--cor-urgente);
   color: var(--branco);
-  font-size: 15px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -2185,11 +2185,11 @@ textarea.login__campo {
   overflow: hidden;
   text-overflow: ellipsis; /* nome comprido termina em "..." */
   white-space: nowrap;
-  font-size: 18px;
+  font-size: 14px;
 }
 
 .anexo__detalhe {
-  font-size: 16px;
+  font-size: 12px;
   color: var(--texto-suave);
 }
 
@@ -2197,8 +2197,8 @@ textarea.login__campo {
 .anexo-pendente {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 9px 23px;
+  gap: 10px;
+  padding: 8px 20px;
   background: var(--verde-claro);
   border-top: 1px solid var(--borda);
 }
@@ -2208,8 +2208,8 @@ textarea.login__campo {
 }
 
 .anexo-pendente__previa {
-  width: 55px;
-  height: 55px;
+  width: 48px;
+  height: 48px;
   border-radius: 4px;
   object-fit: cover;
 }
@@ -2219,18 +2219,18 @@ textarea.login__campo {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 18px;
+  font-size: 14px;
 }
 
 /* --- Barra "Gravando 0:12" --- */
 .gravacao {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 23px;
+  gap: 10px;
+  padding: 12px 20px;
   background: var(--superficie);
   border-top: 1px solid var(--borda);
-  font-size: 18px;
+  font-size: 14px;
 }
 
 .gravacao[hidden] {
@@ -2244,8 +2244,8 @@ textarea.login__campo {
 
 /* Bolinha vermelha piscando, como no gravador do WhatsApp */
 .gravacao__ponto {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--cor-urgente);
   animation: piscar 1s infinite;
@@ -2283,8 +2283,8 @@ textarea.login__campo {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 9px;
-  padding: 14px 23px;
+  gap: 8px;
+  padding: 12px 20px;
 }
 
 .visualizador__nome {
@@ -2292,7 +2292,7 @@ textarea.login__campo {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 18px;
+  font-size: 14px;
   opacity: 0.8;
 }
 
@@ -2301,8 +2301,8 @@ textarea.login__campo {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 51px;
-  height: 51px;
+  width: 44px;
+  height: 44px;
   border: none;
   border-radius: 50%;
   background: transparent;
@@ -2317,8 +2317,8 @@ textarea.login__campo {
 }
 
 .visualizador__barra svg {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   fill: currentColor;
 }
 
@@ -2332,7 +2332,7 @@ textarea.login__campo {
 
 .visualizador__foto {
   max-width: 92vw;
-  max-height: calc(100vh - 103px);
+  max-height: calc(100vh - 90px);
   transition: transform 0.15s ease-out;
   user-select: none;
 }
@@ -2354,13 +2354,13 @@ textarea.login__campo {
   position: absolute;
   top: 2px;
   right: 2px;
-  width: 30px;
-  height: 25px;
+  width: 26px;
+  height: 22px;
   border: none;
   border-radius: 6px;
   background: inherit;
   color: var(--texto-suave);
-  font-size: 18px;
+  font-size: 14px;
   cursor: pointer;
   opacity: 0;
   transition: opacity 0.15s;
@@ -2374,8 +2374,8 @@ textarea.login__campo {
 .menu-mensagem {
   position: fixed;
   z-index: 20;
-  min-width: 218px;
-  padding: 7px 0;
+  min-width: 190px;
+  padding: 6px 0;
   border-radius: 8px;
   background: var(--superficie);
   box-shadow: 0 6px 20px var(--sombra-forte);
@@ -2388,18 +2388,18 @@ textarea.login__campo {
 .menu-mensagem__emojis {
   display: flex;
   gap: 2px;
-  padding: 5px 9px 9px;
+  padding: 4px 8px 8px;
   border-bottom: 1px solid var(--borda);
-  margin-bottom: 5px;
+  margin-bottom: 4px;
 }
 
 .menu-mensagem__emoji {
-  width: 37px;
-  height: 37px;
+  width: 32px;
+  height: 32px;
   border: none;
   border-radius: 50%;
   background: transparent;
-  font-size: 26px;
+  font-size: 20px;
   cursor: pointer;
   transition: transform 0.1s;
 }
@@ -2417,11 +2417,11 @@ textarea.login__campo {
 .menu-mensagem__item {
   display: block;
   width: 100%;
-  padding: 9px 18px;
+  padding: 8px 16px;
   border: none;
   background: none;
   font: inherit;
-  font-size: 18px;
+  font-size: 14px;
   text-align: left;
   color: var(--texto);
   cursor: pointer;
@@ -2440,7 +2440,7 @@ textarea.login__campo {
 .balao__encaminhada {
   display: block;
   margin-bottom: 2px;
-  font-size: 16px;
+  font-size: 12px;
   font-style: italic;
   color: var(--texto-suave);
 }
@@ -2455,8 +2455,8 @@ textarea.login__campo {
   display: flex;
   flex-direction: column;
   width: 100%;
-  margin: 2px 0 7px;
-  padding: 7px 9px;
+  margin: 2px 0 6px;
+  padding: 6px 8px;
   border: none;
   border-left: 4px solid var(--verde);
   border-radius: 6px;
@@ -2467,7 +2467,7 @@ textarea.login__campo {
 }
 
 .citacao__autor {
-  font-size: 16px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--verde-texto);
 }
@@ -2477,7 +2477,7 @@ textarea.login__campo {
   overflow: hidden;
   -webkit-line-clamp: 2; /* no máximo 2 linhas, depois "..." */
   -webkit-box-orient: vertical;
-  font-size: 17px;
+  font-size: 13px;
   color: var(--texto-suave);
 }
 
@@ -2503,12 +2503,12 @@ textarea.login__campo {
   left: 10px;
   display: flex;
   gap: 2px;
-  padding: 1px 6px;
+  padding: 1px 5px;
   border: 1px solid var(--borda);
   border-radius: 12px;
   background: var(--superficie);
-  font-size: 17px;
-  line-height: 21px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .balao--atendente .reacoes,
@@ -2519,15 +2519,15 @@ textarea.login__campo {
 
 /* Espaço extra embaixo do balão que tem reação (para o selinho não encostar no próximo) */
 .balao:has(.reacoes) {
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 /* Barra "Respondendo a ..." em cima do campo */
 .respondendo {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 9px 23px;
+  gap: 10px;
+  padding: 8px 20px;
   background: var(--superficie);
   border-top: 1px solid var(--borda);
 }
@@ -2541,11 +2541,11 @@ textarea.login__campo {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 5px 12px;
+  padding: 4px 10px;
   border-left: 4px solid var(--verde);
   border-radius: 6px;
   background: var(--fundo);
-  font-size: 17px;
+  font-size: 13px;
 }
 
 .respondendo__citacao span {
@@ -2559,8 +2559,8 @@ textarea.login__campo {
 .barra-selecao {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 23px;
+  gap: 10px;
+  padding: 12px 20px;
   background: var(--superficie);
   border-top: 1px solid var(--borda);
 }
@@ -2571,12 +2571,12 @@ textarea.login__campo {
 
 .barra-selecao #selecao-contagem {
   flex: 1;
-  font-size: 18px;
+  font-size: 14px;
 }
 
 .balao--selecionavel {
   cursor: pointer;
-  padding-left: 39px;
+  padding-left: 34px;
 }
 
 .balao__marcar {
@@ -2586,14 +2586,14 @@ textarea.login__campo {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 21px;
-  height: 21px;
-  margin-top: -10px;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
   border: 2px solid var(--texto-suave);
   border-radius: 4px;
   background: var(--superficie);
   color: var(--branco);
-  font-size: 16px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -2612,7 +2612,7 @@ textarea.login__campo {
 .conversa-item {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .conversa-item__corpo {
@@ -2631,13 +2631,13 @@ textarea.login__campo {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
+  width: 40px;
+  height: 40px;
   overflow: hidden;
   border-radius: 50%;
   background: var(--verde-claro);
   color: var(--verde-texto);
-  font-size: 18px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -2648,9 +2648,9 @@ textarea.login__campo {
 }
 
 .avatar--grande {
-  width: 51px;
-  height: 51px;
-  font-size: 21px;
+  width: 44px;
+  height: 44px;
+  font-size: 16px;
 }
 
 /* "~Mari 🌸" em cinza, mais leve que o nome */
@@ -2661,7 +2661,7 @@ textarea.login__campo {
 }
 
 .conversa__cabecalho {
-  gap: 14px;
+  gap: 12px;
 }
 
 .conversa__quem {
@@ -2674,12 +2674,12 @@ textarea.login__campo {
    ============================================================ */
 .lateral {
   flex-shrink: 0; /* a largura é a que a divisória mandar, sem encolher sozinha */
-  min-width: 300px;
+  min-width: 260px;
 }
 
 .divisoria {
   flex-shrink: 0;
-  width: 7px;
+  width: 6px;
   margin-left: -3px; /* "por cima" da borda da lista: área boa de pegar sem roubar espaço */
   margin-right: -3px;
   z-index: 5;
@@ -2712,7 +2712,7 @@ textarea.login__campo {
   outline: none;
 }
 
-/* A conversa pode encolher até o limite da divisória (600 px): sem isto, o conteúdo
+/* A conversa pode encolher até o limite da divisória (520 px): sem isto, o conteúdo
    (botões do topo) não deixava ela ficar menor e a página ganhava rolagem para o lado */
 .conversa {
   min-width: 0;
@@ -2723,7 +2723,7 @@ textarea.login__campo {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 7px;
+  gap: 6px;
 }
 
 .conversa__nome,
@@ -2735,7 +2735,7 @@ textarea.login__campo {
 
 /* O nome do contato no topo nunca some (no máximo vira "Helena Co...") */
 .conversa__quem {
-  min-width: 161px;
+  min-width: 140px;
 }
 
 /* ============================================================
@@ -2745,17 +2745,17 @@ textarea.login__campo {
 /* Grade que se ajusta sozinha: cabem quantos cartões de 240 px a largura deixar */
 .whatsapp-grade {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(276px, 1fr));
-  gap: 18px;
-  margin-top: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
 }
 
 .whatsapp-cartao {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 9px;
-  padding: 18px;
+  gap: 8px;
+  padding: 16px;
   border: 1px solid var(--borda);
   border-radius: 10px;
 }
@@ -2770,9 +2770,9 @@ textarea.login__campo {
 
 /* Etiqueta da situação; a cor muda conforme o estado (classe modificadora) */
 .whatsapp-estado {
-  padding: 2px 12px;
+  padding: 2px 10px;
   border-radius: 999px;
-  font-size: 16px;
+  font-size: 12px;
   font-weight: 600;
   background: var(--cinza-claro);
   color: var(--cinza-estado);
@@ -2795,9 +2795,9 @@ textarea.login__campo {
 
 /* O QR precisa de fundo branco e tamanho fixo para o celular ler bem */
 .whatsapp-qr {
-  width: 253px;
-  height: 253px;
-  padding: 7px;
+  width: 220px;
+  height: 220px;
+  padding: 6px;
   background: var(--superficie);
   border: 1px solid var(--borda);
   border-radius: 8px;
@@ -2806,7 +2806,7 @@ textarea.login__campo {
 
 .whatsapp-erro {
   color: var(--urgente-texto);
-  font-size: 17px;
+  font-size: 13px;
 }
 
 .whatsapp-botoes {
