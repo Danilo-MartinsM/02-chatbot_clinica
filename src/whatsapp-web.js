@@ -51,6 +51,15 @@ export function argumentosNavegador(env = process.env) {
   return env.WHATSAPP_WEB_SERVIDOR === "1" ? ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"] : [];
 }
 
+// Tempos-limite mais folgados no servidor: numa máquina fraca (ex.: VM grátis com 1 GB),
+// o WhatsApp Web leva MINUTOS para carregar e a biblioteca desistia em 30 s ("auth timeout").
+//   authTimeoutMs   quanto esperar o site do WhatsApp carregar (padrão da biblioteca: 30 s)
+//   protocolTimeout quanto esperar cada "pedido" ao navegador (padrão do Puppeteer: 3 min)
+// No computador fica o padrão (lá carrega em segundos).
+export function temposServidor(env = process.env) {
+  return env.WHATSAPP_WEB_SERVIDOR === "1" ? { authTimeoutMs: 5 * 60_000, protocolTimeout: 10 * 60_000 } : {};
+}
+
 // Tipos de mensagem do WhatsApp Web que o sistema aceita (texto + mídias)
 const TIPOS_MIDIA_WEB = new Set(["image", "video", "audio", "ptt", "document", "sticker"]);
 
@@ -379,7 +388,8 @@ export async function iniciarWhatsappWeb(receber, setorIds = []) {
       new whatsapp.Client({
         // clientId diferente = pasta de login diferente = um WhatsApp por setor
         authStrategy: new whatsapp.LocalAuth({ clientId: `setor-${setorId}`, dataPath: PASTA_SESSOES }),
-        puppeteer: { headless: true, executablePath, args: argumentosNavegador() },
+        puppeteer: { headless: true, executablePath, args: argumentosNavegador(), protocolTimeout: temposServidor().protocolTimeout },
+        authTimeoutMs: temposServidor().authTimeoutMs,
       }),
     gerarImagemQr: (codigo) => QRCode.toDataURL(codigo, { margin: 1, width: 264 }),
     permitidos,

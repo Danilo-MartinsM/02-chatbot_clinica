@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { argumentosNavegador, criarAdaptadorWeb, criarGerenteWeb, localizarNavegador } from "../src/whatsapp-web.js";
+import { argumentosNavegador, temposServidor, criarAdaptadorWeb, criarGerenteWeb, localizarNavegador } from "../src/whatsapp-web.js";
 import { conferirConfiguracao } from "../src/config.js";
 
 test("WEB: navegador explícito prevalece e caminho inválido tem erro claro", () => {
@@ -275,4 +275,9 @@ test("GERENTE: falha ao abrir o navegador aparece como erro no painel", async ()
 test("WEB: no servidor (WHATSAPP_WEB_SERVIDOR=1) o navegador liga com as opções do Docker; no computador, sem extras", () => {
   assert.deepEqual(argumentosNavegador({}), []);
   assert.deepEqual(argumentosNavegador({ WHATSAPP_WEB_SERVIDOR: "1" }), ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]);
+});
+
+test("WEB: no servidor os tempos-limite ficam folgados (máquina fraca); no computador, padrão da biblioteca", () => {
+  assert.deepEqual(temposServidor({}), {});
+  assert.deepEqual(temposServidor({ WHATSAPP_WEB_SERVIDOR: "1" }), { authTimeoutMs: 300000, protocolTimeout: 600000 });
 });
