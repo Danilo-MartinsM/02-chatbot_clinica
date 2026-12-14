@@ -291,7 +291,7 @@ export async function perguntarIA(mensagens, dadosAtuais, contato = {}) {
     });
 
   const resultado = await chamarComReserva(chamar);
-  return JSON.parse(resultado.text);
+  return lerJsonDaIA(resultado.text);
 }
 
 // ---------- 4b. Principal ou reserva? (com limite de tempo e "disjuntor") ----------
@@ -461,5 +461,33 @@ export async function resumirConversa(mensagens, dadosAtuais, contato = {}) {
       },
     });
   const resultado = await chamarComReserva(chamar);
-  return JSON.parse(resultado.text);
+  return lerJsonDaIA(resultado.text);
+}
+
+// ---------- 6. Consertar acentos que a IA às vezes devolve "codificados" ----------
+// Em 14/12 o Gemini devolveu "Ol%u00e1, Voc%u00ea est%u00e1..." em vez de "Olá, Você está...".
+// Não é o nosso código: o próprio modelo escreveu os acentos como CÓDIGOS
+// (u00e1 é o número do "á" na tabela Unicode). Acontece de vez em quando, sem aviso.
+// Por isso, depois de ler o JSON, trocamos esses códigos de volta pelas letras:
+//   %u00e1  -> á     (jeito antigo do navegador)
+//   \u00e1  -> á     (barra invertida "sobrando", quando escapa duas vezes)
+// Só mexemos em sequências com exatamente 4 dígitos hexadecimais (0-9, a-f).
+const CODIGO_DE_LETRA = /(?:%u|\\u)([0-9a-fA-F]{4})/g;
+
+export function consertarAcentos(texto) {
+  return texto.replace(CODIGO_DE_LETRA, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+// Passa por TODO o objeto (resposta, resumo, dados...) consertando cada texto.
+function consertarTudo(valor) {
+  if (typeof valor === "string") return consertarAcentos(valor);
+  if (Array.isArray(valor)) return valor.map(consertarTudo);
+  if (valor && typeof valor === "object") {
+    return Object.fromEntries(Object.entries(valor).map(([chave, v]) => [chave, consertarTudo(v)]));
+  }
+  return valor; // números, true/false, null: ficam como estão
+}
+
+export function lerJsonDaIA(texto) {
+  return consertarTudo(JSON.parse(texto));
 }
