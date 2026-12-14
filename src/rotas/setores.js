@@ -14,8 +14,10 @@
 import { Router } from "express";
 import { prisma } from "../db.js";
 import { registrar } from "../registro.js";
+import { conferirIds } from "./id-valido.js";
 
 export const rotasSetoresAdmin = Router();
+conferirIds(rotasSetoresAdmin, "id"); // id que não é número → 404 (veja id-valido.js)
 
 // Tira tudo que não é número: "+55 (11) 98888-7777" → "5511988887777"
 const soDigitos = (texto) => String(texto ?? "").replace(/\D/g, "");

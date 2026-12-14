@@ -10,8 +10,10 @@
 import { Router } from "express";
 import { prisma } from "../db.js";
 import { caminhoDoAnexo } from "../anexos.js";
+import { conferirIds } from "./id-valido.js";
 
 export const rotasAnexos = Router();
+conferirIds(rotasAnexos, "id"); // id que não é número → 404 (veja id-valido.js)
 
 // Tipos que o navegador mostra com segurança. Os outros (Word, planilha, texto)
 // sempre BAIXAM: assim um arquivo nunca "roda" dentro do painel.
@@ -44,6 +46,7 @@ rotasAnexos.get("/:id", async (req, res) => {
 // ---------- Foto do perfil do contato ----------
 //   GET /api/contatos/:id/foto → a foto (só se o contato conversou com o MEU setor)
 export const rotasContatos = Router();
+conferirIds(rotasContatos, "id"); // id que não é número → 404 (veja id-valido.js)
 
 // GET /api/contatos/:id/foto — a foto do perfil do contato, só se ele tem conversa no MEU setor
 rotasContatos.get("/:id/foto", async (req, res) => {

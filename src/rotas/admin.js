@@ -23,8 +23,10 @@ import { registrar } from "../registro.js";
 import { emitir, desconectarAtendente } from "../eventos.js";
 import { exportarDadosDoContato, apagarDadosDoContato } from "../lgpd.js";
 import { calcularPagina } from "../paginacao.js";
+import { conferirIds } from "./id-valido.js";
 
 export const rotasAdmin = Router();
+conferirIds(rotasAdmin, "id"); // id que não é número → 404 (veja id-valido.js)
 
 // Só letras minúsculas, números, ponto, traço e sublinhado (ex.: "maria.souza")
 const FORMATO_USUARIO = /^[a-z0-9._-]{3,30}$/;

@@ -16,6 +16,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { emitir } from "../eventos.js";
 import { registrar } from "../registro.js";
+import { conferirIds } from "./id-valido.js";
 
 // A paleta fixa: só estes nomes são aceitos. O tom de cada cor está no style.css
 // (--etiqueta-<cor>-fundo e --etiqueta-<cor>-texto), com versão para o tema escuro.
@@ -54,6 +55,7 @@ rotasEtiquetas.get("/", async (req, res) => {
 
 // ---------- Administração ----------
 export const rotasEtiquetasAdmin = Router();
+conferirIds(rotasEtiquetasAdmin, "id"); // id que não é número → 404 (veja id-valido.js)
 
 // POST /api/admin/etiquetas { nome, cor } — só admin
 rotasEtiquetasAdmin.post("/etiquetas", async (req, res) => {

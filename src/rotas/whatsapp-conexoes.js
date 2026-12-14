@@ -17,8 +17,10 @@ import { Router } from "express";
 import { prisma } from "../db.js";
 import { registrar } from "../registro.js";
 import { provedor } from "../envio.js";
+import { conferirIds } from "./id-valido.js";
 
 export const rotasWhatsappConexoes = Router();
+conferirIds(rotasWhatsappConexoes, "setorId"); // id que não é número → 404 (veja id-valido.js)
 
 const modoWeb = provedor === "web";
 // Só carrega o arquivo do WhatsApp Web quando ele está ligado (igual ao envio.js)

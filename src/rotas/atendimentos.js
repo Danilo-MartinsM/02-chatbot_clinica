@@ -43,8 +43,10 @@ import { recursos } from "../envio.js";
 import { permissoes } from "./mensagens.js";
 import { registrar, registrarVisualizacao } from "../registro.js";
 import { paraPainel as etiquetaParaPainel } from "./etiquetas.js";
+import { conferirIds } from "./id-valido.js";
 
 export const rotasAtendimentos = Router();
+conferirIds(rotasAtendimentos, "id", "etiquetaId"); // id que não é número → 404 (veja id-valido.js)
 
 const STATUS_DAS_ABAS = ["IA_ATENDENDO", "AGUARDANDO", "EM_ATENDIMENTO"];
 
@@ -577,15 +579,21 @@ rotasAtendimentos.patch("/:id/lida", async (req, res) => {
 // Usamos updateMany com o status ANTIGO no "where": se duas atendentes clicarem
 // em "Assumir" ao mesmo tempo, só a primeira consegue (a segunda recebe 409).
 // depois (opcional): o que fazer quando deu certo (ex.: pedir a avaliação ao encerrar)
+// Nada mudou: o atendimento não existe (404) ou já está em outra situação (409)?
+// (Antes era sempre 409 "outra pessoa mudou", até para um atendimento que não existe.)
+async function responderNaoMudou(req, res, id) {
+  const existe = await prisma.atendimento.count({ where: { id, setorId: req.atendente.setorId } });
+  if (!existe) return res.status(404).json({ erro: "Atendimento não encontrado." });
+  return res.status(409).json({ erro: "Não foi possível: outra pessoa pode ter mudado este atendimento." });
+}
+
 async function mudarStatus(req, res, { acao, de, dados, soQuemAssumiu, depois }) {
   const id = Number(req.params.id);
   const where = { id, setorId: req.atendente.setorId, status: { in: de } };
   if (soQuemAssumiu && !req.atendente.admin) where.atendenteId = req.atendente.id;
 
   const { count } = await prisma.atendimento.updateMany({ where, data: dados });
-  if (count === 0) {
-    return res.status(409).json({ erro: "Não foi possível: outra pessoa pode ter mudado este atendimento." });
-  }
+  if (count === 0) return responderNaoMudou(req, res, id);
   emitir(req.atendente.setorId, "atualizou", { atendimentoId: id });
   await registrar(req.atendente.id, acao, { atendimentoId: id });
   // Um erro aqui (ex.: WhatsApp fora do ar) não desfaz a mudança: só fica no log
@@ -615,9 +623,7 @@ rotasAtendimentos.patch("/:id/assumir", async (req, res) => {
       data: dados,
     }));
   }
-  if (count === 0) {
-    return res.status(409).json({ erro: "Não foi possível: outra pessoa pode ter mudado este atendimento." });
-  }
+  if (count === 0) return responderNaoMudou(req, res, id);
   emitir(req.atendente.setorId, "atualizou", { atendimentoId: id });
   await registrar(req.atendente.id, "assumiu", { atendimentoId: id });
   res.json({ ok: true });

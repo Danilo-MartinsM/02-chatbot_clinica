@@ -13,6 +13,7 @@ import { Router } from "express";
 import { prisma } from "../db.js";
 import { registrar } from "../registro.js";
 import { MENSAGEM_FORA_HORARIO_PADRAO } from "../regras.js";
+import { conferirIds } from "./id-valido.js";
 
 // ---------- Leitura (todas as atendentes) ----------
 export const rotasRespostas = Router();
@@ -28,6 +29,7 @@ rotasRespostas.get("/", async (req, res) => {
 
 // ---------- Administração ----------
 export const rotasConfiguracoesAdmin = Router();
+conferirIds(rotasConfiguracoesAdmin, "id"); // id que não é número → 404 (veja id-valido.js)
 
 // POST /api/admin/respostas-rapidas { titulo, texto } — o admin cria uma resposta pronta
 rotasConfiguracoesAdmin.post("/respostas-rapidas", async (req, res) => {

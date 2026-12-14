@@ -20,8 +20,10 @@ import {
   apagarMensagemDaAtendente,
   encaminharMensagens,
 } from "../conversa.js";
+import { conferirIds } from "./id-valido.js";
 
 export const rotasMensagens = Router();
+conferirIds(rotasMensagens, "id"); // id que não é número → 404 (veja id-valido.js)
 
 // Os mesmos prazos do WhatsApp
 const PRAZO_EDITAR_MS = 15 * 60 * 1000; // 15 minutos
