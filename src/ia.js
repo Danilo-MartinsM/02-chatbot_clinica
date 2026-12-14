@@ -297,12 +297,44 @@ export async function perguntarIA(mensagens, dadosAtuais, contato = {}) {
 // ---------- 4b. Principal ou reserva? (com limite de tempo e "disjuntor") ----------
 // Como o disjuntor de casa: quando dá problema, ele DESARMA (pausa o principal) e
 // a casa continua funcionando por outro caminho (o reserva). Passado um tempo, rearma.
+//
+// Lição do teste de 14/12 (12 conversas chegando juntas): no plano GRÁTIS cada modelo
+// aceita só 15 pedidos por minuto. Uma única falha do principal mandava TUDO para o
+// reserva por 5 minutos, e o reserva sozinho estourava o limite ("tive um problema" em
+// 5 de 34 respostas). Por isso agora:
+//   1. se o reserva também falhar, tentamos o principal mesmo com o disjuntor desarmado
+//      (os limites são POR MODELO: somados, os dois aguentam o dobro);
+//   2. quando o Google diz "tente de novo em 17 s", esperamos esse tempo (se for curto)
+//      em vez de 2 ou 4 s, que não adiantavam nada;
+//   3. no erro 429 o principal fica pausado só o tempo que o Google pediu, não 5 min.
 let principalPausadoAte = 0; // horário (em ms) até quando NÃO tentamos o principal
 
 // Falha "passageira" do principal = vale a pena usar o reserva:
 //   429 = muitos pedidos, 503 = sobrecarregado, AbortError = passou do limite de tempo
 function falhaPassageira(erro) {
   return [429, 503].includes(erro.status) || erro.name === "AbortError";
+}
+
+// Maior espera que aceitamos para seguir o "tente de novo em X s" do Google.
+// Mais que isso, a pessoa ficaria tempo demais sem resposta: passamos para a atendente.
+const ESPERA_MAXIMA_SUGERIDA_MS = 35_000;
+
+// Lê do erro do Google quanto tempo ele pede para esperar (em ms), ou null se não disser.
+// O erro 429 traz isso de dois jeitos: "Please retry in 33.598862238s." na mensagem e
+// "retryDelay":"33s" nos detalhes. Pegamos o primeiro que aparecer.
+export function esperaPedidaPeloGoogle(erro) {
+  const texto = String(erro?.message ?? "");
+  const achou = /retry in ([\d.]+)\s*s/i.exec(texto) ?? /"retryDelay"\s*:\s*"([\d.]+)s"/.exec(texto);
+  if (!achou) return null;
+  const ms = Math.ceil(Number(achou[1]) * 1000);
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
+}
+
+// Por quanto tempo pausar o principal depois de uma falha dele
+function tempoDePausa(erro) {
+  const pedida = erro.status === 429 ? esperaPedidaPeloGoogle(erro) : null;
+  // 429 com tempo pedido: pausa só isso (o limite é por minuto e logo libera)
+  return pedida ? Math.min(pedida, PAUSA_PRINCIPAL_MS) : PAUSA_PRINCIPAL_MS;
 }
 
 // "chamar(modelo, limiteMs)" é quem fala com o Gemini de verdade. Ele vem por parâmetro
@@ -320,9 +352,14 @@ export async function chamarComReserva(chamar, agora = () => Date.now(), esperar
     if (![429, 503].includes(erro.status)) throw erro;
     let ultimoErro = erro;
     for (const [nomeModelo, limiteMs, esperaMs] of NOVAS_TENTATIVAS) {
-      await esperar(esperaMs);
+      // O Google disse quanto esperar? Se for um tempo aceitável, seguimos o que ele pediu.
+      const pedida = esperaPedidaPeloGoogle(ultimoErro);
+      const espera = pedida && pedida <= ESPERA_MAXIMA_SUGERIDA_MS ? Math.max(esperaMs, pedida) : esperaMs;
+      await esperar(espera);
       try {
-        return await chamar(nomeModelo, limiteMs);
+        const resultado = await chamar(nomeModelo, limiteMs);
+        if (nomeModelo === modelo) principalPausadoAte = 0; // o principal voltou: rearma
+        return resultado;
       } catch (erroDeNovo) {
         if (!falhaPassageira(erroDeNovo)) throw erroDeNovo;
         ultimoErro = erroDeNovo;
@@ -334,7 +371,7 @@ export async function chamarComReserva(chamar, agora = () => Date.now(), esperar
 }
 
 // Novas tentativas quando os dois modelos estão sobrecarregados:
-// [qual modelo, limite de tempo, quanto esperar ANTES de tentar]
+// [qual modelo, limite de tempo, quanto esperar ANTES de tentar (no mínimo)]
 const NOVAS_TENTATIVAS = [
   [modelo, LIMITE_PRINCIPAL_MS, 2000], // espera 2 s e tenta o principal
   [modeloReserva, LIMITE_RESERVA_MS, 4000], // espera 4 s e tenta o reserva
@@ -344,23 +381,40 @@ const NOVAS_TENTATIVAS = [
 const esperarMs = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
 
 // A 1ª rodada: principal (se o disjuntor deixar) e, se ele falhar, o reserva.
+// Se o principal estava PAUSADO e o reserva falhar de forma passageira, tentamos o
+// principal mesmo assim: cada modelo tem o seu limite, e o principal pode já ter voltado.
 async function tentarPrincipalOuReserva(chamar, agora) {
-  if (agora() >= principalPausadoAte) {
+  const principalLiberado = agora() >= principalPausadoAte;
+  if (principalLiberado) {
     try {
       return await chamar(modelo, LIMITE_PRINCIPAL_MS);
     } catch (erro) {
       // Qualquer outro erro (ex.: chave errada) sobe para o conversa.js,
       // que passa a conversa para uma atendente.
       if (!falhaPassageira(erro)) throw erro;
-      principalPausadoAte = agora() + PAUSA_PRINCIPAL_MS;
+      const pausa = tempoDePausa(erro);
+      principalPausadoAte = agora() + pausa;
       const motivo = erro.name === "AbortError" ? `passou de ${LIMITE_PRINCIPAL_MS / 1000} s` : erro.status;
       console.warn(
-        `${modelo} indisponível (${motivo}); usando ${modeloReserva} pelos próximos ` +
-          `${PAUSA_PRINCIPAL_MS / 60000} min.`
+        `${modelo} indisponível (${motivo}); usando ${modeloReserva} pelos próximos ${Math.ceil(pausa / 1000)} s.`
       );
     }
   }
-  return chamar(modeloReserva, LIMITE_RESERVA_MS);
+  try {
+    return await chamar(modeloReserva, LIMITE_RESERVA_MS);
+  } catch (erro) {
+    // Principal já foi tentado agora (e falhou), ou o erro não é passageiro: desiste desta rodada
+    if (principalLiberado || !falhaPassageira(erro)) throw erro;
+    try {
+      const resultado = await chamar(modelo, LIMITE_PRINCIPAL_MS);
+      principalPausadoAte = 0; // o principal voltou: rearma o disjuntor
+      return resultado;
+    } catch (erroDoPrincipal) {
+      // Continua pausado (pelo tempo que este novo erro pedir)
+      if (falhaPassageira(erroDoPrincipal)) principalPausadoAte = agora() + tempoDePausa(erroDoPrincipal);
+      throw erro; // os dois falharam: quem decide se tenta de novo é o chamarComReserva
+    }
+  }
 }
 
 // Só para os testes: volta o disjuntor ao normal (principal liberado)
@@ -371,6 +425,7 @@ export function rearmarDisjuntor() {
 // Para os testes conferirem os nomes e limites sem repetir os números
 export const CONFIG_IA = {
   modelo, modeloReserva, LIMITE_PRINCIPAL_MS, LIMITE_RESERVA_MS, PAUSA_PRINCIPAL_MS, NOVAS_TENTATIVAS,
+  ESPERA_MAXIMA_SUGERIDA_MS,
 };
 
 // ---------- 5. Modo falso (sem GEMINI_API_KEY) ----------

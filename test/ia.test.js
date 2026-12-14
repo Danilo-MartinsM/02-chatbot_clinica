@@ -104,3 +104,80 @@ test("IA: se o reserva DEMOROU demais, não insiste (a pessoa já esperou)", asy
   assert.equal(chamadas.length, 2);
   assert.deepEqual(esperas, []);
 });
+
+// ---------- Picos de mensagens (teste no ar de 14/12) ----------
+// Erro 429 como o Google manda de verdade: com o "tente de novo em X s" no texto
+const erro429 = (segundos) =>
+  Object.assign(
+    new Error(`{"error":{"code":429,"message":"You exceeded your current quota... Please retry in ${segundos}s.","status":"RESOURCE_EXHAUSTED"}}`),
+    { status: 429 }
+  );
+
+test("IA: lê do erro do Google quanto tempo ele pede para esperar", async () => {
+  const { esperaPedidaPeloGoogle } = await import("../src/ia.js");
+  assert.equal(esperaPedidaPeloGoogle(erro429("33.598862238")), 33599);
+  assert.equal(esperaPedidaPeloGoogle(new Error('..."retryDelay":"17s"...')), 17000);
+  assert.equal(esperaPedidaPeloGoogle(new Error("sobrecarregado")), null);
+  assert.equal(esperaPedidaPeloGoogle(undefined), null);
+});
+
+test("IA: principal pausado e o reserva estoura o limite → tenta o principal (e rearma se ele responder)", async () => {
+  const { agora, avancar } = relogio();
+  let principalFalha = true;
+  const chamadas = [];
+  const chamar = async (nomeModelo) => {
+    chamadas.push(nomeModelo);
+    if (nomeModelo === modelo && principalFalha) throw Object.assign(new Error("sobrecarregado"), { status: 503 });
+    if (nomeModelo === modeloReserva && chamadas.length > 2) throw erro429(20);
+    return { text: `resposta do ${nomeModelo}` };
+  };
+  await chamarComReserva(chamar, agora); // principal 503 → reserva ok (principal pausado)
+  principalFalha = false;
+  avancar(60 * 1000);
+  const r = await chamarComReserva(chamar, agora); // reserva 429 → principal (que voltou)
+  assert.equal(r.text, `resposta do ${modelo}`);
+  assert.deepEqual(chamadas, [modelo, modeloReserva, modeloReserva, modelo]);
+  // Disjuntor rearmado: a próxima já vai direto ao principal
+  await chamarComReserva(chamar, agora);
+  assert.equal(chamadas.at(-1), modelo);
+  assert.equal(chamadas.length, 5);
+});
+
+test("IA: os dois no limite (429) → espera o tempo que o Google pediu, se for curto", async () => {
+  const { chamar } = geminiFalso({ [modelo]: "429", [modeloReserva]: "429" });
+  const chamarComTempo = async (nomeModelo, limiteMs) => {
+    try {
+      return await chamar(nomeModelo, limiteMs);
+    } catch (erro) {
+      throw erro.status === 429 ? erro429(17.2) : erro;
+    }
+  };
+  const { esperar, esperas } = esperaFalsa();
+  await assert.rejects(() => chamarComReserva(chamarComTempo, undefined, esperar));
+  assert.deepEqual(esperas, [17200, 17200]); // em vez de 2 s e 4 s
+});
+
+test("IA: Google pede espera LONGA demais → não segue (usa as esperas curtas de sempre)", async () => {
+  const { ESPERA_MAXIMA_SUGERIDA_MS } = CONFIG_IA;
+  const segundos = ESPERA_MAXIMA_SUGERIDA_MS / 1000 + 30;
+  const chamar = async () => {
+    throw erro429(segundos);
+  };
+  const { esperar, esperas } = esperaFalsa();
+  await assert.rejects(() => chamarComReserva(chamar, undefined, esperar));
+  assert.deepEqual(esperas, NOVAS_TENTATIVAS.map(([, , espera]) => espera));
+});
+
+test("IA: principal com 429 fica pausado só o tempo que o Google pediu (não 5 min)", async () => {
+  const { agora, avancar } = relogio();
+  const chamadas = [];
+  const chamar = async (nomeModelo) => {
+    chamadas.push(nomeModelo);
+    if (nomeModelo === modelo && chamadas.length === 1) throw erro429(20);
+    return { text: "ok" };
+  };
+  await chamarComReserva(chamar, agora); // principal 429 (20 s) → reserva
+  avancar(21 * 1000);
+  await chamarComReserva(chamar, agora); // 21 s depois já tenta o principal
+  assert.deepEqual(chamadas, [modelo, modeloReserva, modelo]);
+});
