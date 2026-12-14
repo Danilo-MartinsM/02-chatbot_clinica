@@ -105,10 +105,13 @@
           da API; vazio = o número ainda não está ligado.
           <strong>Avaliação</strong>: ligada, o robô pergunta a nota (de 1 a 5) quando uma atendente encerra
           a conversa. As notas aparecem em Métricas.
+          <strong>Retorno</strong>: se o contato escrever de novo até esse tempo depois de uma atendente
+          encerrar, a conversa vai direto para Aguardando (sem a IA), com o resumo da anterior.
+          Mensagens como "obrigada" ou "ok 👍" não reabrem nada.
         </p>
         <table class="tabela">
           <thead>
-            <tr><th>Setor</th><th>Número</th><th>ID da Meta</th><th>Atendentes ativas</th><th>Avaliação</th><th>Ações</th></tr>
+            <tr><th>Setor</th><th>Número</th><th>ID da Meta</th><th>Atendentes ativas</th><th>Avaliação</th><th>Retorno</th><th>Ações</th></tr>
           </thead>
           <tbody id="tabela-setores"></tbody>
         </table>

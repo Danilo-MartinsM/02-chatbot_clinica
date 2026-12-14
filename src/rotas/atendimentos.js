@@ -69,6 +69,8 @@ const INCLUIR_NA_LISTA = {
   contato: true,
   atendente: true,
   etiquetas: { include: { etiqueta: true } }, // as pílulas coloridas do item
+  // Retorno: quem atendeu a conversa anterior (o item mostra "retorno · era com Juliana")
+  retornoDe: { select: { atendente: { select: { nome: true } } } },
   mensagens: {
     where: { remetente: { not: "SISTEMA" } },
     orderBy: { enviadaEm: "desc" },
@@ -116,6 +118,8 @@ function paraLista(a) {
     naoLidas: a.naoLidas, // a bolinha verde com o número
     ultima: previaDaUltima(a), // a prévia embaixo do nome (null quando não veio do banco)
     etiquetas: etiquetasDoSetor(a),
+    // Retorno logo depois de encerrar: { atendente: "Juliana" } (null = conversa normal)
+    retorno: a.retornoDe ? { atendente: a.retornoDe.atendente?.nome ?? null } : null,
   };
 }
 

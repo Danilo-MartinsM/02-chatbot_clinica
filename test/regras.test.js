@@ -147,3 +147,17 @@ test("ATENDENTE: quem não quer falar com a IA vai para a fila", async () => {
   }
   assert.equal(detectarSinais("Meu pai precisa de fisioterapia").pediuHumano, false);
 });
+
+test("CORTESIA: 'obrigada', 'ok 👍' e emoji são só cortesia; pedido junto ou saudação sozinha não", async () => {
+  const { ehSoCortesia } = await import("../src/regras.js");
+  const cortesias = [
+    "Obrigada!", "muito obrigado 🙏", "ok", "Ok 👍", "valeu, boa tarde", "👍", "🙏🙏", "tá bom",
+    "Obrigado por tudo, Deus abençoe", "kkk obrigado", "não, obrigado", "ok obrigada a senhora também",
+  ];
+  for (const texto of cortesias) assert.equal(ehSoCortesia(texto), true, texto);
+  const assuntos = [
+    "bom dia", "sim", "5", "", "esqueci de falar uma coisa", "ok, e o remédio de amanhã?",
+    "obrigada, tenho outra dúvida", "ok, mas ele está com falta de ar",
+  ];
+  for (const texto of assuntos) assert.equal(ehSoCortesia(texto), false, texto);
+});

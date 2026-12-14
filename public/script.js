@@ -233,6 +233,14 @@ function montarItem(atendimento) {
     item.classList.add("conversa-item--urgente");
     linha2.appendChild(criarElemento("span", "etiqueta-urgente", "URGENTE"));
   }
+  // Retorno: o contato voltou a escrever logo depois de uma atendente encerrar (veio sem a IA).
+  // O aviso diz com quem ele estava falando, para essa atendente pegar a conversa de novo.
+  if (atendimento.retorno && atendimento.status !== "FECHADO") {
+    const era = atendimento.retorno.atendente;
+    const selo = criarElemento("span", "etiqueta-retorno", era ? `RETORNO · era com ${era}` : "RETORNO");
+    selo.title = "Voltou a escrever logo depois do encerramento: veio direto para a fila, sem a IA";
+    linha2.appendChild(selo);
+  }
 
   // Linha do meio: prévia da última mensagem + bolinha verde com quantas não foram lidas
   const linhaPrevia = criarElemento("div", "conversa-item__linha", "");
@@ -680,6 +688,7 @@ const NOMES_TRIAGEM = {
   URGENTE: "urgência",
   INTERROMPIDA: "atendente assumiu antes da IA terminar",
   SEM_AVANCO: "a IA não avançou e passou para a fila",
+  RETORNO: "retorno logo depois de encerrar",
   ERRO_IA: "erro da IA",
 };
 const NOMES_STATUS = { IA_ATENDENDO: "com a IA", AGUARDANDO: "na fila", EM_ATENDIMENTO: "em atendimento" };

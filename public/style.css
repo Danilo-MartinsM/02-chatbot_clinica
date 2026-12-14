@@ -368,6 +368,18 @@ body {
   background: var(--cor-urgente);
 }
 
+/* Retorno logo depois de encerrar: verde da clínica (o vermelho fica só para urgência) */
+.etiqueta-retorno {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--verde-texto);
+  background: var(--verde-claro);
+  border: 1px solid var(--verde-texto); /* aparece mesmo na conversa aberta (fundo verde-claro) */
+}
+
 
 /* ================================================================
    2. ÁREA DA DIREITA (conversa aberta)

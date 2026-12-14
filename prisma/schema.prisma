@@ -64,6 +64,7 @@ enum ResultadoTriagem {
   ERRO_IA // a IA falhou e o sistema passou direto para a fila
   INTERROMPIDA // uma atendente assumiu antes de a IA terminar
   SEM_AVANCO // a IA repetiu o pedido e a conversa não andou: o sistema passou para a fila
+  RETORNO // o contato voltou a escrever logo depois do encerramento: foi direto para a fila, sem IA
 }
 
 enum TipoContato {
@@ -76,29 +77,34 @@ enum TipoContato {
 
 // Cada número de WhatsApp da clínica é um setor
 model Setor {
-  id                      Int     @id @default(autoincrement())
-  nome                    String
-  telefoneWhatsapp        String  @unique
+  id                    Int     @id @default(autoincrement())
+  nome                  String
+  telefoneWhatsapp      String  @unique
   // A Meta identifica o número por um ID próprio (phone_number_id)
-  whatsappPhoneNumberId   String? @unique
+  whatsappPhoneNumberId String? @unique
 
   // Horário de funcionamento. Fora dele, a IA faz a triagem normalmente, mas avisa
   // que a equipe responde no próximo horário. Vazio = sem horário (atende sempre).
-  horarioInicio      String? // "08:00"
-  horarioFim         String? // "18:00"
-  diasAtendimento    String  @default("1,2,3,4,5") // 0=domingo ... 6=sábado
+  horarioInicio       String? // "08:00"
+  horarioFim          String? // "18:00"
+  diasAtendimento     String  @default("1,2,3,4,5") // 0=domingo ... 6=sábado
   mensagemForaHorario String?
 
   // Avaliação de 1 a 5: ao encerrar uma conversa com atendente, o robô pergunta a nota.
   // Desligada por padrão (o admin liga em Configurações > Setores).
   pedirAvaliacao Boolean @default(false)
 
-  atendentes      Atendente[]
+  // Retorno: se o contato escrever de novo até N minutos depois de uma atendente ENCERRAR,
+  // a conversa nova vai direto para a fila (sem a IA), com o resumo da anterior.
+  // 0 = desligado (volta a ser como antes: conversa nova com a IA).
+  minutosRetorno Int @default(10)
+
+  atendentes            Atendente[]
   // Dois "papéis" do setor num atendimento (por isso os nomes entre aspas, abaixo):
-  atendimentos          Atendimento[] @relation("SetorResponsavel") // conversas que ele cuida AGORA
-  atendimentosRecebidos Atendimento[] @relation("NumeroDeEntrada") // conversas que chegaram pelo número dele
-  respostasRapidas RespostaRapida[]
-  etiquetas        Etiqueta[] // as etiquetas que o admin do setor criou
+  atendimentos          Atendimento[]    @relation("SetorResponsavel") // conversas que ele cuida AGORA
+  atendimentosRecebidos Atendimento[]    @relation("NumeroDeEntrada") // conversas que chegaram pelo número dele
+  respostasRapidas      RespostaRapida[]
+  etiquetas             Etiqueta[] // as etiquetas que o admin do setor criou
 }
 
 // Textos prontos que a atendente insere com um clique (ex.: endereço, horários)
@@ -125,17 +131,17 @@ model RegistroAcesso {
 }
 
 model Atendente {
-  id        Int     @id @default(autoincrement())
-  nome      String
-  usuario   String  @unique
-  senhaHash String // NUNCA a senha pura: só o hash (bcrypt)
-  email     String?
-  admin     Boolean @default(false)
-  ativo     Boolean @default(true) // quem sai da clínica é desativada, não apagada
+  id                 Int              @id @default(autoincrement())
+  nome               String
+  usuario            String           @unique
+  senhaHash          String // NUNCA a senha pura: só o hash (bcrypt)
+  email              String?
+  admin              Boolean          @default(false)
+  ativo              Boolean          @default(true) // quem sai da clínica é desativada, não apagada
   // Sobe 1 a cada troca de senha ou desativação: o login antigo (cookie) para de valer na hora
-  sessaoVersao       Int     @default(0)
+  sessaoVersao       Int              @default(0)
   // true = senha criada pelo admin; a atendente precisa trocar no 1º acesso
-  precisaTrocarSenha Boolean @default(false)
+  precisaTrocarSenha Boolean          @default(false)
   registros          RegistroAcesso[]
 
   setorId Int
@@ -148,17 +154,17 @@ model Atendente {
 
 // Quem manda mensagem (familiar, médico ou o próprio paciente)
 model Contato {
-  id       Int          @id @default(autoincrement())
-  nome     String? // o nome que a pessoa INFORMOU na conversa (a IA descobre)
+  id               Int          @id @default(autoincrement())
+  nome             String? // o nome que a pessoa INFORMOU na conversa (a IA descobre)
   // O nome que a pessoa colocou no PERFIL do WhatsApp (pode ser apelido, ex.: "Mari 🌸").
   // Atualizado a cada mensagem. O painel mostra os dois, como o WhatsApp mostra "~Nome".
-  nomePerfil String?
+  nomePerfil       String?
   // Foto do perfil (só o WhatsApp Web fornece). Arquivo na pasta de anexos, como as fotos das conversas.
-  fotoArquivo     String?
+  fotoArquivo      String?
   fotoAtualizadaEm DateTime? // buscamos de novo no máximo 1 vez por dia
-  telefone String       @unique // é por ele que reconhecemos quem está escrevendo
-  tipo     TipoContato? // vazio até a IA descobrir
-  criadoEm DateTime     @default(now())
+  telefone         String       @unique // é por ele que reconhecemos quem está escrevendo
+  tipo             TipoContato? // vazio até a IA descobrir
+  criadoEm         DateTime     @default(now())
 
   vinculos     Vinculo[]
   atendimentos Atendimento[]
@@ -195,28 +201,28 @@ model Atendimento {
   status StatusAtendimento @default(IA_ATENDENDO)
 
   // setorId = quem CUIDA da conversa agora (muda quando a atendente transfere).
-  setorId     Int
-  setor       Setor      @relation("SetorResponsavel", fields: [setorId], references: [id])
+  setorId        Int
+  setor          Setor      @relation("SetorResponsavel", fields: [setorId], references: [id])
   // setorEntradaId = o número que RECEBEU a mensagem. NUNCA muda: no WhatsApp a conversa
   // fica presa a esse número, então as respostas sempre saem dele (mesmo depois de transferir).
   setorEntradaId Int
-  setorEntrada   Setor   @relation("NumeroDeEntrada", fields: [setorEntradaId], references: [id])
-  atendenteId Int? // vazio enquanto está com a IA ou aguardando
-  atendente   Atendente? @relation(fields: [atendenteId], references: [id])
-  contatoId   Int
-  contato     Contato    @relation(fields: [contatoId], references: [id])
-  pacienteId  Int?
-  paciente    Paciente?  @relation(fields: [pacienteId], references: [id])
+  setorEntrada   Setor      @relation("NumeroDeEntrada", fields: [setorEntradaId], references: [id])
+  atendenteId    Int? // vazio enquanto está com a IA ou aguardando
+  atendente      Atendente? @relation(fields: [atendenteId], references: [id])
+  contatoId      Int
+  contato        Contato    @relation(fields: [contatoId], references: [id])
+  pacienteId     Int?
+  paciente       Paciente?  @relation(fields: [pacienteId], references: [id])
 
   // Por onde a conversa chegou. Respostas de conversas do SIMULADOR
   // nunca são mandadas para o WhatsApp de verdade.
-  canal           Canal     @default(WHATSAPP)
-  urgente         Boolean   @default(false)
+  canal           Canal             @default(WHATSAPP)
+  urgente         Boolean           @default(false)
   resumoIA        String?
   // Tudo que a IA entendeu até agora (nome, CPF, motivo...), em formato JSON.
   // Mostrado no drawer mesmo antes de virar Paciente/Contato no banco.
   dadosColetados  Json?
-  criadoEm        DateTime  @default(now())
+  criadoEm        DateTime          @default(now())
   aguardandoDesde DateTime? // o "tempo de espera" é calculado a partir daqui
   // Quando uma atendente assumiu (a última vez). Espera = assumidoEm - aguardandoDesde.
   assumidoEm      DateTime?
@@ -225,12 +231,18 @@ model Atendimento {
   // Mensagens do contato que ninguém da clínica abriu ainda (a bolinha verde da lista,
   // como no WhatsApp). É da CONVERSA, não de cada atendente (igual ao Ticketz):
   // sobe a cada mensagem do contato e volta a 0 quando alguém abre a conversa no painel.
-  naoLidas        Int       @default(0)
+  naoLidas        Int               @default(0)
+
+  // Retorno: a conversa ENCERRADA de onde esta veio (o contato voltou a escrever logo depois).
+  // Vazio = conversa normal. SetNull: se a antiga for apagada (LGPD), esta fica sem o vínculo.
+  retornoDeId Int?
+  retornoDe   Atendimento?  @relation("Retorno", fields: [retornoDeId], references: [id], onDelete: SetNull)
+  retornos    Atendimento[] @relation("Retorno")
 
   // Avaliação do atendimento (só nas conversas que uma atendente encerrou, e se o setor pede).
   // A atendente avaliada é a do campo atendenteId (quem encerrou fica com a conversa).
   avaliacaoPedidaEm DateTime? // quando o robô perguntou a nota (vale por 24 h)
-  avaliacao         Int?      // 1 (ruim) a 5 (ótimo)
+  avaliacao         Int? // 1 (ruim) a 5 (ótimo)
   avaliadoEm        DateTime? // quando o contato respondeu (as métricas contam por esta data)
 
   mensagens Mensagem[]
@@ -261,24 +273,24 @@ model Reacao {
 }
 
 model Mensagem {
-  id            Int         @id @default(autoincrement())
+  id            Int            @id @default(autoincrement())
   atendimentoId Int
-  atendimento   Atendimento @relation(fields: [atendimentoId], references: [id])
+  atendimento   Atendimento    @relation(fields: [atendimentoId], references: [id])
   remetente     Remetente
   atendenteId   Int? // quem escreveu, se remetente = ATENDENTE
-  atendente     Atendente?  @relation(fields: [atendenteId], references: [id])
+  atendente     Atendente?     @relation(fields: [atendenteId], references: [id])
   texto         String // com anexo, é a legenda (pode ser "")
-  tipo          TipoMensagem @default(TEXTO)
+  tipo          TipoMensagem   @default(TEXTO)
   // Anexo: o arquivo fica numa pasta do servidor (uploads/), NUNCA na pasta pública.
   // Só se abre pela rota /api/anexos/:id, que exige login e confere o setor (LGPD).
   anexoArquivo  String? // nome do arquivo NA PASTA (aleatório, ex.: "3f2a...9c.jpg")
   anexoMime     String? // tipo do arquivo (ex.: "image/jpeg", "application/pdf")
   anexoNome     String? // nome original, para baixar (ex.: "exame.pdf")
   anexoTamanho  Int? // em bytes
-  enviadaEm     DateTime    @default(now())
+  enviadaEm     DateTime       @default(now())
   // ID da mensagem no WhatsApp: a Meta às vezes reenvia o mesmo aviso,
   // e com isso evitamos salvar a mesma mensagem duas vezes.
-  idExterno     String?     @unique
+  idExterno     String?        @unique
   // Só para as mensagens que NÓS enviamos pelo WhatsApp (IA e atendente).
   // Vazio = não passou pelo WhatsApp (ex.: simulador).
   statusEntrega StatusEntrega?
@@ -286,15 +298,15 @@ model Mensagem {
 
   // ---- Ações (como no WhatsApp) ----
   // Resposta "citando" outra mensagem (aparece a mensagem original em cima)
-  respondeAId   Int?
-  respondeA     Mensagem?  @relation("Resposta", fields: [respondeAId], references: [id], onDelete: SetNull)
-  respostas     Mensagem[] @relation("Resposta")
-  editadaEm     DateTime? // quando foi editada (o painel mostra "editada")
+  respondeAId Int?
+  respondeA   Mensagem?  @relation("Resposta", fields: [respondeAId], references: [id], onDelete: SetNull)
+  respostas   Mensagem[] @relation("Resposta")
+  editadaEm   DateTime? // quando foi editada (o painel mostra "editada")
   // "Apagar para todos": o painel mostra "Mensagem apagada", mas o texto ORIGINAL
   // continua guardado aqui (registro do atendimento da clínica)
-  apagadaEm     DateTime?
-  encaminhada   Boolean   @default(false) // reenviada de outra conversa
-  reacoes       Reacao[]
+  apagadaEm   DateTime?
+  encaminhada Boolean    @default(false) // reenviada de outra conversa
+  reacoes     Reacao[]
 
   @@index([atendimentoId, enviadaEm])
 }

@@ -272,6 +272,7 @@ async function carregarSetores() {
     linha.appendChild(criarElemento("td", "", setor.whatsappPhoneNumberId ?? "— (não ligado)"));
     linha.appendChild(criarElemento("td", "", String(setor.atendentesAtivas)));
     linha.appendChild(celulaAvaliacao(setor));
+    linha.appendChild(celulaRetorno(setor));
     const acoes = document.createElement("td");
     const editar = criarElemento("button", "botao", "Editar");
     editar.addEventListener("click", () => editarSetor(setor));
@@ -319,6 +320,44 @@ function celulaAvaliacao(setor) {
   });
   rotulo.append(caixa, " Pedir nota");
   celula.appendChild(rotulo);
+  return celula;
+}
+
+// Retorno sem IA: até quantos minutos depois de encerrar. Salva na hora, como a avaliação.
+const OPCOES_RETORNO = [0, 5, 10, 15, 30, 60];
+function celulaRetorno(setor) {
+  const celula = document.createElement("td");
+  const menu = document.createElement("select");
+  menu.setAttribute("aria-label", `Retorno sem IA no setor ${setor.nome}`);
+  // Se alguém gravou um valor fora da lista (pela API), ele aparece também
+  const opcoes = OPCOES_RETORNO.includes(setor.minutosRetorno)
+    ? OPCOES_RETORNO
+    : [...OPCOES_RETORNO, setor.minutosRetorno].sort((a, b) => a - b);
+  for (const minutos of opcoes) {
+    const opcao = criarElemento("option", "", minutos === 0 ? "Desligado" : `${minutos} min`);
+    opcao.value = String(minutos);
+    menu.appendChild(opcao);
+  }
+  menu.value = String(setor.minutosRetorno);
+  menu.addEventListener("change", async () => {
+    const minutos = Number(menu.value);
+    menu.disabled = true;
+    try {
+      await api(`/api/admin/setores/${setor.id}`, { method: "PATCH", corpo: { minutosRetorno: minutos } });
+      setor.minutosRetorno = minutos;
+      mostrarToast(
+        minutos === 0
+          ? `${setor.nome}: retorno desligado (mensagem nova sempre passa pela IA).`
+          : `${setor.nome}: até ${minutos} min depois de encerrar, a conversa volta direto para a fila.`
+      );
+    } catch (erro) {
+      menu.value = String(setor.minutosRetorno); // não salvou: volta como estava
+      mostrarToast(erro.message, "erro");
+    } finally {
+      menu.disabled = false;
+    }
+  });
+  celula.appendChild(menu);
   return celula;
 }
 

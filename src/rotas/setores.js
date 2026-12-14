@@ -6,6 +6,7 @@
 //   POST  /api/admin/setores       → cria   { nome, telefoneWhatsapp, whatsappPhoneNumberId }
 //   PATCH /api/admin/setores/:id   → altera os mesmos campos (só os que vierem)
 //                                     + pedirAvaliacao (true/false): nota de 1 a 5 ao encerrar
+//                                     + minutosRetorno (0 a 120): retorno sem IA logo depois de encerrar
 //
 // Não existe "apagar setor": as conversas antigas apontam para ele (mesma ideia
 // de desativar atendente em vez de apagar).
@@ -18,6 +19,9 @@ import { conferirIds } from "./id-valido.js";
 
 export const rotasSetoresAdmin = Router();
 conferirIds(rotasSetoresAdmin, "id"); // id que não é número → 404 (veja id-valido.js)
+
+// Retorno sem IA: no máximo 2 horas (depois disso, é um assunto novo e a IA faz a triagem)
+const MAX_MINUTOS_RETORNO = 120;
 
 // Tira tudo que não é número: "+55 (11) 98888-7777" → "5511988887777"
 const soDigitos = (texto) => String(texto ?? "").replace(/\D/g, "");
@@ -62,6 +66,16 @@ async function validar(corpo, { parcial = false, idAtual = null } = {}) {
     dados.pedirAvaliacao = corpo.pedirAvaliacao;
   }
 
+  // Retorno: até quantos minutos depois do encerramento a mensagem nova vai direto para a fila
+  // (sem a IA). 0 = desligado. Number.isInteger barra "10", 2.5, NaN...
+  if (corpo.minutosRetorno !== undefined) {
+    const minutos = corpo.minutosRetorno;
+    if (!Number.isInteger(minutos) || minutos < 0 || minutos > MAX_MINUTOS_RETORNO) {
+      return { erro: `Retorno: de 0 (desligado) a ${MAX_MINUTOS_RETORNO} minutos.` };
+    }
+    dados.minutosRetorno = minutos;
+  }
+
   // Número e ID da Meta são únicos: cada número pertence a UM setor
   const conflito = await prisma.setor.findFirst({
     where: {
@@ -93,6 +107,7 @@ rotasSetoresAdmin.get("/setores", async (_req, res) => {
       telefoneWhatsapp: s.telefoneWhatsapp,
       whatsappPhoneNumberId: s.whatsappPhoneNumberId,
       pedirAvaliacao: s.pedirAvaliacao,
+      minutosRetorno: s.minutosRetorno,
       atendentesAtivas: s._count.atendentes,
     }))
   );

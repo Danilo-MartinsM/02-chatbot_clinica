@@ -206,7 +206,10 @@ test("TRAVA: depois de encerrado, uma mensagem nova abre um atendimento NOVO", a
   await mensagemDoPaciente(juliana, "5511900000012", "oi de novo");
   const segundo = await atendimentoDo("5511900000012");
   assert.notEqual(segundo.id, primeiro.id);
-  assert.equal(segundo.status, "IA_ATENDENDO");
+  // Logo depois de encerrar, a conversa nova é um RETORNO: vai direto para a fila, sem a IA
+  // (o "depois de 10 minutos volta para a IA" está em retorno.test.js)
+  assert.equal(segundo.status, "AGUARDANDO");
+  assert.equal(segundo.retornoDeId, primeiro.id);
 });
 
 test("STATUS: só aceita os status das 3 abas", async () => {

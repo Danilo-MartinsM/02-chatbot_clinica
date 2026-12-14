@@ -142,3 +142,44 @@ export function lerNotaDaAvaliacao(texto) {
   const achou = t.match(/^(?:nota\s*:?\s*)?([1-5])\s*(?:estrelas?)?\s*[.!]*$/);
   return achou ? Number(achou[1]) : null;
 }
+
+// ---------- Retorno: o contato voltou a escrever logo depois do encerramento ----------
+// Mensagens que são SÓ uma despedida ou um agradecimento ("obrigada!", "ok 👍", "valeu, boa tarde",
+// um emoji, uma figurinha) não devem reabrir nada: ficam guardadas na conversa encerrada.
+// Qualquer outra coisa ("ok, e o remédio?") vira um retorno de verdade.
+
+// Palavras e frases de cortesia (já sem acento e em minúsculas, como o normalizar devolve).
+// A ordem importa: as frases mais compridas vêm antes ("muito obrigada" antes de "obrigada").
+const CORTESIAS = [
+  "muitissimo obrigad[oa]s?", "muito obrigad[oa]s?", "obrigad[oa]s?", "obrigadinh[oa]", "brigad[oa]s?",
+  "obg", "obgd[ao]?", "agradeco", "agradecemos", "grat[oa]", "gratidao", "valeu", "vlw", "thanks",
+  "ok", "okay", "oki", "okk", "blz", "beleza", "certo", "certinho", "ta bom", "ta bem", "ta otimo", "ta certo",
+  "esta bem", "tudo bem", "tudo certo", "entendi", "entendido", "perfeito", "otimo", "excelente", "show",
+  "combinado", "fechado", "de nada", "imagina", "igualmente", "pra voce tambem", "para voce tambem",
+  "voce tambem", "vc tambem", "a senhora tambem", "tchau", "tchauzinho", "ate mais", "ate logo",
+  "ate amanha", "abraco", "abracos", "bjs", "beijos", "beijo", "deus abencoe", "fica com deus",
+  "amem", "por tudo", "pela ajuda", "pela atencao", "de novo", "mais uma vez",
+];
+// Palavras que, SOZINHAS, podem ser o começo de um pedido novo ("bom dia" → "bom dia, preciso de..."),
+// mas que junto de uma cortesia ("obrigada, boa tarde") também são só despedida.
+const ENCHIMENTO = [
+  "bom dia", "boa tarde", "boa noite", "boa semana", "bom fim de semana", "bom descanso",
+  "kk+", "rs+", "ha(ha)+", "he(he)+", "e", "muito", "mto", "mt", "sim", "nao", "ta", "a", "o", "pra", "para",
+];
+const PADRAO_CORTESIA = new RegExp(`\\b(?:${CORTESIAS.join("|")})\\b`, "g");
+const PADRAO_ENCHIMENTO = new RegExp(`\\b(?:${ENCHIMENTO.join("|")})\\b`, "g");
+
+// true = a mensagem é SÓ cortesia (ou só emoji/pontuação). Texto vazio = false (nada a decidir).
+//   ehSoCortesia("Muito obrigada! 🙏")       → true
+//   ehSoCortesia("ok, e o remédio de amanhã?") → false (tem um pedido junto)
+//   ehSoCortesia("bom dia")                   → false (pode ser o começo de um pedido novo)
+export function ehSoCortesia(texto) {
+  const original = String(texto ?? "").trim();
+  if (!original || original.length > 80) return false; // mensagem comprida = tem assunto
+  // Tira emojis e pontuação: fica só letra, número e espaço
+  const t = normalizar(original).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  if (!t) return true; // era só emoji/pontuação ("👍", "🙏🙏", "!")
+  const semCortesia = t.replace(PADRAO_CORTESIA, " ");
+  if (semCortesia === t) return false; // não tinha nenhuma cortesia
+  return semCortesia.replace(PADRAO_ENCHIMENTO, " ").trim() === "";
+}

@@ -5,6 +5,8 @@
 //  1. chega mensagem (do WhatsApp ou do simulador)
 //  2. acha ou cria o Contato pelo telefone
 //  3. acha o Atendimento aberto dele, ou cria um novo (status IA_ATENDENDO)
+//     (RETORNO: se uma atendente encerrou a última conversa há poucos minutos, a nova
+//      vai direto para "Aguardando", sem a IA; só "obrigada!" não abre nada)
 //  4. salva a Mensagem
 //  5. se ainda está com a IA: pergunta à IA, salva a resposta e os dados,
 //     envia pelo WhatsApp e, se terminou, manda para "Aguardando"
@@ -28,6 +30,7 @@ import {
   perguntaDeAvaliacao,
   AGRADECIMENTO_AVALIACAO,
   HORAS_PARA_AVALIAR,
+  ehSoCortesia,
 } from "./regras.js";
 
 // Mandado UMA vez, no começo de cada atendimento (LGPD + como pedir humano).
@@ -139,15 +142,8 @@ async function processarMensagem({
     const nota = lerNotaDaAvaliacao(texto);
     if (nota && (await guardarAvaliacao(contato, setor, nota, texto, idExterno))) return;
   }
-  const ehNovo = !atendimento;
-  if (ehNovo) {
-    // No começo, quem recebe e quem cuida é o mesmo setor
-    atendimento = await prisma.atendimento.create({
-      data: { setorId: setor.id, setorEntradaId: setor.id, contatoId: contato.id, canal },
-    });
-  }
-
   // Com anexo: guarda o arquivo na pasta e os dados dele na mensagem.
+  // (Antes de decidir a conversa: uma figurinha sozinha pode ser só um "obrigada".)
   // Tipo não aceito (ex.: um .exe): vira um aviso em texto, para a atendente saber.
   let camposAnexo = {};
   if (anexo) {
@@ -157,6 +153,27 @@ async function processarMensagem({
       texto = `[O contato enviou um arquivo que o sistema não aceita: ${erro.message}]` + (texto ? ` ${texto}` : "");
     }
   }
+
+  // RETORNO: sem conversa aberta, mas uma atendente ENCERROU a última há poucos minutos
+  // (o tempo é do setor: Configurações > Setores). null = não é retorno, segue como sempre.
+  const retornoDe = atendimento ? null : await conversaParaRetorno(contato, setor);
+  const urgenteAgora = detectarSinais(texto).urgente; // a lista de palavras de urgência
+  if (retornoDe && !urgenteAgora && soCortesia(texto, camposAnexo)) {
+    // "Obrigada!", "ok 👍", uma figurinha: não reabre nada. Fica guardado na conversa encerrada.
+    await guardarNaEncerrada(retornoDe, { texto, idExterno, respondeA, camposAnexo });
+    return;
+  }
+
+  const ehNovo = !atendimento;
+  if (ehNovo && retornoDe) {
+    atendimento = await criarRetorno(retornoDe, { contato, setor, canal, urgente: urgenteAgora });
+  } else if (ehNovo) {
+    // No começo, quem recebe e quem cuida é o mesmo setor
+    atendimento = await prisma.atendimento.create({
+      data: { setorId: setor.id, setorEntradaId: setor.id, contatoId: contato.id, canal },
+    });
+  }
+
   const recebida = await prisma.mensagem.create({
     data: {
       atendimentoId: atendimento.id,
@@ -189,7 +206,118 @@ async function processarMensagem({
   // Se uma atendente já está cuidando (ou está na fila), a IA fica quieta.
   if (atendimento.status === "IA_ATENDENDO") {
     await responderComIA(atendimento.id, ehNovo);
+  } else if (ehNovo && retornoDe) {
+    await avisarRetorno(atendimento.id);
   }
+}
+
+// ============================================================
+// RETORNO: o contato voltou a escrever logo depois do encerramento
+// ============================================================
+// Exemplo: a Juliana encerra às 14:00 e, às 14:04, a Maria escreve "esqueci de perguntar...".
+// Em vez de começar tudo de novo com a IA (aviso da LGPD, nome, carteirinha...), abre uma
+// conversa nova JÁ NA FILA, com o resumo e os dados da anterior e uma nota para a equipe.
+// Por que conversa NOVA, e não reabrir a antiga? A antiga já contou como "encerrada" nas
+// métricas (duração, quem encerrou, nota da avaliação). Reabrir bagunçaria esses números.
+
+// A conversa encerrada que ainda vale para um retorno, ou null.
+// Vale a ÚLTIMA conversa encerrada do contato neste número, se o setor que cuidava dela
+// tem o retorno ligado (minutosRetorno > 0) e o encerramento foi há menos desse tempo.
+async function conversaParaRetorno(contato, setor) {
+  const ultima = await prisma.atendimento.findFirst({
+    where: { contatoId: contato.id, setorEntradaId: setor.id, status: "FECHADO" },
+    orderBy: { fechadoEm: "desc" },
+    include: { setor: true, atendente: true },
+  });
+  const minutos = ultima?.setor.minutosRetorno ?? 0;
+  if (!ultima?.fechadoEm || minutos <= 0) return null;
+  const passou = Date.now() - ultima.fechadoEm.getTime();
+  return passou <= minutos * 60 * 1000 ? ultima : null;
+}
+
+// A mensagem é só cortesia? Texto de agradecimento/despedida (regras.js → ehSoCortesia),
+// ou uma figurinha sem texto. Foto, áudio, documento: não (pode ser receita, exame...).
+function soCortesia(texto, camposAnexo) {
+  if (camposAnexo.tipo) return camposAnexo.tipo === "FIGURINHA" && !texto.trim();
+  return ehSoCortesia(texto);
+}
+
+// Guarda a mensagem de cortesia no histórico da conversa ENCERRADA, sem reabrir.
+// Não toca som, não soma "não lidas": ninguém precisa fazer nada com um "obrigada".
+async function guardarNaEncerrada(encerrada, { texto, idExterno, respondeA, camposAnexo }) {
+  await prisma.mensagem.create({
+    data: {
+      atendimentoId: encerrada.id,
+      remetente: "CONTATO",
+      texto,
+      idExterno,
+      respondeAId: await idDaCitada(respondeA, encerrada.id),
+      ...camposAnexo,
+    },
+  });
+  emitir(encerrada.setorId, "atualizou", { atendimentoId: encerrada.id }); // quem está com ela aberta vê
+}
+
+// Cria a conversa de RETORNO direto na fila do setor que cuidava da anterior
+// (se foi transferida para o Financeiro, volta para o Financeiro), com o resumo,
+// os dados e o paciente da anterior. Urgência continua valendo: entra como URGENTE.
+async function criarRetorno(anterior, { contato, setor, canal, urgente }) {
+  const agora = new Date();
+  const novo = await prisma.atendimento.create({
+    data: {
+      setorId: anterior.setorId, // quem CUIDAVA da anterior
+      setorEntradaId: setor.id, // o número em que o contato escreveu (o mesmo da anterior)
+      contatoId: contato.id,
+      canal,
+      status: "AGUARDANDO",
+      aguardandoDesde: agora,
+      triagem: urgente ? "URGENTE" : "RETORNO", // urgência vale mais que tudo (como na IA)
+      urgente,
+      retornoDeId: anterior.id,
+      pacienteId: anterior.pacienteId,
+      resumoIA: anterior.resumoIA,
+      // "?? undefined": sem dados na anterior, o campo fica vazio (o Prisma não aceita null aqui)
+      dadosColetados: anterior.dadosColetados ?? undefined,
+    },
+  });
+  // Nota interna (só a equipe vê) explicando de onde veio
+  const minutos = Math.max(1, Math.round((agora - anterior.fechadoEm) / 60000));
+  const quem = anterior.atendente?.nome ?? "a equipe";
+  await prisma.mensagem.create({
+    data: {
+      atendimentoId: novo.id,
+      remetente: "SISTEMA",
+      texto:
+        `Retorno: o contato voltou a escrever ${minutos} min depois de ${quem} encerrar a conversa anterior. ` +
+        "A IA não fez triagem: o resumo e os dados são os da conversa anterior.",
+    },
+  });
+  return novo;
+}
+
+// Depois de salvar a mensagem do retorno: o que o CONTATO recebe e o aviso para o painel.
+// Normalmente nada sai para o contato (ele já estava falando com uma pessoa, e uma resposta
+// automática no meio da conversa soaria estranha). Exceções:
+//   - urgência: a orientação do SAMU sai na hora (igual à triagem da IA)
+//   - fora do horário: avisa que a equipe responde depois
+async function avisarRetorno(atendimentoId) {
+  const atendimento = await prisma.atendimento.findUnique({
+    where: { id: atendimentoId },
+    include: { contato: true, setor: true, setorEntrada: true },
+  });
+  const partes = [];
+  if (atendimento.urgente) partes.push(ORIENTACAO_URGENCIA);
+  if (!dentroDoHorario(atendimento.setor)) {
+    partes.push(atendimento.setor.mensagemForaHorario || MENSAGEM_FORA_HORARIO_PADRAO);
+  }
+  if (partes.length) {
+    const texto = partes.join("\n\n");
+    const mensagem = await prisma.mensagem.create({ data: { atendimentoId, remetente: "IA", texto } });
+    await enviarERegistrar(atendimento, mensagem, texto, { automatica: true, urgente: atendimento.urgente });
+    emitir(atendimento.setorId, "atualizou", { atendimentoId });
+  }
+  // Chegou alguém na sala de espera: o painel toca o aviso (alarme, se for urgente)
+  emitir(atendimento.setorId, "nova_na_fila", { atendimentoId, urgente: atendimento.urgente });
 }
 
 // ============================================================
