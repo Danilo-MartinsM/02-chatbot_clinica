@@ -36,7 +36,7 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
   client.on("ready", () => { pronto = true; console.log(`WhatsApp de teste conectado (setor ${setorId}).`); });
   client.on("disconnected", (motivo) => {
     pronto = false;
-    console.warn(`WhatsApp do setor ${setorId} desconectado (${motivo || "motivo não informado"}). Para ligar de novo: painel > Conta > WhatsApp > Conectar.`);
+    console.warn(`WhatsApp do setor ${setorId} desconectado (${motivo || "motivo não informado"}). Para ligar de novo: painel > Configurações > WhatsApp > Conectar.`);
   });
   client.on("auth_failure", () => { pronto = false; console.error(`Falha de autenticação do WhatsApp do setor ${setorId}.`); });
   client.on("message", (msg) => {
@@ -363,12 +363,12 @@ export async function iniciarWhatsappWeb(receber, setorIds = []) {
     apagarSessao: (setorId) => rm(pastaDoSetor(setorId), { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }).catch(() => {}),
   });
   gerente.religarSalvos(setorIds);
-  console.log("Para conectar números: painel > Conta > WhatsApp (QR Code ou código pelo número).");
+  console.log("Para conectar números: painel > Configurações > WhatsApp (QR Code ou código pelo número).");
 }
 
 // ---------- Para as rotas do painel (admin) ----------
 export const webIniciado = () => Boolean(gerente);
-// ---------- Para a rota da página Conta > WhatsApp (src/rotas/whatsapp-conexoes.js) ----------
+// ---------- Para a rota da página Configurações > WhatsApp (src/rotas/whatsapp-conexoes.js) ----------
 // situação / conectar / desconectar o número de um setor
 export function situacaoSetorWeb(setorId) {
   return gerente ? gerente.situacao(setorId) : { estado: "DESCONECTADO", qr: null, codigo: null, numero: null, erro: null };

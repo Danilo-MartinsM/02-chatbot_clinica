@@ -138,7 +138,7 @@ Depois, do seu celular, mande "oi" para o **número de teste**. Deve acontecer:
 
 **Vários números (um por setor):** o `.env` liga só o número da **Central** (o 1º setor).
 Para os outros, cadastre cada número no mesmo app da Meta e coloque o **Phone number ID** dele
-no setor certo: página **Conta** → **Setores** → **Editar** → campo "ID da Meta".
+no setor certo: página **Configurações** → **Setores** → **Editar** → campo "ID da Meta".
 A mensagem que chega num número cai no setor daquele número.
 A Twilio de teste tem um número só: tudo cai na Central.
 
@@ -233,7 +233,7 @@ editar/apagar mensagens enviadas nem dá a foto do perfil; a Twilio deste sistem
 **WhatsApp Web (teste):** passo a passo em `docs/TESTE-WHATSAPP-WEB.md`. Resumo: `npm run
 setup:whatsapp-web` (1ª vez), preencher `.env.whatsapp-web.local` (números autorizados) e
 `npm run dev:whatsapp-web` → painel em **http://localhost:3001**. Os números da clínica (um por setor,
-vários ao mesmo tempo) são conectados no painel em **Conta > WhatsApp**: Conectar mostra o QR Code
+vários ao mesmo tempo) são conectados no painel em **Configurações > WhatsApp**: Conectar mostra o QR Code
 na tela; Desconectar tira o aparelho do celular.
 Esse servidor **não reinicia sozinho** quando o código muda: `Ctrl+C` e rode de novo.
 
@@ -244,7 +244,7 @@ Esse servidor **não reinicia sozinho** quando o código muda: `Ctrl+C` e rode d
   (usuário do sistema, fim da seção 3); publicar o app com a política de privacidade da clínica.
 - Hospedar num servidor com HTTPS (seção 6) em vez do túnel.
 - Gemini no plano pago e contrato/termos revisados para dados de saúde (LGPD).
-- Não usar as senhas do seed: criar as contas com `criar-admin` e pela página Conta.
+- Não usar as senhas do seed: criar as contas com `criar-admin` e pela página Configurações.
 - Backup do banco **e dos anexos** (seção 6.6), servidor com disco criptografado.
 - Revisar as instruções da IA (`src/ia.js`) com as atendentes (lição de casa no `MENTORIA.md`).
 - Definir com o jurídico o prazo de guarda (`DIAS_GUARDA`).
@@ -300,10 +300,10 @@ docker compose -f docker-compose.producao.yml logs app
 docker compose -f docker-compose.producao.yml exec app npm run criar-admin -- seu.usuario "Seu Nome"
 ```
 Ele mostra uma **senha provisória** (só uma vez). Entre em `https://SEU-DOMINIO` e troque a senha.
-As outras contas você cria pela página **Conta** do painel. (O `db:seed` **não** roda em produção, de propósito.)
+As outras contas você cria pela página **Configurações** do painel. (O `db:seed` **não** roda em produção, de propósito.)
 
 Em produção, o `criar-admin` cria só o 1º setor (Central). Os outros você cadastra na página
-**Conta** → **Setores** (nome, número com DDI e DDD, e o ID da Meta quando ligar o número).
+**Configurações** → **Setores** (nome, número com DDI e DDD, e o ID da Meta quando ligar o número).
 Depois, em **Atendentes**, crie as contas escolhendo o setor de cada uma.
 
 ### 6.4 WhatsApp em produção
@@ -331,7 +331,7 @@ Guarde os dois arquivos **fora** do servidor, em lugar seguro (contêm dados de 
 
 ## 7. Usando o painel no dia a dia
 
-### Contas (página **Conta**, botão no topo do painel)
+### Contas (página **Configurações**, botão no topo do painel)
 - Toda atendente troca a própria senha ali.
 - **Admin**: cria contas (com senha provisória, que a pessoa troca no 1º acesso), desativa quem saiu
   (o login dela cai na hora), redefine senha de quem esqueceu e dá/tira acesso de admin.
@@ -392,12 +392,12 @@ Guarde os dois arquivos **fora** do servidor, em lugar seguro (contêm dados de 
 ### Recursos do painel
 - **Copiar** (drawer "Dados"): cada informação tem um botão Copiar, e o **Copiar tudo** junta resumo,
   contato e paciente, uma informação por linha, para colar em outro sistema.
-- **Respostas**: textos prontos (endereço, horários...) que o admin cadastra na página Conta.
+- **Respostas**: textos prontos (endereço, horários...) que o admin cadastra na página Configurações.
 - **Som**: campainha "ding-dong" quando alguém entra na fila; se for **urgente**, um alarme de
   2 notas alternando (~2 s), bem diferente, para perceber sem olhar a tela. Ao ligar o botão Som,
   toca a campainha para testar. O navegador só deixa tocar som
   depois que a pessoa clicou em alguma coisa na página.
-- **Horário de funcionamento** (página Conta, admin): fora dele, a IA faz a triagem e avisa que a
+- **Horário de funcionamento** (página Configurações, admin): fora dele, a IA faz a triagem e avisa que a
   equipe responde no próximo horário.
 
 ### Métricas (botão **Métricas** no topo do painel)
@@ -425,7 +425,7 @@ Guarde os dois arquivos **fora** do servidor, em lugar seguro (contêm dados de 
   - Se a urgência estava marcada, continua urgente no setor novo.
 
 ### LGPD
-- **Registro de acesso** (página Conta, admin): quem entrou, abriu, assumiu, encerrou, exportou ou apagou.
+- **Registro de acesso** (página Configurações, admin): quem entrou, abriu, assumiu, encerrou, exportou ou apagou.
   As mais recentes primeiro, **20 por página** (Anterior / Próxima).
 - **Pedido do titular** (drawer "Dados", só admin):
   - **Gerar cópia para o titular**: baixa um arquivo de texto (.txt), legível, com tudo o que o sistema

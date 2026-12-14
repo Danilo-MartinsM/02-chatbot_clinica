@@ -3,7 +3,7 @@
 //
 // O que precisa ser verdade:
 //   - DESLIGADA por padrão: encerrar não pergunta nada
-//   - só admin liga/desliga (Conta > Setores), e só com true/false
+//   - só admin liga/desliga (Configurações > Setores), e só com true/false
 //   - ligada: ao encerrar, o robô pergunta; "nota 5" é guardada (nota, atendente, data),
 //     o contato recebe UM agradecimento e NÃO abre conversa nova
 //   - qualquer outra resposta segue o fluxo normal (conversa nova) e a nota é ignorada

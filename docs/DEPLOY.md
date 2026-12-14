@@ -192,7 +192,7 @@ e pronto. (O `npm run db:seed` e o `npm run demo` **não** são usados em produ�
 
 ## Passo 10 — Configurar pelo painel
 
-Em **Conta**:
+Em **Configurações**:
 1. **Setores**: confira o 1º setor e crie os outros (nome, número com DDI e DDD, ID do número na Meta).
 2. **Atendentes**: crie uma conta para cada pessoa, no setor dela (cada uma recebe senha provisória).
 3. **Respostas rápidas**, **Horário** e **Etiquetas** de cada setor.
@@ -376,6 +376,6 @@ WHATSAPP_TESTE_NUMEROS="5585999999999"   # o(s) celular(es) que podem conversar 
 
 Depois `docker compose -f docker-compose.producao.yml up -d --build` (a imagem ganha a biblioteca
 Baileys, que fala direto com o WhatsApp, sem navegador: cabe até num servidor de 1 GB). No painel,
-**Conta → WhatsApp**: **Conectar com QR Code** (leia com o WhatsApp do chip, em Aparelhos conectados) ou
+**Configurações → WhatsApp**: **Conectar com QR Code** (leia com o WhatsApp do chip, em Aparelhos conectados) ou
 **Conectar com número** (digite no celular o código que o painel mostrar). Guia: `docs/TESTE-WHATSAPP-WEB.md`.
 Para voltar à Meta: `WHATSAPP_PROVEDOR="meta"`, `WHATSAPP_WEB_SERVIDOR=""` e `up -d --build`.

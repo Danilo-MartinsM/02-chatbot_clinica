@@ -25,7 +25,7 @@
      - AÇÕES NAS MENSAGENS (acoes.js): menu ▾, citação, reações, seleção
      - PERFIL: foto (ou iniciais) do contato e "~nome do perfil"
      - DIVISÓRIA arrastável entre a lista e a conversa
-     - WHATSAPP (página Conta, admin): um cartão por setor, com o QR Code
+     - WHATSAPP (página Configurações, admin): um cartão por setor, com o QR Code
      - HALLMARK — regras de acessibilidade para o painel inteiro
      - ESQUELETO DE CARREGAMENTO (ui.js → mostrarEsqueleto)
      - CELULAR E TABLET (telas com menos de 900 px de largura)
@@ -857,7 +857,7 @@ body {
   gap: 6px;
 }
 
-/* Links com cara de botão (o "Conta" e o "Voltar ao painel") */
+/* Links com cara de botão (o "Configurações" e o "Voltar ao painel") */
 a.lateral__sair {
   text-decoration: none;
 }
@@ -950,7 +950,7 @@ a.lateral__sair {
   background-color: var(--verde-claro);
 }
 
-/* O cabeçalho largo "Conta e administração" não faz sentido aqui */
+/* O cabeçalho largo "Configurações" não faz sentido aqui */
 .conta--primeiro-acesso .conta__topo {
   display: none;
 }
@@ -1225,7 +1225,7 @@ textarea.envio__campo {
   font-size: 12px;
 }
 
-/* ---------- Conta: respostas rápidas e horário ---------- */
+/* ---------- Configurações: respostas rápidas e horário ---------- */
 .cartao__ajuda {
   margin: -8px 0 16px;
   font-size: 13px;
@@ -1247,7 +1247,7 @@ textarea.envio__campo {
   border-bottom: 1px solid var(--borda);
 }
 
-/* Os botões de cada etiqueta na página Conta (Renomear / Mudar cor / Apagar), lado a lado */
+/* Os botões de cada etiqueta na página Configurações (Renomear / Mudar cor / Apagar), lado a lado */
 .lista-simples__botoes {
   display: flex;
   flex-wrap: wrap;
@@ -1299,7 +1299,7 @@ textarea.login__campo {
   resize: vertical;
 }
 
-/* Topo da coluna: título em cima, botões (Som, Conta, Sair) numa linha embaixo */
+/* Topo da coluna: título em cima, botões (Som, Configurações, Sair) numa linha embaixo */
 .lateral__topo {
   flex-direction: column;
   align-items: stretch;
@@ -1313,7 +1313,7 @@ textarea.login__campo {
   white-space: nowrap; /* "Som: ligado" não quebra em duas linhas */
 }
 
-/* Nas páginas Conta e Métricas os botões ficam no topo, ao lado do título */
+/* Nas páginas Configurações e Métricas os botões ficam no topo, ao lado do título */
 .lateral__links--topo {
   margin-top: 0;
 }
@@ -1567,7 +1567,7 @@ textarea.login__campo {
   background: var(--verde-claro);
 }
 
-/* --- Páginas de uma lista longa (ex.: contas na página Conta) ---
+/* --- Páginas de uma lista longa (ex.: contas na página Configurações) ---
    "‹ Anterior   Página 2 de 3 · 23 contas   Próxima ›" embaixo da tabela */
 .paginacao {
   display: flex;
@@ -2745,7 +2745,7 @@ textarea.login__campo {
 }
 
 /* ============================================================
-   WHATSAPP (página Conta, admin): um cartão por setor com a
+   WHATSAPP (página Configurações, admin): um cartão por setor com a
    situação da conexão, o QR Code e os botões Conectar/Desconectar
    ============================================================ */
 /* Grade que se ajusta sozinha: cabem quantos cartões de 240 px a largura deixar */
@@ -3039,7 +3039,7 @@ textarea.login__campo {
     min-width: 44px;
   }
 
-  /* Os links com cara de botão ("Métricas", "Conta") com o texto no meio, como os botões */
+  /* Os links com cara de botão ("Métricas", "Configurações") com o texto no meio, como os botões */
   .lateral__sair {
     display: inline-flex;
     align-items: center;
@@ -3064,7 +3064,7 @@ textarea.login__campo {
     max-width: 88%;
   }
 
-  /* Conta e Métricas: uma coluna, e as tabelas rolam para o lado DENTRO do próprio quadro */
+  /* Configurações e Métricas: uma coluna, e as tabelas rolam para o lado DENTRO do próprio quadro */
   .conta__topo {
     flex-wrap: wrap;
     gap: 9px;

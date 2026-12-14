@@ -7,7 +7,7 @@
 //   <img data-clinica-logo hidden> → recebe o logo (e aparece só se ele existir)
 //   <html data-titulo="Métricas">  → o título da aba vira "Métricas · Nome da clínica"
 //   <html data-titulo="">          → só o nome da clínica (o painel: "(3) Life Saúde Home Care")
-// Usado no login, no painel, na Conta e nas Métricas.
+// Usado no login, no painel, nas Configurações e nas Métricas.
 //
 // Também cuida do NÚMERO no começo do título, como o WhatsApp Web: "(3) Life Saúde Home Care"
 // = 3 conversas com mensagens não lidas. Quem sabe o número é o painel (script.js), que chama

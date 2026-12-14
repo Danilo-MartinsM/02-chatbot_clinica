@@ -90,7 +90,7 @@ model Setor {
   mensagemForaHorario String?
 
   // Avaliação de 1 a 5: ao encerrar uma conversa com atendente, o robô pergunta a nota.
-  // Desligada por padrão (o admin liga em Conta > Setores).
+  // Desligada por padrão (o admin liga em Configurações > Setores).
   pedirAvaliacao Boolean @default(false)
 
   atendentes      Atendente[]
@@ -301,7 +301,7 @@ model Mensagem {
 
 // ---------- Etiquetas ----------
 // Marcadores coloridos que a equipe põe nas conversas (ex.: "Orçamento", "Retorno").
-// O ADMIN cria as etiquetas do PRÓPRIO setor (página Conta); qualquer atendente do setor
+// O ADMIN cria as etiquetas do PRÓPRIO setor (página Configurações); qualquer atendente do setor
 // aplica ou tira das conversas. Cada setor tem as suas: um setor não vê as do outro.
 model Etiqueta {
   id       Int      @id @default(autoincrement())

@@ -1,5 +1,5 @@
 // ============================================================
-// whatsapp-conexoes.test.js — rotas da seção "WhatsApp" da página Conta.
+// whatsapp-conexoes.test.js — rotas da seção "WhatsApp" da página Configurações.
 // Roda com o provedor "web" (o import abaixo vem PRIMEIRO de propósito), mas
 // sem ligar nenhum WhatsApp de verdade: o gerente não é iniciado nos testes.
 // (As regras de conectar/desconectar são testadas em whatsapp-web.test.js, com

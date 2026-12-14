@@ -1,5 +1,5 @@
 // ============================================================
-// conta.js — página "Conta e administração".
+// conta.js — página "Configurações".
 // Mesmo jeito do painel: pede dados ao servidor (fetch) e desenha.
 // ============================================================
 
@@ -255,7 +255,7 @@ document.querySelector("#form-nova").addEventListener("submit", async (evento) =
 const formSetor = document.querySelector("#form-setor");
 let setorEmEdicao = null; // null = o formulário está CRIANDO; o setor = está EDITANDO esse setor
 
-// Carrega e desenha a tabela de setores (Conta → Setores)
+// Carrega e desenha a tabela de setores (Configurações → Setores)
 async function carregarSetores() {
   // Blocos cinza na tabela enquanto o servidor responde (ui.js → mostrarEsqueleto)
   mostrarEsqueleto(document.querySelector("#tabela-setores"), "tabela", 3);
@@ -572,7 +572,7 @@ async function salvarEtiqueta(etiqueta, mudancas, aviso) {
   await carregarEtiquetasAdmin();
 }
 
-// Carrega a lista de etiquetas do setor (Conta → Etiquetas), com Editar e Apagar em cada uma
+// Carrega a lista de etiquetas do setor (Configurações → Etiquetas), com Editar e Apagar em cada uma
 async function carregarEtiquetasAdmin() {
   const lista = await api("/api/etiquetas");
   const ul = document.querySelector("#lista-etiquetas-admin");

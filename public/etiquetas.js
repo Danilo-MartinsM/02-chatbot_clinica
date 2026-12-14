@@ -6,7 +6,7 @@
 //     uma caixinha de marcar para cada etiqueta do setor (marcar = aplicar, desmarcar = tirar)
 //   - filtro "Etiqueta" acima da lista (vale em Abertas e Resolvidos), lembrado no navegador
 //
-// Quem CRIA as etiquetas é o admin, na página Conta. Aqui só se usa.
+// Quem CRIA as etiquetas é o admin, na página Configurações. Aqui só se usa.
 // Carregado ANTES do script.js: aqui só ficam funções e cliques; quem chama
 // carregarEtiquetas() no começo é o iniciar() do script.js.
 // ============================================================
@@ -89,7 +89,7 @@ filtroEtiqueta.addEventListener("change", () => {
 function montarEscolhaDeEtiquetas(lugar, atendimento) {
   lugar.replaceChildren();
   if (etiquetasDoSetor.length === 0) {
-    lugar.appendChild(criarElemento("p", "drawer__ajuda", "Nenhuma etiqueta no setor. O admin cria em Conta > Etiquetas."));
+    lugar.appendChild(criarElemento("p", "drawer__ajuda", "Nenhuma etiqueta no setor. O admin cria em Configurações > Etiquetas."));
     return;
   }
   const temNaConversa = new Set((atendimento.etiquetas ?? []).map((e) => e.id));

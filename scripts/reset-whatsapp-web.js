@@ -1,6 +1,6 @@
 // Execute com o teste parado. Arquiva (não apaga) os logins salvos do WhatsApp de teste:
 // um por setor ("setor-N", na pasta .whatsapp-sessoes).
-// No dia a dia não precisa: use Conectar/Desconectar no painel (Conta > WhatsApp).
+// No dia a dia não precisa: use Conectar/Desconectar no painel (Configurações > WhatsApp).
 import { readdir, rename } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
@@ -23,4 +23,4 @@ for (const nome of pastas) {
     process.exitCode = 1;
   }
 }
-if (pastas.length && !process.exitCode) console.log("Execute npm run dev:whatsapp-web e conecte os números pelo painel (Conta > WhatsApp).");
+if (pastas.length && !process.exitCode) console.log("Execute npm run dev:whatsapp-web e conecte os números pelo painel (Configurações > WhatsApp).");

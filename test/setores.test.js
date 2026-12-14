@@ -435,7 +435,7 @@ test("AÇÕES na API oficial (Meta): reagir e responder sim; editar e apagar nã
   assert.equal(eu.recursos.anexos, true);
 });
 
-// Seção "WhatsApp" da página Conta no provedor da Meta: não há QR Code (o número é ligado
+// Seção "WhatsApp" da página Configurações no provedor da Meta: não há QR Code (o número é ligado
 // no site da Meta), então a lista avisa e os botões recusam
 test("SETORES: na Meta, a seção WhatsApp avisa que não há QR Code e não conecta", async () => {
   const juliana = await entrar(url, "juliana");

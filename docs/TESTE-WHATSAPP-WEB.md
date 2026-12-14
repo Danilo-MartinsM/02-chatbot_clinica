@@ -24,7 +24,7 @@ Por padrão, este modo usa o mesmo banco do `.env`. Para isolar os dados, config
 npm run dev:whatsapp-web
 ```
 
-O painel abre em http://localhost:3001. Entre com uma conta **admin** e abra **Conta > WhatsApp**: aparece
+O painel abre em http://localhost:3001. Entre com uma conta **admin** e abra **Configurações > WhatsApp**: aparece
 um cartão por setor, com duas formas de conectar:
 
 - **Conectar com QR Code**: o QR aparece em segundos. No celular do chip: **WhatsApp > Aparelhos

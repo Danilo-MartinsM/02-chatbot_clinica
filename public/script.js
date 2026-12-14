@@ -1393,7 +1393,7 @@ async function carregarRespostas() {
   listaRespostas.innerHTML = "";
   if (respostas.length === 0) {
     listaRespostas.appendChild(
-      criarElemento("li", "respostas__vazia", "Nenhuma resposta cadastrada (o admin cadastra na página Conta).")
+      criarElemento("li", "respostas__vazia", "Nenhuma resposta cadastrada (o admin cadastra na página Configurações).")
     );
   }
   for (const resposta of respostas) {

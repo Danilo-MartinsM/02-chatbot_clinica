@@ -550,7 +550,7 @@ async function idDaCitada(idExternoCitada, atendimentoId) {
 // Avaliação de 1 a 5 (depois que uma atendente encerra a conversa)
 // ============================================================
 // Chamado pela rota de encerrar. Só pergunta se o setor que CUIDA da conversa
-// ligou a avaliação (Conta > Setores). A pergunta fica guardada na conversa encerrada.
+// ligou a avaliação (Configurações > Setores). A pergunta fica guardada na conversa encerrada.
 export async function pedirAvaliacao(atendimentoId) {
   const atendimento = await prisma.atendimento.findUnique({
     where: { id: atendimentoId },
