@@ -301,7 +301,9 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
 
   if (finalizado) await salvarPaciente(atendimento, dados, ia.perfil);
 
-  await enviarERegistrar(atendimento, mensagemIA, resposta);
+  // automatica: resposta da IA (no modo Baileys mostra "digitando..." antes)
+  // urgente: sai na hora, sem "digitando..." nem fila (orientação do SAMU)
+  await enviarERegistrar(atendimento, mensagemIA, resposta, { automatica: true, urgente: atendimento.urgente || urgente });
   emitir(atendimento.setorId, "atualizou", { atendimentoId });
   // Chegou alguém na sala de espera: o painel toca um aviso sonoro
   if (finalizado) {
@@ -595,7 +597,7 @@ async function guardarAvaliacao(contato, setor, nota, texto, idExterno) {
   const obrigado = await prisma.mensagem.create({
     data: { atendimentoId: ultima.id, remetente: "IA", texto: AGRADECIMENTO_AVALIACAO },
   });
-  await enviarERegistrar(ultima, obrigado, AGRADECIMENTO_AVALIACAO);
+  await enviarERegistrar(ultima, obrigado, AGRADECIMENTO_AVALIACAO, { automatica: true }); // resposta automática ("digitando..." no modo Baileys)
   emitir(ultima.setorId, "atualizou", { atendimentoId: ultima.id });
   return true;
 }
@@ -689,6 +691,8 @@ async function enviarERegistrar(atendimento, mensagem, texto, opcoes = {}) {
 
   const numero = await numeroDeEntrada(atendimento);
   const respondeA = opcoes.respondeA?.idExterno;
+  // Marcas para o protetor do número (só o modo Baileys usa; Meta e Twilio ignoram)
+  const marcas = { automatica: Boolean(opcoes.automatica), urgente: Boolean(opcoes.urgente ?? atendimento.urgente) };
   // Com anexo: manda o arquivo (o texto vai como legenda); sem anexo: só o texto
   const resultado =
     mensagem.tipo && mensagem.tipo !== "TEXTO"
@@ -699,8 +703,9 @@ async function enviarERegistrar(atendimento, mensagem, texto, opcoes = {}) {
           tipo: mensagem.tipo,
           legenda: texto,
           respondeA,
+          ...marcas,
         })
-      : await enviarTexto(numero, atendimento.contato.telefone, texto, { respondeA });
+      : await enviarTexto(numero, atendimento.contato.telefone, texto, { respondeA, ...marcas });
   if (!resultado) return; // WhatsApp desligado no .env
   await prisma.mensagem.update({ where: { id: mensagem.id }, data: resultado });
 }

@@ -18,6 +18,7 @@
 // pede para reagir, editar, apagar e citar, mesmo depois de reiniciar o servidor.
 // ============================================================
 import { EventEmitter } from "node:events";
+import { criarProtetor } from "./protecao-envio.js";
 
 // O "arquivo" a enviar (no lugar do MessageMedia do whatsapp-web.js): tipo, conteúdo em base64 e nome
 export class MidiaBaileys {
@@ -93,8 +94,10 @@ function textoDe(conteudo) {
 //   baileys      → o módulo @whiskeysockets/baileys (vem por parâmetro: os testes passam um falso)
 //   pastaSessao  → onde guardar o login (para não precisar escanear de novo)
 //   telefone     → opcional: conectar pelo NÚMERO (código de 8 letras) em vez do QR
+//   protetor     → opcional: o "porteiro" do protecao-envio.js (limite por minuto e
+//                  "digitando..."). Sem ele, as mensagens saem na hora (é o que os testes usam).
 // ============================================================
-export function criarClienteBaileys({ baileys, pastaSessao, telefone, esperarReconexao = 3000 }) {
+export function criarClienteBaileys({ baileys, pastaSessao, telefone, esperarReconexao = 3000, protetor = null }) {
   const client = new EventEmitter();
   const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadMediaMessage, getContentType, normalizeMessageContent } = baileys;
   let sock = null;
@@ -258,7 +261,8 @@ export function criarClienteBaileys({ baileys, pastaSessao, telefone, esperarRec
   // ---------- O que o adaptador e o gerente chamam ----------
   client.initialize = () => ligar();
 
-  // Enviar texto ou arquivo. destino: "558581234567@c.us"; opcoes: as do whatsapp-web.js
+  // Enviar texto ou arquivo. destino: "558581234567@c.us"; opcoes: as do whatsapp-web.js,
+  // mais duas nossas: automatica (resposta da IA) e urgente (orientação do SAMU)
   client.sendMessage = async (destino, conteudo, opcoes = {}) => {
     if (!sock) throw new Error("WhatsApp de teste desconectado.");
     const jid = paraBaileys(destino);
@@ -284,7 +288,23 @@ export function criarClienteBaileys({ baileys, pastaSessao, telefone, esperarRec
     // Citar ("responder"): a Baileys pede a mensagem citada; a chave basta para o WhatsApp achar
     const chaveCitada = opcoes.quotedMessageId ? chaveDe(opcoes.quotedMessageId) : null;
     const extras = chaveCitada ? { quoted: { key: chaveCitada, message: { conversation: "" } } } : {};
-    const enviada = await sock.sendMessage(jid, mensagem, extras);
+    // Sem protetor: manda na hora. Com protetor: espera a vez (limite por minuto) e mostra
+    // "digitando..." antes das respostas automáticas (ver protecao-envio.js).
+    const mandar = () => {
+      if (!sock) throw new Error("WhatsApp de teste desconectado.");
+      return sock.sendMessage(jid, mensagem, extras);
+    };
+    const enviada = protetor
+      ? await protetor.enviar(jid, {
+          texto: mensagem.text ?? mensagem.caption ?? "",
+          automatica: Boolean(opcoes.automatica),
+          urgente: Boolean(opcoes.urgente),
+          audio: Boolean(mensagem.audio),
+        }, {
+          digitando: (estado) => sock?.sendPresenceUpdate?.(estado, jid),
+          mandar,
+        })
+      : await mandar();
     return { id: { _serialized: serializarId({ fromMe: true, conversa: paraCus(jid), id: enviada.key.id }) } };
   };
 

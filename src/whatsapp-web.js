@@ -19,6 +19,7 @@ import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { criarClienteBaileys, MidiaBaileys } from "./baileys-cliente.js";
+import { criarProtetor, lerConfigProtecao } from "./protecao-envio.js";
 
 // Tipos de mensagem do WhatsApp Web que o sistema aceita (texto + mídias)
 const TIPOS_MIDIA_WEB = new Set(["image", "video", "audio", "ptt", "document", "sticker"]);
@@ -83,6 +84,9 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
     }
   }
   // ID para citar ("responder"): o do WhatsApp, sem o "web:"
+  // Marcas para o protetor do número (protecao-envio.js): resposta automática da IA
+  // (mostra "digitando...") e urgência (sai na hora). Só vão quando são verdadeiras.
+  const marcas = ({ automatica, urgente }) => ({ ...(automatica && { automatica: true }), ...(urgente && { urgente: true }) });
   const citacao = (respondeA) => (String(respondeA ?? "").startsWith("web:") ? { quotedMessageId: respondeA.slice(4) } : {});
 
   // Cada mensagem que chega no WhatsApp conectado passa por aqui: filtra (grupo, status, número
@@ -150,19 +154,20 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
 
   return {
     processar,
-    async enviar(telefone, texto, { respondeA } = {}) {
+    async enviar(telefone, texto, { respondeA, automatica, urgente } = {}) {
       if (!permitidos.has(telefone)) return { statusEntrega: "FALHOU", erroEntrega: "Número fora da lista de testes." };
       if (!pronto) return { statusEntrega: "FALHOU", erroEntrega: "WhatsApp de teste desconectado." };
       try {
-        // Sem citação, chama igual a antes (sem o 3º parâmetro)
-        const extras = respondeA ? [citacao(respondeA)] : [];
+        // Sem citação nem marcação, chama igual a antes (sem o 3º parâmetro)
+        const opcoes = { ...citacao(respondeA), ...marcas({ automatica, urgente }) };
+        const extras = Object.keys(opcoes).length ? [opcoes] : [];
         const msg = await client.sendMessage(destinos.get(telefone) || `${telefone}@c.us`, texto, ...extras);
         return { idExterno: `web:${msg.id._serialized}`, statusEntrega: "ENVIADA" };
       } catch (erro) {
         return { statusEntrega: "FALHOU", erroEntrega: erro.message };
       }
     },
-    async enviarAnexo(telefone, { buffer, mime, nome, tipo, legenda, respondeA }) {
+    async enviarAnexo(telefone, { buffer, mime, nome, tipo, legenda, respondeA, automatica, urgente }) {
       if (!permitidos.has(telefone)) return { statusEntrega: "FALHOU", erroEntrega: "Número fora da lista de testes." };
       if (!pronto) return { statusEntrega: "FALHOU", erroEntrega: "WhatsApp de teste desconectado." };
       try {
@@ -173,6 +178,7 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
           sendMediaAsDocument: tipo === "DOCUMENTO",
           sendMediaAsSticker: tipo === "FIGURINHA",
           ...citacao(respondeA),
+          ...marcas({ automatica, urgente }),
         });
         return { idExterno: `web:${msg.id._serialized}`, statusEntrega: "ENVIADA" };
       } catch (erro) {
@@ -342,12 +348,16 @@ export async function iniciarWhatsappWeb(receber, setorIds = []) {
   const baileys = requireTeste("@whiskeysockets/baileys");
   const QRCode = requireTeste("qrcode"); // desenha o QR como imagem para o painel
 
+  // Proteção contra bloqueio (limite por minuto + "digitando..."): valores do .env ou padrão
+  const configProtecao = lerConfigProtecao();
   const permitidos = new Set((process.env.WHATSAPP_TESTE_NUMEROS || "").split(",").map((n) => n.trim()).filter(Boolean));
   // O que o contato faz numa mensagem que já existe (reagir, editar, apagar)
   const { reacaoDoContato, edicaoDoContato, apagadaPeloContato, atualizarStatusEntrega } = await import("./conversa.js");
   gerente = criarGerenteWeb({
     // Um "client" por setor, cada um com a sua pasta de login
-    criarCliente: (setorId, { telefone } = {}) => criarClienteBaileys({ baileys, pastaSessao: pastaDoSetor(setorId), telefone }),
+    // Cada número ganha o seu "porteiro" (o limite por minuto é POR número conectado)
+    criarCliente: (setorId, { telefone } = {}) =>
+      criarClienteBaileys({ baileys, pastaSessao: pastaDoSetor(setorId), telefone, protetor: criarProtetor({ config: configProtecao }) }),
     gerarImagemQr: (codigo) => QRCode.toDataURL(codigo, { margin: 1, width: 264 }),
     permitidos,
     receber,

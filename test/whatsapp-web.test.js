@@ -47,6 +47,17 @@ test("WEB: resolve LID e responde no mesmo chat pelo fluxo do projeto", async ()
   assert.deepEqual(enviadas[0], ["123@lid", "Resposta"]);
 });
 
+test("WEB: resposta da IA e urgência levam as marcas para o protetor do número", async () => {
+  const { client, enviadas, adaptador } = preparar();
+  client.emit("ready");
+  await adaptador.enviar("5585999999999", "Resposta da IA", { automatica: true });
+  await adaptador.enviar("5585999999999", "Ligue 192", { automatica: true, urgente: true });
+  await adaptador.enviar("5585999999999", "Da atendente", { automatica: false, urgente: false });
+  assert.deepEqual(enviadas[0][2], { automatica: true });
+  assert.deepEqual(enviadas[1][2], { automatica: true, urgente: true });
+  assert.equal(enviadas[2].length, 2); // atendente, sem urgência: nada a mais
+});
+
 test("WEB: envio desconectado ou fora da lista falha sem enviar", async () => {
   const { client, enviadas, adaptador } = preparar();
   assert.equal((await adaptador.enviar("5585999999999", "Oi")).statusEntrega, "FALHOU");

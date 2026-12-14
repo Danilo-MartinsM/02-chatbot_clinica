@@ -55,6 +55,20 @@ Este servidor (porta 3001) não reinicia sozinho quando o código muda: pare com
 - **Mensagem ignorada**: o terminal mostra o motivo (ex.: número fora de `WHATSAPP_TESTE_NUMEROS`).
   Mudar a lista só exige reiniciar.
 
+## Proteção do número contra bloqueio
+
+O WhatsApp desconfia de números que respondem como robô. Por isso, neste modo (`src/protecao-envio.js`):
+
+- **"digitando..."**: antes de cada resposta da IA, o contato vê "digitando..." por 1 a 6 segundos
+  (mais longo para textos maiores, com uma pequena variação). Mensagens da atendente saem na hora.
+- **Limite por minuto**: cada número manda no máximo 20 mensagens por minuto. Passou disso, a
+  mensagem espera a vez (não se perde).
+- **Urgência sai na hora**: a orientação do SAMU (192) pula o "digitando..." e o limite.
+- Mensagens para o mesmo contato saem sempre na ordem.
+
+Para ajustar: `WHATSAPP_WEB_MAX_POR_MINUTO` e `WHATSAPP_WEB_DIGITANDO_MAX_MS` no `.env` (vazio = padrão).
+Isso diminui o risco, mas não zera: continue usando chip separado.
+
 ## No servidor (ensaio)
 
 Veja `docs/DEPLOY.md`, seção "Ensaio com WhatsApp pelo QR Code": `WHATSAPP_PROVEDOR="web"`,
