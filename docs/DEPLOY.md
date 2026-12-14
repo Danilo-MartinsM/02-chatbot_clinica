@@ -221,31 +221,51 @@ com uma senha: quem pegar o arquivo não consegue ler) e manda uma cópia **para
 
 ### 12.1 — Onde guardar a cópia de fora (uma vez só)
 
-Escolha um serviço de armazenamento em nuvem e crie uma conta da clínica. Sugestão barata e
-simples: **Backblaze B2** (alguns centavos de dólar por mês para este tamanho). Também servem
-Amazon S3, Cloudflare R2, Google Drive e outros (o programa **rclone** fala com quase todos).
+Se o servidor quebrar ou a conta dele for apagada, os backups que estão **dentro** dele somem junto.
+Por isso uma cópia vai para outra empresa. Sugestão: **Backblaze B2**, onde os **primeiros 10 GB são
+grátis** (depois, cerca de US$ 7 por TB por mês). O programa **rclone** faz o envio; ele também fala
+com Amazon S3, Cloudflare R2, Google Drive e outros, se um dia quiser trocar.
 
-No servidor, instale o rclone e cadastre o destino (ele faz perguntas; dê o nome **nuvem**):
+**No site da Backblaze** (no seu computador, uma vez só):
+
+1. Crie a conta em <https://www.backblaze.com/sign-up/cloud-storage> (o ideal é uma conta da clínica).
+2. Menu **B2 Cloud Storage → Buckets → Create a Bucket**. *Bucket* é a "pasta" na nuvem.
+   - **Bucket Unique Name**: um nome que ninguém no mundo usou, ex.: `lifesaude-backups-7k2p`
+     (junte umas letras e números no fim).
+   - **Files in Bucket are**: **Private** (nunca Public).
+   - O resto pode ficar como está. Clique em **Create a Bucket**.
+3. Menu **Application Keys → Add a New Application Key**. É a "senha" que o servidor usa para mandar
+   os arquivos.
+   - **Name of Key**: `servidor-backup`
+   - **Allow access to Bucket(s)**: escolha **só** o bucket que você criou (se a chave vazar, só
+     esse bucket fica exposto).
+   - **Type of Access**: **Read and Write**. Clique em **Create New Key**.
+4. Aparecem o **keyID** e a **applicationKey**. A applicationKey **só aparece essa vez**: deixe a
+   página aberta até o passo seguinte (e guarde-a no gerenciador de senhas).
+
+**No servidor** (na pasta do projeto):
 
 ```bash
-apt-get install -y rclone
-rclone config
+sudo bash scripts/configurar-nuvem.sh
 ```
 
-Depois teste: `rclone mkdir nuvem:clinica-backups && rclone lsd nuvem:` (deve listar a pasta).
-No `.env`, preencha:
+Ele instala o rclone, pede o **keyID**, a **applicationKey** (não aparece enquanto você cola, é
+normal) e o **nome do bucket**, testa mandando um arquivinho, preenche `BACKUP_DESTINO` no `.env`
+sozinho e faz um backup na hora. No fim, lista o que já está na nuvem (arquivos terminados em `.gpg`).
+Se a chave estiver errada, ele avisa e não muda nada.
 
-```
-BACKUP_DESTINO="nuvem:clinica-backups"
-```
+> Os arquivos chegam lá **já criptografados**: a Backblaze não consegue ler os dados de saúde.
 
-> Os arquivos chegam lá **já criptografados**: a empresa da nuvem não consegue ler os dados de saúde.
+> **Para continuar no grátis (10 GB):** a nuvem guarda 90 dias de cópias. Se o painel da Backblaze
+> mostrar perto de 10 GB, diminua `DIAS_BACKUP_REMOTO` no `.env` (ex.: `"30"`).
 
 ### 12.2 — Ligar o backup automático
 
 ```bash
 bash scripts/agendar-backup.sh
 ```
+
+> Já rodou o `configurar-nuvem.sh` do 12.1? Ele já ligou o backup automático: pule para o aviso da senha abaixo.
 
 Ele instala o que falta, **cria a senha de backup e mostra na tela uma vez só**, agenda o backup
 para todo dia às 3h e já faz o primeiro.
@@ -258,7 +278,7 @@ para todo dia às 3h e já faz o primeiro.
 > **Copie a senha de backup para o gerenciador de senhas da clínica, FORA do servidor.**
 > Se o servidor sumir e ninguém tiver a senha, os backups **não abrem** — nem para você.
 
-Confira: `ls -lh backups/` (arquivos terminados em `.gpg`) e `rclone ls nuvem:clinica-backups`.
+Confira: `ls -lh backups/` (arquivos terminados em `.gpg`) e `sudo rclone ls nuvem:NOME-DO-BUCKET`.
 O histórico fica em `backups/backup.log`. Ficam 14 dias de cópias no servidor e 90 na nuvem
 (`DIAS_BACKUP` e `DIAS_BACKUP_REMOTO` no `.env`).
 
@@ -277,12 +297,47 @@ Todo backup que der certo "avisa" esse endereço. Se um dia o aviso não chegar,
 Um backup só vale se **abre**. Baixe a cópia mais recente da nuvem e confira que a senha abre:
 
 ```bash
-rclone copy nuvem:clinica-backups /tmp/teste --max-age 2d
+rclone copy nuvem:NOME-DO-BUCKET /tmp/teste --max-age 2d
 gpg --batch --pinentry-mode loopback --passphrase-file /root/.backup-senha -d "$(ls -t /tmp/teste/banco-*.gpg | head -1)" | gunzip | head
 rm -rf /tmp/teste
 ```
 
 Deve aparecer o começo do banco (linhas de SQL).
+
+## Passo 13 — Ser avisado se o site cair
+
+Um serviço de fora "visita" o sistema a cada 5 minutos. Se não responder, manda e-mail (e
+notificação no celular, se instalar o app). Usaremos o **UptimeRobot**, grátis com até 50 monitores
+(e os termos dele permitem uso comercial).
+
+O sistema já tem o endereço feito para isso: **`https://SEU-DOMINIO/saude`**. Ele responde
+`{"ok":true}` só quando o app **e** o banco estão funcionando. Abra no navegador para ver.
+
+1. Crie a conta em <https://uptimerobot.com> (botão **Register for FREE**) e confirme o e-mail.
+2. Clique em **+ New monitor** (ou **Add New Monitor**).
+3. Preencha:
+   - **Monitor type**: **Keyword** (procura uma palavra na resposta; mais seguro que só "abriu").
+   - **URL**: `https://SEU-DOMINIO/saude`
+   - **Keyword**: `"ok":true` e marque **alertar quando a palavra NÃO existir**
+     ("Keyword not exists" / "Alert when keyword does not exist").
+   - **Monitoring interval**: 5 minutos (o menor do plano grátis).
+   - **How will we notify you?**: marque o seu e-mail.
+4. **Create monitor**. Em 1 ou 2 minutos ele fica verde (**Up**).
+
+**Teste o aviso** (de preferência fora do horário de atendimento): no servidor, desligue o app por
+uns 10 minutos e ligue de novo. Devem chegar dois e-mails: "Down" e depois "Up".
+
+```bash
+sudo docker compose -f docker-compose.producao.yml stop app
+# ... espere o e-mail "Down" ...
+sudo docker compose -f docker-compose.producao.yml start app
+```
+
+> **Dica:** instale o app **UptimeRobot** no celular e entre com a mesma conta: o aviso chega como
+> notificação, mais rápido do que olhar o e-mail.
+
+> **Backup parado é outro aviso:** o Passo 12.3 (healthchecks.io) avisa se o backup das 3h deixar
+> de rodar. Os dois juntos cobrem "o site caiu" e "o backup parou".
 
 ---
 
@@ -315,7 +370,8 @@ senha guardada no gerenciador e baixe as cópias da nuvem:
 
 ```bash
 ( umask 077 && echo 'A-SENHA-DE-BACKUP' > /root/.backup-senha )
-rclone copy nuvem:clinica-backups backups --max-age 2d
+sudo bash scripts/configurar-nuvem.sh --sem-backup   # mesma chave e bucket da Backblaze
+rclone copy nuvem:NOME-DO-BUCKET backups --max-age 2d
 ```
 
 ## Comandos do dia a dia (no servidor)
