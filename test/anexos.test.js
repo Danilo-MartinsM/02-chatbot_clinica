@@ -121,6 +121,21 @@ test("ANEXOS: tipo não aceito (400), arquivo grande demais (413) e vazio (400)"
   assert.equal(grande.status, 413);
   assert.match(grande.dados.erro, /16 MB/);
   assert.equal((await enviarArquivo(caminho, fernanda, Buffer.alloc(0), "image/jpeg")).status, 400);
+  // Tipo mentiroso (teste no ar de 14/12): texto comum dizendo ser PDF ou foto
+  const pdfFalso = await enviarArquivo(caminho, fernanda, Buffer.from("nao sou pdf"), "application/pdf", { nome: "receita.pdf" });
+  assert.equal(pdfFalso.status, 400);
+  assert.match(pdfFalso.dados.erro, /não é um PDF de verdade/);
+  assert.equal((await enviarArquivo(caminho, fernanda, Buffer.from("<html>"), "image/png")).status, 400);
+});
+
+test("ANEXOS: conferência da assinatura do arquivo", async () => {
+  const { conteudoBateComTipo } = await import("../src/anexos.js");
+  assert.equal(conteudoBateComTipo(Buffer.from("%PDF-1.7 ..."), "application/pdf"), true);
+  assert.equal(conteudoBateComTipo(Buffer.from("\n\n%PDF-1.4"), "application/pdf"), true); // bytes antes do %PDF
+  assert.equal(conteudoBateComTipo(Buffer.from("oi"), "application/pdf"), false);
+  assert.equal(conteudoBateComTipo(Buffer.from([0xff, 0xd8, 0xff, 0xdb]), "image/jpeg"), true);
+  assert.equal(conteudoBateComTipo(Buffer.from([0x89, 0x50, 0x4e, 0x47]), "image/jpeg"), false);
+  assert.equal(conteudoBateComTipo(Buffer.from("qualquer"), "audio/ogg"), true); // áudio não é conferido
 });
 
 test("ANEXOS: áudio gravado no navegador (WebM) é guardado como Ogg", async () => {

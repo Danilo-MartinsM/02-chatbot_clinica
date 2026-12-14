@@ -40,6 +40,32 @@ const ACEITOS = {
   "text/plain": ["DOCUMENTO", "txt"],
 };
 
+// ---------- O arquivo é mesmo do tipo que diz ser? ----------
+// O tipo (mime) vem de quem enviou e pode ser mentira: no teste no ar de 14/12, um texto
+// qualquer foi aceito como "receita.pdf". Os formatos abaixo sempre começam com os mesmos
+// bytes (a "assinatura" do arquivo), então conferimos o começo. Áudio e vídeo ficam de
+// fora: o WhatsApp manda variações demais, e o painel não abre esses arquivos como página.
+const ASSINATURAS = {
+  "image/jpeg": [[0xff, 0xd8, 0xff]],
+  "image/png": [[0x89, 0x50, 0x4e, 0x47]], // \x89PNG
+  "image/webp": [[0x52, 0x49, 0x46, 0x46]], // RIFF
+  "application/pdf": [[0x25, 0x50, 0x44, 0x46]], // %PDF
+  "application/msword": [[0xd0, 0xcf, 0x11, 0xe0]], // formato antigo do Office
+  "application/vnd.ms-excel": [[0xd0, 0xcf, 0x11, 0xe0]],
+  // .docx e .xlsx são arquivos .zip por dentro (começam com "PK")
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [[0x50, 0x4b]],
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [[0x50, 0x4b]],
+};
+
+// true = o começo do arquivo bate com o tipo (ou é um tipo que não conferimos)
+export function conteudoBateComTipo(buffer, mime) {
+  const esperadas = ASSINATURAS[mime];
+  if (!esperadas) return true;
+  // O PDF pode ter alguns bytes "sobrando" antes do %PDF: procuramos no primeiro 1 KB
+  if (mime === "application/pdf") return buffer.subarray(0, 1024).includes("%PDF");
+  return esperadas.some((bytes) => bytes.every((b, i) => buffer[i] === b));
+}
+
 // "audio/ogg; codecs=opus" → "audio/ogg" (tira os detalhes depois do ";")
 export function mimeLimpo(mime) {
   return String(mime ?? "").split(";")[0].trim().toLowerCase();
@@ -55,6 +81,9 @@ export async function salvarAnexo(buffer, mime, nome) {
   if (!buffer?.length) throw Object.assign(new Error("Arquivo vazio."), { status: 400 });
   if (buffer.length > TAMANHO_MAXIMO) {
     throw Object.assign(new Error("Arquivo maior que 16 MB."), { status: 413 });
+  }
+  if (!conteudoBateComTipo(buffer, limpo)) {
+    throw Object.assign(new Error(`O arquivo não é um ${aceito[1].toUpperCase()} de verdade.`), { status: 400 });
   }
 
   const [tipo, extensao] = aceito;
