@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atendimento WhatsApp para clínicas</title>
+<meta name="description" content="Uma IA responde primeiro no WhatsApp da clínica, faz a triagem, destaca urgências e entrega cada conversa resumida para a atendente certa.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Atendimento WhatsApp com triagem por IA para clínicas">
+<meta property="og:description" content="Uma IA responde primeiro no WhatsApp da clínica, faz a triagem, destaca urgências e entrega cada conversa resumida para a atendente certa.">
+<meta property="og:url" content="https://danilo-martinsm.github.io/02-chatbot_clinica/">
+<meta property="og:image" content="https://danilo-martinsm.github.io/02-chatbot_clinica/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#163a2b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1713);--ink:light-dark(#11201a,#e8efe9);--soft:light-dark(#4a5d54,#a9bab1);
+--deep:#1d4a37;--deep2:#163a2b;--leaf:#2a8a5f;--alert:#d8392b;--sand:light-dark(#f3f1ea,#16221c);--line:light-dark(#dfe5e0,#26362e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Plus Jakarta Sans",Inter,system-ui,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,5vw,54px);font-weight:800}
+h2{font-size:clamp(28px,3.6vw,42px);font-weight:800;margin-bottom:14px}
+h3{font-size:20px;font-weight:700;margin-bottom:6px}
+p{margin:0 0 12px;max-width:62ch}
+img{max-width:100%;display:block}
+a{color:inherit}
+.band{padding-block:clamp(40px,6vw,88px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin-inline:auto}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:10px;font-weight:600;text-decoration:none;background:#fff;color:var(--deep);border:2px solid #fff}
+.btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
+.btn:focus-visible,a:focus-visible{outline:3px solid #ffd166;outline-offset:3px}
+.lead{font-size:clamp(18px,1.6vw,20px);color:var(--soft)}
+.small{font-size:13px;color:var(--soft)}
+
+/* topo */
+nav{position:sticky;top:0;z-index:5;background:var(--deep2);color:#fff;padding-inline:max(5vw,16px)}
+nav .in{display:flex;align-items:center;gap:20px;min-height:64px;flex-wrap:wrap}
+nav b{font-family:"Plus Jakarta Sans",sans-serif;font-size:18px;margin-right:auto;display:flex;align-items:center;gap:10px}
+nav b i{width:28px;height:28px;border-radius:8px;background:var(--leaf);display:grid;place-items:center;font-style:normal}
+nav a{text-decoration:none;font-size:15px;opacity:.9}
+nav a.cta{background:#fff;color:var(--deep);padding:8px 14px;border-radius:8px;font-weight:600;opacity:1}
+@media(max-width:760px){nav .links{display:none}}
+
+/* abertura */
+.hero{background:var(--deep);color:#fff;padding-bottom:0}
+.hero .in{display:grid;gap:clamp(28px,4vw,48px)}
+.hero p.lead{color:#cfe3d8}
+.hero .acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+.shot{border-radius:14px 14px 0 0;overflow:hidden;box-shadow:0 -10px 60px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.15);border-bottom:0;background:#fff}
+.shot .bar{height:30px;background:#e8ece9;display:flex;gap:7px;align-items:center;padding-left:12px}
+.shot .bar span{width:11px;height:11px;border-radius:50%;background:#c5ccc8}
+.pins{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.pins span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 12px;font-size:14px}
+
+/* fluxo */
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:28px;border-top:3px solid var(--deep)}
+.flow div{padding:20px 20px 4px 0;border-right:1px solid var(--line);padding-left:20px}
+.flow div:first-child{padding-left:0}.flow div:last-child{border-right:0}
+.flow em{display:block;font-style:normal;font-weight:700;color:var(--leaf);font-size:15px;margin-bottom:6px}
+.flow p{font-size:16px;color:var(--soft)}
+@media(max-width:860px){.flow{grid-template-columns:minmax(0,1fr)}.flow div{border-right:0;border-bottom:1px solid var(--line);padding-left:0}}
+
+/* urgência */
+.alert{background:var(--alert);color:#fff}
+.alert .in{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.alert .n{font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:clamp(80px,13vw,160px);line-height:.9}
+.alert p{color:#ffe3df}
+@media(max-width:640px){.alert .in{grid-template-columns:minmax(0,1fr)}}
+
+/* recursos */
+.feat{background:var(--sand)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,3vw,40px) clamp(24px,4vw,64px);margin-top:28px}
+.grid ul{margin:0;padding-left:18px;color:var(--soft)}
+.grid li{margin-bottom:6px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+/* prints */
+.pair{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center;margin-top:12px}
+.pair + .pair{margin-top:clamp(40px,6vw,80px)}
+.pair img{border-radius:12px;border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.12)}
+.pair.rev{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+.pair.rev figure{order:2}
+figure{margin:0}
+@media(max-width:860px){.pair,.pair.rev{grid-template-columns:minmax(0,1fr)}.pair.rev figure{order:0}}
+
+/* segurança */
+.sec{background:var(--deep2);color:#fff}
+.sec .grid ul{color:#cfe3d8}
+.sec .lead{color:#cfe3d8}
+
+/* planos */
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:28px}
+.plan{border:1px solid var(--line);border-radius:14px;padding:24px;display:flex;flex-direction:column}
+.plan.main{border:2px solid var(--leaf);background:light-dark(#f2f8f4,#13241b)}
+.plan .p{font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:38px;line-height:1;margin:14px 0 4px}
+.plan .p small{font-size:16px;font-weight:600;color:var(--soft)}
+.plan ul{padding-left:18px;margin:14px 0 0;color:var(--soft);font-size:16px}
+.plan li{margin-bottom:4px}
+@media(max-width:900px){.plans{grid-template-columns:minmax(0,1fr)}}
+
+/* whatsapp */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:24px}
+.two div{border-top:3px solid var(--deep);padding-top:16px}
+.two div.warn{border-color:#c98a1a}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+
+/* fim */
+.end{background:var(--deep);color:#fff;text-align:left}
+.end .lead{color:#cfe3d8}
+.contact{display:flex;flex-wrap:wrap;gap:12px 28px;margin-top:22px;font-size:18px}
+footer{background:var(--deep2);color:#a9c4b6;font-size:14px;padding:22px max(5vw,16px)}
+</style>
+</head>
+<body>
+
+<nav><div class="in">
+  <b><i>✓</i>Triagem WhatsApp</b>
+  <span class="links" style="display:flex;gap:20px">
+    <a href="#como-funciona">Como funciona</a>
+    <a href="#recursos">Recursos</a>
+    <a href="#lgpd">LGPD</a>
+    <a href="#planos">Planos</a>
+  </span>
+  <a class="cta" href="#contato">Pedir demonstração</a>
+</div></nav>
+
+<header class="band hero"><div class="in">
+  <div>
+    <h1>Cada conversa do WhatsApp chega pronta para a sua equipe.</h1>
+    <p class="lead" style="margin-top:16px">Uma IA responde primeiro, descobre quem está falando e o que a pessoa precisa, e entrega a conversa resumida para a atendente certa. Urgências são destacadas na hora.</p>
+    <div class="acts">
+      <a class="btn" href="#contato">Ver uma demonstração</a>
+      <a class="btn ghost" href="#planos">Planos a partir de R$ 390 por mês</a>
+    </div>
+    <div class="pins"><span>Triagem 24 horas</span><span>Alerta de urgência com SAMU 192</span><span>Vários setores e números</span><span>LGPD</span></div>
+  </div>
+  <figure class="shot">
+    <div class="bar"><span></span><span></span><span></span></div>
+    <img src="img/painel-urgencia.png" alt="Painel da equipe com a fila de conversas; a primeira está marcada como urgente e a IA orientou ligar para o SAMU (192).">
+  </figure>
+</div></header>
+
+<section class="band" id="como-funciona"><div class="in">
+  <h2>A IA organiza. A sua equipe resolve.</h2>
+  <p class="lead">A atendente não precisa mais perguntar "quem é?", "de qual paciente?" e "o que precisa?" em toda conversa.</p>
+  <div class="flow">
+    <div><em>1. O paciente escreve</em><p>No mesmo número de WhatsApp que a clínica já usa, a qualquer hora.</p></div>
+    <div><em>2. A IA faz a triagem</em><p>Identifica se é paciente, familiar ou profissional de saúde, entende o assunto e pede só os dados que faltam.</p></div>
+    <div><em>3. Vai para a fila certa</em><p>A conversa entra na fila do setor com perfil, dados e um resumo prontos para ler.</p></div>
+    <div><em>4. A atendente assume</em><p>Responde pelo painel, transfere se for de outro setor e encerra. A decisão é sempre de uma pessoa.</p></div>
+  </div>
+</div></section>
+
+<section class="band alert"><div class="in">
+  <div class="n">192</div>
+  <div>
+    <h2>Mensagem urgente não fica perdida na fila.</h2>
+    <p>Quando alguém descreve falta de ar, desmaio, sangramento ou outro sinal de risco, o sistema orienta ligar para o SAMU (192) na mesma hora, marca a conversa como urgente e toca um alarme diferente no painel. As palavras de alerta são ajustadas à especialidade da clínica.</p>
+  </div>
+</div></section>
+
+<section class="band feat" id="recursos"><div class="in">
+  <h2>Tudo o que a equipe usa no dia a dia</h2>
+  <p class="lead">Um painel parecido com o WhatsApp Web, feito para várias atendentes trabalharem ao mesmo tempo.</p>
+  <div class="grid">
+    <div><h3>Triagem por IA</h3><ul>
+      <li>Identifica quem escreve e o motivo do contato.</li>
+      <li>Coleta nome, carteirinha, data de nascimento e o que mais o assunto pedir.</li>
+      <li>Passa para um humano quando a pessoa pede ou a conversa não avança.</li>
+      <li>Fora do horário, faz a triagem e avisa quando a equipe vai responder.</li></ul></div>
+    <div><h3>Painel da equipe</h3><ul>
+      <li>Filas por setor: com a IA, aguardando, atendendo e resolvidos.</li>
+      <li>Assumir, transferir com nota interna, devolver e encerrar.</li>
+      <li>Fotos, PDFs e áudios, respostas rápidas e etiquetas coloridas.</li>
+      <li>Busca por nome, telefone ou texto, notificações e tema escuro.</li></ul></div>
+    <div><h3>Vários setores</h3><ul>
+      <li>Cada setor com o próprio número de WhatsApp e a própria fila.</li>
+      <li>Contas de atendente e de administrador.</li>
+      <li>Horário de funcionamento configurável.</li></ul></div>
+    <div><h3>Gestão</h3><ul>
+      <li>Quantas conversas chegam por dia e quanto tempo cada uma espera.</li>
+      <li>Duração dos atendimentos e resultado da triagem por setor.</li>
+      <li>Relatórios em Excel com gráficos e em CSV.</li></ul></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="in">
+  <div class="pair">
+    <figure><img src="img/dados-do-atendimento.png" alt="Conversa aberta com a gaveta de dados do atendimento: resumo da IA, etiquetas e contato."></figure>
+    <div><h2>O resumo chega antes da primeira resposta.</h2><p class="lead">Ao abrir a conversa, a atendente já vê o resumo escrito pela IA, o motivo do contato, os dados coletados e as etiquetas. Tudo pode ser copiado com um clique para o sistema da clínica.</p></div>
+  </div>
+  <div class="pair rev">
+    <div><h2>Você sabe quanto a fila espera.</h2><p class="lead">A página de métricas mostra a fila agora, a espera média, a maior espera e as conversas por dia, por setor. Os números saem em Excel para a reunião da equipe.</p></div>
+    <figure><img src="img/metricas.png" alt="Página de métricas com fila atual, espera média e um gráfico de conversas por dia."></figure>
+  </div>
+  <p class="small" style="margin-top:28px">Prints com dados de demonstração: nomes e telefones são inventados.</p>
+</div></section>
+
+<section class="band sec" id="lgpd"><div class="in">
+  <h2>Dados de saúde tratados com cuidado</h2>
+  <p class="lead">Cada clínica tem o próprio servidor. Ninguém de fora vê as conversas.</p>
+  <div class="grid">
+    <div><h3>LGPD</h3><ul>
+      <li>Registro de quem abriu, assumiu, exportou ou apagou cada conversa.</li>
+      <li>Cópia dos dados para o paciente e exclusão definitiva a pedido.</li>
+      <li>Prazo de guarda configurável e textos de termos e privacidade prontos para revisar.</li></ul></div>
+    <div><h3>Segurança</h3><ul>
+      <li>Acesso por HTTPS, senhas protegidas e bloqueio após tentativas erradas.</li>
+      <li>Backup diário criptografado do banco e dos anexos.</li>
+      <li>Anexos protegidos por login e por setor.</li></ul></div>
+  </div>
+</div></section>
+
+<section class="band" id="planos"><div class="in">
+  <h2>Planos</h2>
+  <p class="lead">Implantação paga uma vez, com configuração, ajuste da IA e treinamento. Mensalidade com servidor, IA, backup e suporte incluídos. Sem fidelidade.</p>
+  <div class="plans">
+    <div class="plan"><h3>Essencial</h3><span class="small">Consultório ou clínica com 1 setor</span>
+      <div class="p">R$ 390 <small>por mês</small></div><span class="small">Implantação de R$ 900</span>
+      <ul><li>1 número de WhatsApp</li><li>Até 5 atendentes</li><li>Até 800 conversas com a IA por mês</li><li>1 sessão de treinamento</li></ul></div>
+    <div class="plan main"><h3>Clínica</h3><span class="small">Clínica com até 3 setores</span>
+      <div class="p">R$ 790 <small>por mês</small></div><span class="small">Implantação de R$ 1.500</span>
+      <ul><li>Até 3 números de WhatsApp</li><li>Até 15 atendentes</li><li>Até 2.500 conversas com a IA por mês</li><li>2 sessões de treinamento</li></ul></div>
+    <div class="plan"><h3>Personalizado</h3><span class="small">Mais setores ou integrações</span>
+      <div class="p">Sob consulta</div><span class="small">Implantação a partir de R$ 2.500</span>
+      <ul><li>Setores e atendentes sob medida</li><li>Volume maior de conversas</li><li>Integração com outros sistemas, a avaliar</li></ul></div>
+  </div>
+  <p class="small" style="margin-top:16px">Se a clínica usar a API oficial do WhatsApp, as tarifas da Meta por mensagem são pagas direto à Meta.</p>
+</div></section>
+
+<section class="band feat"><div class="in">
+  <h2>Duas formas de ligar o WhatsApp</h2>
+  <div class="two">
+    <div><h3>API oficial da Meta (recomendada)</h3><p>O caminho aprovado pela Meta, sem risco de bloqueio por ferramenta não oficial. Exige verificar a empresa com CNPJ na Meta e tem tarifa por mensagem, cobrada pela Meta.</p></div>
+    <div class="warn"><h3>Conexão por QR Code</h3><p>Funciona como o WhatsApp Web, sem tarifa e sem verificação. Não é oficial e a Meta pode bloquear o número, por isso é indicada para testes ou volume baixo.</p></div>
+  </div>
+</div></section>
+
+<section class="band end" id="contato"><div class="in">
+  <h2>Veja funcionando com as mensagens da sua clínica.</h2>
+  <p class="lead">Em 30 minutos mostro o painel e um simulador onde você escreve como se fosse um paciente e vê a conversa chegar organizada. Implantação em até 3 semanas.</p>
+  <div class="contact">
+    <span><b>Danilo Martins</b></span>
+    <span>WhatsApp: (85) 9XXXX-XXXX</span>
+    <span>E-mail: seu-email@exemplo.com</span>
+  </div>
+</div></section>
+
+<footer><div class="in">Atendimento por WhatsApp com triagem por IA para clínicas · Fortaleza, CE. A IA faz triagem e não substitui avaliação médica.</div></footer>
+
+</body>
+</html>
