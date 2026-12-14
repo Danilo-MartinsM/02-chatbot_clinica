@@ -44,6 +44,11 @@ Roda **160 testes** em ~15 segundos (com o Docker ligado). Eles usam um banco SE
 o seu banco de desenvolvimento não é tocado. A IA fica em modo falso e nada é enviado ao WhatsApp.
 Rode sempre depois de mexer no código: se algo quebrou, aparece ✖ com o nome do teste.
 
+**No GitHub também:** a cada `git push`, o GitHub roda os mesmos testes sozinho
+(arquivo `.github/workflows/testes.yml`, com um PostgreSQL só para o teste). Veja na aba
+**Actions** do repositório ou no símbolo ao lado do commit: ✔ verde = pode subir para o servidor;
+✖ vermelho = clique nele para ver qual teste quebrou e **não** atualize o servidor com essa versão.
+
 ### Primeira vez num computador novo
 ```bash
 npm install

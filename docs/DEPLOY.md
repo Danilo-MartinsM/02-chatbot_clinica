@@ -250,6 +250,11 @@ bash scripts/agendar-backup.sh
 Ele instala o que falta, **cria a senha de backup e mostra na tela uma vez só**, agenda o backup
 para todo dia às 3h e já faz o primeiro.
 
+> **Entrou com um usuário que não é o root** (ex.: `ubuntu`, como na Oracle Cloud)? Rode com `sudo`:
+> `sudo bash scripts/agendar-backup.sh` (e `sudo bash scripts/backup-producao.sh` para um backup à mão).
+> O backup precisa ser do root: a senha fica em `/root/.backup-senha` e o agendamento vai para o
+> crontab do root. Para conferir o agendamento: `sudo crontab -l`.
+
 > **Copie a senha de backup para o gerenciador de senhas da clínica, FORA do servidor.**
 > Se o servidor sumir e ninguém tiver a senha, os backups **não abrem** — nem para você.
 

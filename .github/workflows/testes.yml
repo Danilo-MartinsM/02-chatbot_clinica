@@ -1,0 +1,61 @@
+# ============================================================
+# Testes automáticos no GitHub (GitHub Actions).
+#
+# A cada "push" (e a cada pull request), o GitHub liga um computador na nuvem,
+# baixa o código, sobe um PostgreSQL só para o teste e roda "npm test".
+# Resultado: um ✔ verde (tudo certo) ou um ✖ vermelho (algo quebrou) ao lado do commit,
+# na aba "Actions" do repositório. Se ficar vermelho, NÃO suba essa versão para o servidor.
+#
+# Nada secreto é usado aqui: os testes leem o .env.teste (valores de mentira),
+# a IA fica em modo falso e nada é enviado ao WhatsApp.
+# ============================================================
+name: Testes
+
+on:
+  push:
+  pull_request:
+
+# Se você der dois pushes seguidos, cancela a rodada antiga e fica só com a mais nova
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # "Serviço" = uma caixa do Docker que fica ligada durante o teste.
+    # Mesmo banco da produção (postgres:17), com usuário/senha/porta iguais aos do .env.teste
+    # (porta 5433 do computador → 5432 dentro da caixa).
+    services:
+      banco:
+        image: postgres:17
+        env:
+          POSTGRES_USER: clinica
+          POSTGRES_PASSWORD: clinica
+          POSTGRES_DB: clinica_teste
+        ports:
+          - 5433:5432
+        # Só começa os testes quando o banco responder "estou pronto"
+        options: >-
+          --health-cmd "pg_isready -U clinica -d clinica_teste"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v5
+
+      - name: Instalar o Node 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm # guarda os pacotes baixados: as próximas rodadas ficam mais rápidas
+
+      - name: Instalar as dependências (exatamente as do package-lock.json)
+        run: npm ci
+
+      - name: Rodar os testes
+        run: npm test

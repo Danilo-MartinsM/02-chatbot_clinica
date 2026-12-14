@@ -17,3 +17,6 @@ MENTORIA.md
 
 uploads/
 uploads-teste/
+
+# Backups do servidor (criptografados, mas são dados de saúde: nunca no git nem na imagem)
+backups/

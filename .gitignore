@@ -20,3 +20,6 @@ config/informacoes-clinica.txt
 public/favicon.png
 public/favicon-32.png
 public/apple-touch-icon.png
+
+# Backups do servidor (criptografados, mas são dados de saúde: nunca no git nem na imagem)
+backups/
