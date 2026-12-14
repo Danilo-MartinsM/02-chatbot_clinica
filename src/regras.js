@@ -18,6 +18,15 @@ const PALAVRAS_URGENCIA = [
   "desmai", "convuls", "sangramento", "sangrando", "inconsciente", "nao acorda",
   "engasg", "avc", "infarto", "parada cardiaca",
 ];
+// Frases que só são urgência com DUAS partes juntas: "oxigênio" + "acabando".
+// (Só "oxigênio" não: "quero trocar o horário da entrega do oxigênio" não é urgente.)
+// Vieram do teste no ar de 14/12: "O oxigênio do meu pai está acabando" não virou urgência.
+// "acab" pega acabou, acabando, acabar... Febre de 38 ficou de fora: a clínica decide (pergunta 9).
+const URGENCIA_COMBINADA = [
+  /oxigenio.*(acab|terminando|termin|sem |falt|vazio|nao tem)|(acab|termin|falt|sem ).*oxigenio/,
+  /febre (alta|muito alta|de (39|40|41))|\b(39|40|41)([.,]\d)? ?(graus|°|º)/,
+];
+
 // Também quem NÃO GOSTOU de falar com a IA ("não quero falar com robô", "você não entende"):
 // passa direto para uma atendente.
 const PALAVRAS_HUMANO = [
@@ -48,7 +57,7 @@ export function contarRepeticoes(nova, anteriores) {
 export function detectarSinais(texto) {
   const t = normalizar(texto);
   return {
-    urgente: PALAVRAS_URGENCIA.some((p) => t.includes(p)),
+    urgente: PALAVRAS_URGENCIA.some((p) => t.includes(p)) || URGENCIA_COMBINADA.some((r) => r.test(t)),
     pediuHumano: PALAVRAS_HUMANO.some((p) => t.includes(p)),
   };
 }

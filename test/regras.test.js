@@ -31,6 +31,12 @@ test("URGÊNCIA: frases de risco disparam urgência, mesmo com maiúsculas e ace
     "ele não está respirando direito",
     "dor no peito forte",
     "está sangrando muito",
+    "O oxigênio do meu pai está acabando",
+    "acabou o oxigênio da minha mãe",
+    "ele está sem oxigênio em casa",
+    "minha avó está com febre alta",
+    "febre de 39 desde ontem",
+    "está com 39,5 graus de febre",
   ];
   for (const frase of frases) {
     assert.equal(detectarSinais(frase).urgente, true, `deveria ser urgente: "${frase}"`);
@@ -42,6 +48,9 @@ test("URGÊNCIA: mensagens comuns NÃO disparam urgência", () => {
     "oi, boa tarde",
     "queria saber o horário da fisioterapia",
     "minha mãe está respirando bem hoje",
+    "queria trocar o horário da entrega do oxigênio",
+    "a febre passou, está com 36 graus",
+    "minha avó está com febre de 38 graus",
   ];
   for (const frase of frases) {
     assert.equal(detectarSinais(frase).urgente, false, `não deveria ser urgente: "${frase}"`);
