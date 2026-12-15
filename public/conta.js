@@ -142,70 +142,11 @@ async function carregarAtendentes() {
       });
       acoes.appendChild(botaoAtivo);
 
-      // Tornar admin / tirar admin
-      const botaoAdmin = criarElemento("button", "botao", pessoa.admin ? "Tirar admin" : "Tornar admin");
-      botaoAdmin.addEventListener("click", async () => {
-        const ok = await confirmar({
-          titulo: pessoa.admin ? `Tirar o acesso de admin de ${pessoa.nome}?` : `Tornar ${pessoa.nome} admin?`,
-          mensagem: pessoa.admin
-            ? "Ela continua atendendo, mas não gerencia mais contas, respostas, horário e LGPD."
-            : "Ela poderá criar e desativar contas, redefinir senhas, ver o registro de acesso e apagar dados de contatos.",
-          textoBotao: pessoa.admin ? "Tirar admin" : "Tornar admin",
-        });
-        if (!ok) return;
-        await acao(
-          () => api(`/api/admin/atendentes/${pessoa.id}`, { method: "PATCH", corpo: { admin: !pessoa.admin } }),
-          pessoa.admin ? `${pessoa.nome} não é mais admin.` : `${pessoa.nome} agora é admin.`
-        );
-      });
-      acoes.appendChild(botaoAdmin);
-
-      // Mudar de setor (só faz sentido se existir mais de um)
-      if (setores.length > 1) {
-        const botaoSetor = criarElemento("button", "botao", "Mudar setor");
-        botaoSetor.addEventListener("click", async () => {
-          const escolha = await escolherOpcao({
-            titulo: `Mudar ${pessoa.nome} de setor`,
-            mensagem: "Ela passa a ver só as conversas do setor novo. O login aberto agora é encerrado " +
-              "(ela entra de novo). Se estiver atendendo alguém, devolva ou encerre antes.",
-            opcoes: setores
-              .filter((s) => s.id !== pessoa.setorId)
-              .map((s) => ({ valor: s.id, texto: s.nome })),
-            textoBotao: "Mudar setor",
-          });
-          if (!escolha) return;
-          const destino = setores.find((s) => String(s.id) === escolha.opcao)?.nome;
-          await acao(
-            () => api(`/api/admin/atendentes/${pessoa.id}`, {
-              method: "PATCH",
-              corpo: { setorId: Number(escolha.opcao) },
-            }),
-            `${pessoa.nome} agora é do setor ${destino}.`
-          );
-          await carregarSetores(); // a contagem de atendentes por setor mudou
-        });
-        acoes.appendChild(botaoSetor);
-      }
     }
-    // Nova senha provisória (para quem esqueceu)
-    const botaoSenha = criarElemento("button", "botao", "Nova senha");
-    botaoSenha.addEventListener("click", async () => {
-      const senha = await pedirTexto({
-        titulo: `Nova senha provisória para ${pessoa.nome}`,
-        mensagem: "Passe esta senha para ela. No próximo acesso, ela vai precisar criar uma senha própria. " +
-          "O login aberto agora é encerrado.",
-        tipo: "password",
-        placeholder: "Mínimo 8 caracteres",
-        minimo: 8,
-        textoBotao: "Definir senha",
-      });
-      if (!senha) return;
-      await acao(
-        () => api(`/api/admin/atendentes/${pessoa.id}/senha`, { method: "POST", corpo: { senha } }),
-        `Senha provisória definida para ${pessoa.nome}.`
-      );
-    });
-    acoes.appendChild(botaoSenha);
+    // Editar: nome, setor, perfil e nova senha provisória, numa janela só (abrirEdicao, abaixo)
+    const botaoEditar = criarElemento("button", "botao", "Editar");
+    botaoEditar.addEventListener("click", () => abrirEdicao(pessoa));
+    acoes.appendChild(botaoEditar);
 
     linha.appendChild(acoes);
     corpo.appendChild(linha);
@@ -213,6 +154,116 @@ async function carregarAtendentes() {
 }
 
 ligarPaginacao("atendentes", carregarAtendentes);
+
+// ---------- Janela "Editar conta" ----------
+// Junta o que antes eram botões soltos em cada linha (tornar/tirar admin, mudar setor,
+// nova senha). Salvar manda só o que MUDOU: PATCH para nome/setor/perfil e, se a senha
+// foi preenchida, POST da senha provisória.
+const janelaEdicao = document.querySelector("#editar-conta");
+const formEdicao = document.querySelector("#form-editar-conta");
+const campoEdNome = document.querySelector("#editar-nome");
+const campoEdSetor = document.querySelector("#editar-setor");
+const campoEdPerfil = document.querySelector("#editar-perfil");
+const campoEdSenha = document.querySelector("#editar-senha");
+const erroEdicao = document.querySelector("#editar-erro");
+let pessoaEmEdicao = null;
+
+function abrirEdicao(pessoa) {
+  pessoaEmEdicao = pessoa;
+  const ehEu = pessoa.id === eu.id;
+  document.querySelector("#editar-titulo").textContent = `Editar ${pessoa.nome}`;
+  document.querySelector("#editar-usuario").textContent =
+    `Usuário: ${pessoa.usuario} · ${pessoa.ativo ? "Ativa" : "Desativada"}`;
+  campoEdNome.value = pessoa.nome;
+
+  // Setores: um <option> para cada (textContent: seguro)
+  campoEdSetor.innerHTML = "";
+  for (const setor of setores) {
+    const opcao = document.createElement("option");
+    opcao.value = setor.id;
+    opcao.textContent = setor.nome;
+    campoEdSetor.appendChild(opcao);
+  }
+  campoEdSetor.value = pessoa.setorId;
+  campoEdPerfil.value = pessoa.admin ? "admin" : "atendente";
+  campoEdSenha.value = "";
+
+  // Na própria conta: setor e perfil travados (o servidor também não deixa tirar o próprio admin)
+  campoEdSetor.disabled = ehEu;
+  campoEdPerfil.disabled = ehEu;
+  document.querySelector("#editar-eu-ajuda").hidden = !ehEu;
+  erroEdicao.hidden = true;
+  mostrarAjudasEdicao();
+  janelaEdicao.showModal();
+  campoEdNome.focus();
+}
+
+// As explicações aparecem só quando a pessoa muda o setor ou o perfil
+function mostrarAjudasEdicao() {
+  const pessoa = pessoaEmEdicao;
+  document.querySelector("#editar-setor-ajuda").hidden = Number(campoEdSetor.value) === pessoa.setorId;
+  const virouAdmin = campoEdPerfil.value === "admin";
+  const ajudaPerfil = document.querySelector("#editar-perfil-ajuda");
+  ajudaPerfil.hidden = virouAdmin === pessoa.admin;
+  ajudaPerfil.textContent = virouAdmin
+    ? "Como admin, ela poderá criar e desativar contas, redefinir senhas, ver o registro de acesso e apagar dados de contatos."
+    : "Ela continua atendendo, mas não gerencia mais contas, respostas, horário e LGPD.";
+}
+campoEdSetor.addEventListener("change", mostrarAjudasEdicao);
+campoEdPerfil.addEventListener("change", mostrarAjudasEdicao);
+
+document.querySelector("#editar-cancelar").addEventListener("click", () => janelaEdicao.close());
+// Clicar no fundo escuro fora da caixa também fecha (Esc o <dialog> já fecha sozinho)
+janelaEdicao.addEventListener("click", (evento) => {
+  if (evento.target === janelaEdicao) janelaEdicao.close();
+});
+
+formEdicao.addEventListener("submit", async (evento) => {
+  evento.preventDefault(); // não fecha ainda: só fecha se der tudo certo
+  const pessoa = pessoaEmEdicao;
+  const senha = campoEdSenha.value;
+  if (senha && senha.length < 8) {
+    erroEdicao.textContent = "A senha provisória precisa ter no mínimo 8 caracteres.";
+    erroEdicao.hidden = false;
+    return campoEdSenha.focus();
+  }
+
+  // Só o que mudou
+  const corpo = {};
+  const nome = campoEdNome.value.trim();
+  if (nome && nome !== pessoa.nome) corpo.nome = nome;
+  if (!campoEdSetor.disabled && Number(campoEdSetor.value) !== pessoa.setorId) corpo.setorId = Number(campoEdSetor.value);
+  const admin = campoEdPerfil.value === "admin";
+  if (!campoEdPerfil.disabled && admin !== pessoa.admin) corpo.admin = admin;
+
+  if (!Object.keys(corpo).length && !senha) {
+    janelaEdicao.close(); // nada mudou
+    return;
+  }
+
+  const botaoSalvar = document.querySelector("#editar-salvar");
+  botaoSalvar.disabled = true;
+  try {
+    if (Object.keys(corpo).length) {
+      await api(`/api/admin/atendentes/${pessoa.id}`, { method: "PATCH", corpo });
+    }
+    if (senha) {
+      await api(`/api/admin/atendentes/${pessoa.id}/senha`, { method: "POST", corpo: { senha } });
+    }
+    janelaEdicao.close();
+    mostrarToast(senha
+      ? `Alterações salvas. Passe a senha provisória para ${nome || pessoa.nome}.`
+      : `Alterações salvas para ${nome || pessoa.nome}.`);
+    if ("setorId" in corpo) await carregarSetores(); // a contagem de atendentes por setor mudou
+    await carregarAtendentes();
+  } catch (erro) {
+    // Ex.: "está com 2 conversas em atendimento" — mostra na própria janela, sem fechar
+    erroEdicao.textContent = erro.message;
+    erroEdicao.hidden = false;
+  } finally {
+    botaoSalvar.disabled = false;
+  }
+});
 
 // Roda uma ação, mostra um toast de sucesso ou de erro, e recarrega a tabela
 // (na MESMA página: a pessoa continua onde estava)

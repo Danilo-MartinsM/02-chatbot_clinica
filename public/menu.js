@@ -333,6 +333,15 @@
 
   // ---------- Sair (vale em todas as páginas) ----------
   sair.addEventListener("click", async () => {
+    // Pede confirmação (janela do ui.js). Sem o ui.js na página, sai direto.
+    if (typeof confirmar === "function") {
+      const ok = await confirmar({
+        titulo: "Sair do painel?",
+        mensagem: "Você sai de todos os aparelhos onde estiver conectada e precisa entrar de novo com usuário e senha.",
+        textoBotao: "Sair",
+      });
+      if (!ok) return;
+    }
     try {
       await fetch("/api/logout", { method: "POST" });
     } finally {

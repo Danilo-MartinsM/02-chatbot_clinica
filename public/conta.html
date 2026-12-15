@@ -94,6 +94,53 @@
         </nav>
       </section>
 
+      <!-- ---------- Janela "Editar" de uma conta (só admin) ----------
+           Abre pelo botão "Editar" da tabela Contas (conta.js → abrirEdicao).
+           Junta numa caixa só o que antes eram 3 botões em cada linha:
+           tornar/tirar admin, mudar de setor e nova senha provisória. -->
+      <dialog class="modal modal--formulario" id="editar-conta" aria-labelledby="editar-titulo">
+        <form class="modal__caixa" id="form-editar-conta" method="dialog">
+          <h2 class="modal__titulo" id="editar-titulo">Editar conta</h2>
+          <p class="modal__mensagem modal__mensagem--suave" id="editar-usuario"></p>
+
+          <label for="editar-nome">Nome</label>
+          <input class="login__campo" id="editar-nome" maxlength="80" required />
+
+          <label for="editar-setor">Setor</label>
+          <select class="login__campo" id="editar-setor"></select>
+          <p class="modal__ajuda" id="editar-setor-ajuda" hidden>
+            Ela passa a ver só as conversas do setor novo e precisa entrar de novo.
+            Se estiver atendendo alguém, devolva ou encerre as conversas antes.
+          </p>
+
+          <label for="editar-perfil">Perfil</label>
+          <select class="login__campo" id="editar-perfil">
+            <option value="atendente">Atendente</option>
+            <option value="admin">Admin</option>
+          </select>
+          <p class="modal__ajuda" id="editar-perfil-ajuda" hidden></p>
+          <p class="modal__ajuda" id="editar-eu-ajuda" hidden>
+            Na sua própria conta, setor e perfil ficam travados (para você não perder o acesso sem querer).
+          </p>
+
+          <div class="modal__grupo">
+            <label for="editar-senha">Nova senha provisória (opcional)</label>
+            <input class="login__campo" id="editar-senha" type="password" autocomplete="new-password"
+              placeholder="Deixe vazio para não mudar" />
+            <p class="modal__ajuda">
+              Para quem esqueceu a senha. Mínimo 8 caracteres. No próximo acesso ela cria uma senha própria,
+              e o login aberto agora é encerrado.
+            </p>
+          </div>
+
+          <p class="modal__erro" id="editar-erro" hidden></p>
+          <div class="modal__botoes">
+            <button class="botao" type="button" id="editar-cancelar">Cancelar</button>
+            <button class="botao botao--principal" type="submit" id="editar-salvar">Salvar</button>
+          </div>
+        </form>
+      </dialog>
+
       <!-- ---------- Setores (só admin) ---------- -->
       <section class="cartao" id="secao-setores" data-secao="setores" data-titulo-secao="Setores" hidden>
         <h2>Setores</h2>

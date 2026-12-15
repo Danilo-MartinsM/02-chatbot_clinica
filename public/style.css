@@ -1508,6 +1508,39 @@ textarea.login__campo {
   margin-top: 4px;
 }
 
+/* Janela com formulário (ex.: "Editar conta" na Equipe): rótulos colados no campo de baixo */
+.modal--formulario .modal__caixa {
+  gap: 6px;
+}
+
+.modal--formulario label {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.modal__mensagem--suave {
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+
+.modal__ajuda {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--texto-suave);
+}
+
+/* Bloco separado por uma linha (ex.: a senha, que é opcional) */
+.modal__grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 4px;
+  border-top: 1px solid var(--borda);
+}
+
 /* Botão de confirmar em ação perigosa: vermelho cheio */
 .botao--perigo-cheio {
   border-color: var(--cor-urgente);
