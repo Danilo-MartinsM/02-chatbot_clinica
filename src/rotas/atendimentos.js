@@ -39,6 +39,7 @@ import {
   atualizarResumo,
 } from "../conversa.js";
 import { TAMANHO_MAXIMO } from "../anexos.js";
+import { AVISO_NA_FILA_INICIO } from "../regras.js";
 import { recursos } from "../envio.js";
 import { permissoes } from "./mensagens.js";
 import { registrar, registrarVisualizacao } from "../registro.js";
@@ -72,7 +73,9 @@ const INCLUIR_NA_LISTA = {
   // Retorno: quem atendeu a conversa anterior (o item mostra "retorno · era com Juliana")
   retornoDe: { select: { atendente: { select: { nome: true } } } },
   mensagens: {
-    where: { remetente: { not: "SISTEMA" } },
+    // Também fica de fora o aviso automático "Recebi sua mensagem 👍" da fila (conversa.js →
+    // responderNaFila): a prévia continua mostrando o que o CONTATO escreveu.
+    where: { remetente: { not: "SISTEMA" }, NOT: { remetente: "IA", texto: { startsWith: AVISO_NA_FILA_INICIO } } },
     orderBy: { enviadaEm: "desc" },
     take: 1,
     select: {

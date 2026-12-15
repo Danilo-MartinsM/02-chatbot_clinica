@@ -27,6 +27,27 @@ const URGENCIA_COMBINADA = [
   /febre (alta|muito alta|de (39|40|41))|\b(39|40|41)([.,]\d)? ?(graus|°|º)/,
 ];
 
+// PEDIDO DE URGÊNCIA "GENÉRICO": a pessoa diz que é urgente, mas não diz O QUE está acontecendo
+// ("é urgente", "socorro", "preciso de ajuda rápido"). Isso SOZINHO não dispara o aviso do SAMU
+// (seria alarme falso: "é urgente, preciso da receita"), mas também não pode virar "qual é o seu
+// nome?". A IA pergunta primeiro O QUE está acontecendo (veja conversa.js → responderComIA).
+// O aviso do 192 continua só com sinal clínico de verdade (as listas de cima).
+const PEDIDO_URGENTE = [
+  /\burgen(te|tes|cia|tissimo|temente)\b/, /\bsocorr/, /\bemergencia\b/, /\bacud(a|am)\b/,
+  /\bajuda (rapido|rapida|logo|agora|urgente|pelo amor de deus)\b/, /\bpelo amor de deus\b/,
+  /\b(rapido|rapida),? por favor\b/, /\b(e|eh) grave\b/,
+];
+// Palavras que podem vir JUNTO do pedido genérico sem dizer o que acontece
+// ("por favor, é urgente!!", "socorro, preciso de ajuda"). Se sobrar outra coisa
+// ("é urgente, minha mãe caiu"), a mensagem já conta o que acontece: quem responde é a IA.
+const ENCHIMENTO_DO_PEDIDO = [
+  "preciso de ajuda", "preciso", "ajuda", "ajudem", "ajude", "me ajuda", "me ajudem", "alguem",
+  "por favor", "pfv", "pf", "pfvr", "rapido", "rapida", "agora", "logo", "muito", "mto", "mt",
+  "e", "eh", "e uma", "uma", "um", "caso", "situacao", "aqui", "me", "pra", "para", "de", "com",
+  "oi", "ola", "bom dia", "boa tarde", "boa noite", "gente", "moca", "moco", "pelo amor de deus",
+  "atende", "responde", "responda", "respondam", "urgentemente", "serio", "isso", "o", "a",
+];
+
 // Também quem NÃO GOSTOU de falar com a IA ("não quero falar com robô", "você não entende"):
 // passa direto para uma atendente.
 const PALAVRAS_HUMANO = [
@@ -54,13 +75,63 @@ export function contarRepeticoes(nova, anteriores) {
 
 // Procura palavras de urgência ("falta de ar") e de pedido de atendente ("quero falar com alguém")
 // no texto, sem diferenciar maiúsculas e acentos. É a 2ª camada de segurança, além da IA.
+//   urgente        = sinal clínico de verdade: dispara o aviso do SAMU (192) e o alarme do painel
+//   pedidoUrgente  = disse que é urgente SEM sinal clínico ("socorro!"): a IA pergunta o que houve
+//   soPedidoUrgente = e a mensagem é SÓ isso ("é urgente!!", "socorro, preciso de ajuda")
+//   pediuHumano    = quer falar com uma pessoa
 export function detectarSinais(texto) {
-  const t = normalizar(texto);
+  const t = normalizar(String(texto ?? ""));
+  const urgente = PALAVRAS_URGENCIA.some((p) => t.includes(p)) || URGENCIA_COMBINADA.some((r) => r.test(t));
+  const pedidoUrgente = !urgente && PEDIDO_URGENTE.some((r) => r.test(t));
   return {
-    urgente: PALAVRAS_URGENCIA.some((p) => t.includes(p)) || URGENCIA_COMBINADA.some((r) => r.test(t)),
+    urgente,
+    pedidoUrgente,
+    soPedidoUrgente: pedidoUrgente && soPedidoGenerico(t),
     pediuHumano: PALAVRAS_HUMANO.some((p) => t.includes(p)),
   };
 }
+
+// A mensagem (já normalizada) é SÓ o pedido genérico? Tira emojis/pontuação, os pedidos de
+// urgência e as palavras de enchimento: se não sobrar nada, a pessoa ainda não disse o que houve.
+const PADRAO_PEDIDO = new RegExp(PEDIDO_URGENTE.map((r) => r.source).join("|"), "g");
+const PADRAO_ENCHIMENTO_PEDIDO = new RegExp(
+  `\\b(?:${[...ENCHIMENTO_DO_PEDIDO].sort((a, b) => b.length - a.length).join("|")})\\b`, // frases maiores antes
+  "g"
+);
+function soPedidoGenerico(t) {
+  if (t.length > 120) return false; // mensagem comprida = já está contando alguma coisa
+  return (
+    t
+      .replace(/[^\p{L}\p{N}\s]/gu, " ") // tira emoji e pontuação ("!!!", "🙏")
+      .replace(PADRAO_PEDIDO, " ")
+      .replace(PADRAO_ENCHIMENTO_PEDIDO, " ")
+      .trim() === ""
+  );
+}
+
+// ---------- Mensagens automáticas enquanto a conversa espera na fila ("Aguardando") ----------
+// O contato escreve de novo enquanto espera: ele recebe UMA resposta curta, para não ficar
+// falando sozinho. Mas não a cada mensagem: no máximo uma a cada MINUTOS_ENTRE_AVISOS_NA_FILA
+// (FILA_MINUTOS_ENTRE_AVISOS no .env; 0 desliga). Cortesias ("ok", "obrigada", 👍) não recebem nada.
+// O começo do texto é fixo (AVISO_NA_FILA_INICIO): é por ele que o servidor reconhece um aviso
+// já mandado (para não repetir) e que a lista do painel mostra a mensagem do CONTATO na prévia.
+export const AVISO_NA_FILA_INICIO = "Recebi sua mensagem 👍";
+export const AVISO_NA_FILA = `${AVISO_NA_FILA_INICIO} Ela já está com a nossa equipe, e uma atendente responde por aqui assim que possível.`;
+export function minutosEntreAvisosNaFila(valor = process.env.FILA_MINUTOS_ENTRE_AVISOS) {
+  const n = Number(valor);
+  return valor === undefined || valor === "" || !Number.isFinite(n) || n < 0 ? 10 : n; // padrão: 10 minutos
+}
+
+// Resposta fixa ao pedido de urgência genérico (sem chamar a IA: tem que ser rápida e sempre igual).
+// Cita o 192 só como "se for grave": o aviso de urgência de verdade (alarme no painel) depende
+// do que a pessoa contar na próxima mensagem.
+export const PERGUNTA_URGENCIA =
+  "Entendi, estou aqui para ajudar. Me conta em poucas palavras: o que está acontecendo agora? " +
+  "Se alguém estiver com falta de ar, desmaiado ou sem responder, ligue AGORA para o SAMU (192).";
+// A pessoa repetiu "socorro" sem contar o que houve, mesmo depois da pergunta: não insiste,
+// chama uma atendente (que lê a conversa e liga, se precisar).
+export const URGENCIA_SEM_DETALHE =
+  "Vou chamar uma atendente agora mesmo para falar com você. Se for grave, ligue para o SAMU (192).";
 
 // Junta os dados antigos com os novos. Um campo novo VAZIO não apaga o antigo.
 export function juntarDados(antigos, novos) {

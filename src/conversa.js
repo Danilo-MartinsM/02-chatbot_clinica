@@ -10,6 +10,8 @@
 //  4. salva a Mensagem
 //  5. se ainda está com a IA: pergunta à IA, salva a resposta e os dados,
 //     envia pelo WhatsApp e, se terminou, manda para "Aguardando"
+//     (se está em "Aguardando": uma resposta curta "recebi", sem repetir a cada mensagem,
+//      e a urgência continua valendo: veja responderNaFila)
 //  6. avisa o painel em tempo real
 // ============================================================
 import { prisma } from "./db.js";
@@ -31,6 +33,11 @@ import {
   AGRADECIMENTO_AVALIACAO,
   HORAS_PARA_AVALIAR,
   ehSoCortesia,
+  AVISO_NA_FILA,
+  AVISO_NA_FILA_INICIO,
+  minutosEntreAvisosNaFila,
+  PERGUNTA_URGENCIA,
+  URGENCIA_SEM_DETALHE,
 } from "./regras.js";
 
 // Mandado UMA vez, no começo de cada atendimento (LGPD + como pedir humano).
@@ -184,6 +191,11 @@ async function processarMensagem({
       ...camposAnexo,
     },
   });
+  // Na fila e escreveu um sinal de urgência ("ela desmaiou")? A conversa vira URGENTE agora,
+  // antes dos avisos abaixo (assim o aviso do painel já sai como urgente).
+  const ficouUrgente = !ehNovo && atendimento.status === "AGUARDANDO" && urgenteAgora && !atendimento.urgente;
+  if (ficouUrgente) atendimento = await marcarUrgenteNaFila(atendimento);
+
   // Mais uma mensagem que ninguém abriu: a bolinha verde da lista sobe 1.
   // "increment" soma no próprio banco (seguro mesmo com duas mensagens chegando juntas).
   await prisma.atendimento.update({
@@ -208,7 +220,71 @@ async function processarMensagem({
     await responderComIA(atendimento.id, ehNovo);
   } else if (ehNovo && retornoDe) {
     await avisarRetorno(atendimento.id);
+  } else if (atendimento.status === "AGUARDANDO") {
+    await responderNaFila(atendimento, { urgenteAgora, ficouUrgente, cortesia: soCortesia(texto, camposAnexo) });
   }
+}
+
+// ============================================================
+// O contato escreve de novo enquanto espera na fila ("Aguardando")
+// ============================================================
+// Antes, ele não recebia nada e ficava sem saber se a mensagem chegou. Agora:
+//   - urgência ("ela desmaiou"): a orientação do SAMU sai na hora e o painel toca o alarme
+//     (sem repetir o 192 se ele já foi mandado nos últimos minutos)
+//   - "ok", "obrigada", 👍: nada (não precisa de resposta)
+//   - qualquer outra coisa: "Recebi sua mensagem 👍 ..." no máximo UMA vez a cada X minutos
+//     (regras.js → minutosEntreAvisosNaFila; 0 desliga). Fora do horário, o aviso diz isso.
+// A IA continua quieta: quem responde o assunto é a atendente.
+async function responderNaFila({ id }, { urgenteAgora, ficouUrgente, cortesia }) {
+  // Relê com o contato e os setores (o envio precisa do telefone e do número de entrada)
+  const atendimento = await prisma.atendimento.findUnique({
+    where: { id },
+    include: { contato: true, setor: true, setorEntrada: true },
+  });
+  const minutos = minutosEntreAvisosNaFila();
+  const desde = new Date(Date.now() - minutos * 60 * 1000);
+  // Uma mensagem automática parecida já saiu há pouco? (procura pelo começo do texto)
+  const jaMandou = (filtroTexto, depoisDe) =>
+    prisma.mensagem.findFirst({
+      where: { atendimentoId: atendimento.id, remetente: "IA", enviadaEm: { gte: depoisDe }, texto: filtroTexto },
+    });
+
+  let texto = null;
+  if (urgenteAgora) {
+    // O 192 já foi dito nos últimos minutos (pela IA ou aqui)? Não repete; o alarme toca do mesmo jeito.
+    if (!(await jaMandou({ contains: "192" }, desde))) texto = ORIENTACAO_URGENCIA;
+  } else if (!cortesia && minutos > 0) {
+    // Conta só os avisos mandados DEPOIS que a conversa entrou na fila (a fila pode ter recomeçado
+    // numa transferência)
+    const inicio = atendimento.aguardandoDesde && atendimento.aguardandoDesde > desde ? atendimento.aguardandoDesde : desde;
+    if (!(await jaMandou({ startsWith: AVISO_NA_FILA_INICIO }, inicio))) {
+      texto = dentroDoHorario(atendimento.setor)
+        ? AVISO_NA_FILA
+        : `${AVISO_NA_FILA_INICIO} ${atendimento.setor.mensagemForaHorario || MENSAGEM_FORA_HORARIO_PADRAO}`;
+    }
+  }
+
+  if (texto) {
+    const mensagem = await prisma.mensagem.create({ data: { atendimentoId: atendimento.id, remetente: "IA", texto } });
+    await enviarERegistrar(atendimento, mensagem, texto, { automatica: true, urgente: urgenteAgora });
+    emitir(atendimento.setorId, "atualizou", { atendimentoId: atendimento.id });
+  }
+  // Acabou de virar urgente: o painel toca o ALARME (o mesmo de quando chega urgente na fila)
+  if (ficouUrgente) emitir(atendimento.setorId, "nova_na_fila", { atendimentoId: atendimento.id, urgente: true });
+}
+
+// Marca a conversa da fila como URGENTE (sobe para o topo, selo vermelho) e deixa uma nota
+// interna para a equipe saber POR QUE ficou urgente depois da triagem.
+// A "triagem" (como a IA terminou) não muda: ela conta para as métricas da IA.
+async function marcarUrgenteNaFila(atendimento) {
+  await prisma.mensagem.create({
+    data: {
+      atendimentoId: atendimento.id,
+      remetente: "SISTEMA",
+      texto: "Ficou URGENTE: o contato escreveu um sinal de urgência enquanto esperava na fila.",
+    },
+  });
+  return prisma.atendimento.update({ where: { id: atendimento.id }, data: { urgente: true } });
 }
 
 // ============================================================
@@ -340,28 +416,36 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
 
   let ia;
   let iaFalhou = false; // para as métricas (triagem = ERRO_IA)
-  try {
-    // Junto vão o perfil que a IA já descobriu antes (contato.tipo: FAMILIAR/MEDICO/PACIENTE),
-    // para ela não mudar de ideia no meio da conversa, e o nome do perfil do WhatsApp
-    // (ex.: "Dr Danilo"), que é uma pista de quem está escrevendo.
-    ia = await perguntarIA(atendimento.mensagens, atendimento.dadosColetados, {
-      perfil: atendimento.contato.tipo,
-      nomePerfil: atendimento.contato.nomePerfil,
-    });
-  } catch (erro) {
-    iaFalhou = true;
-    // Se a IA falhar (sem internet, chave errada...), NÃO deixamos a pessoa sem resposta:
-    // passamos direto para uma atendente.
-    console.error("Erro na IA:", erro.message);
-    ia = {
-      resposta: "Desculpe, tive um problema aqui. Vou passar sua mensagem para uma atendente.",
-      urgente: false,
-      pediuHumano: false,
-      finalizado: true,
-      perfil: "",
-      resumo: "A IA teve um erro técnico. Leia a conversa.",
-      dados: {},
-    };
+  // "É urgente!", "socorro" SEM dizer o que houve: resposta fixa, sem esperar a IA
+  // (regras.js → PERGUNTA_URGENCIA). Pergunta O QUE está acontecendo, sem pedir nome.
+  const urgenciaGenerica = sinais.soPedidoUrgente ? respostaUrgenciaGenerica(atendimento.mensagens) : null;
+  if (urgenciaGenerica) {
+    ia = urgenciaGenerica;
+  } else {
+    try {
+      // Junto vão o perfil que a IA já descobriu antes (contato.tipo: FAMILIAR/MEDICO/PACIENTE),
+      // para ela não mudar de ideia no meio da conversa, e o nome do perfil do WhatsApp
+      // (ex.: "Dr Danilo"), que é uma pista de quem está escrevendo.
+      ia = await perguntarIA(atendimento.mensagens, atendimento.dadosColetados, {
+        perfil: atendimento.contato.tipo,
+        nomePerfil: atendimento.contato.nomePerfil,
+        pedidoUrgente: sinais.pedidoUrgente, // "é urgente, ...": a IA responde ao que houve antes de pedir nome
+      });
+    } catch (erro) {
+      iaFalhou = true;
+      // Se a IA falhar (sem internet, chave errada...), NÃO deixamos a pessoa sem resposta:
+      // passamos direto para uma atendente.
+      console.error("Erro na IA:", erro.message);
+      ia = {
+        resposta: "Desculpe, tive um problema aqui. Vou passar sua mensagem para uma atendente.",
+        urgente: false,
+        pediuHumano: false,
+        finalizado: true,
+        perfil: "",
+        resumo: "A IA teve um erro técnico. Leia a conversa.",
+        dados: {},
+      };
+    }
   }
 
   // Segurança em dobro: a IA OU a nossa lista de palavras podem marcar urgência.
@@ -390,7 +474,12 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
 
   let resposta = ia.resposta;
   if (urgente && !resposta.includes("192")) resposta = ORIENTACAO_URGENCIA + "\n\n" + resposta;
-  if (ehPrimeiraMensagem) resposta = avisoPrivacidade(atendimento.setor.nome) + "\n\n" + resposta;
+  // Na 1ª mensagem vai junto o aviso da LGPD. Num pedido de urgência, a pergunta vem PRIMEIRO
+  // (quem está aflito lê a primeira linha), e o aviso depois.
+  if (ehPrimeiraMensagem) {
+    const aviso = avisoPrivacidade(atendimento.setor.nome);
+    resposta = urgenciaGenerica ? resposta + "\n\n" + aviso : aviso + "\n\n" + resposta;
+  }
   // Passou para a fila FORA do horário? Avisa que a equipe responde depois
   // (na urgência a orientação do 192 já veio antes, e continua valendo).
   if (finalizado && !dentroDoHorario(atendimento.setor)) {
@@ -437,6 +526,25 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
   if (finalizado) {
     emitir(atendimento.setorId, "nova_na_fila", { atendimentoId, urgente: atendimento.urgente || urgente });
   }
+}
+
+// Resposta ao pedido de urgência genérico, no mesmo formato da IA (para seguir o mesmo caminho).
+//   1ª vez: pergunta o que está acontecendo (a conversa continua com a IA)
+//   já perguntou e a pessoa repetiu "socorro" sem detalhe: chama uma atendente (vai para a fila)
+// Não marca urgente: o alarme e o aviso do SAMU são só para sinal clínico (detectarSinais).
+function respostaUrgenciaGenerica(mensagens) {
+  const jaPerguntou = mensagens.some((m) => m.remetente === "IA" && m.texto.includes(PERGUNTA_URGENCIA));
+  return {
+    resposta: jaPerguntou ? URGENCIA_SEM_DETALHE : PERGUNTA_URGENCIA,
+    urgente: false,
+    pediuHumano: jaPerguntou,
+    finalizado: jaPerguntou,
+    perfil: "",
+    resumo: jaPerguntou
+      ? "Disse que é urgente/pediu socorro, mas não contou o que está acontecendo, mesmo depois de a IA perguntar. Fale com a pessoa logo."
+      : "",
+    dados: {},
+  };
 }
 
 // ============================================================

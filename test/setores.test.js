@@ -114,8 +114,15 @@ test("TRANSFERIR: mensagem nova do contato cai na MESMA conversa (agora no Finan
   });
 
   assert.equal(await prisma.atendimento.count(), 1); // não abriu outra conversa
-  const ultima = await prisma.mensagem.findFirst({ where: { atendimentoId: a.id }, orderBy: { id: "desc" } });
+  const ultima = await prisma.mensagem.findFirst({
+    where: { atendimentoId: a.id, remetente: "CONTATO" },
+    orderBy: { id: "desc" },
+  });
   assert.equal(ultima.texto, "Alguém aí?");
+  // Ela está na fila do Financeiro: recebe o aviso automático "Recebi sua mensagem 👍"
+  const resposta = await prisma.mensagem.findFirst({ where: { atendimentoId: a.id }, orderBy: { id: "desc" } });
+  assert.equal(resposta.remetente, "IA");
+  assert.match(resposta.texto, /^Recebi sua mensagem/);
 });
 
 test("TRANSFERIR: o simulador (celular do contato) não mostra a nota interna", async () => {

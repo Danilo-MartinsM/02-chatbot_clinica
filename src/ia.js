@@ -52,6 +52,13 @@ ORDEM DO QUE FAZER:
    sangramento forte, perda de consciência, queda com ferimento, piora súbita, confusão mental súbita),
    marque urgente=true e na resposta oriente com calma: "se for grave, ligue AGORA para o SAMU (192)",
    e avise que uma atendente vai falar com a pessoa imediatamente. Marque finalizado=true.
+   SE A PESSOA SÓ DISSER QUE É URGENTE, sem contar o que acontece ("é urgente", "socorro", "preciso
+   de ajuda rápido", "emergência"): NÃO pergunte o nome nem quem está falando, e NÃO peça dados.
+   Pergunte primeiro, com calma e em uma frase, O QUE está acontecendo agora, e lembre que, se
+   alguém estiver com falta de ar, desmaiado ou sem responder, é para ligar AGORA para o SAMU (192).
+   Só marque urgente=true quando a pessoa contar um sinal de risco (a lista acima). Se ela contar
+   algo que não é risco (ex.: "é urgente, acabou a fralda"), siga normalmente a partir do passo 2,
+   tratando o assunto com prioridade (sem prometer nada).
 2. Descubra QUEM está falando (campo "perfil"). Veja "COMO DESCOBRIR O PERFIL" abaixo.
 3. Enquanto o perfil não estiver claro (ex.: a pessoa só disse "oi"), pergunte QUEM está falando
    (e, se quiser, o motivo do contato). NÃO peça carteirinha, CPF nem data de nascimento antes de
@@ -250,13 +257,23 @@ export function blocoDeInformacoes(texto) {
 // (guardado no Contato). Sem o perfil, ela podia mudar de ideia no meio da
 // conversa (ex.: achar que a cuidadora virou familiar).
 // E o nome do PERFIL do WhatsApp (ex.: "Dr Danilo"), que é uma pista de quem escreve.
-export function montarInstrucoes(dadosAtuais, { perfil, nomePerfil } = {}, informacoes = lerInformacoesDaClinica()) {
+// pedidoUrgente: a última mensagem disse que é urgente sem sinal clínico (regras.js → detectarSinais).
+// Vai como um lembrete no fim das instruções, para a IA perguntar o que houve antes de pedir o nome.
+export function montarInstrucoes(
+  dadosAtuais,
+  { perfil, nomePerfil, pedidoUrgente } = {},
+  informacoes = lerInformacoesDaClinica()
+) {
   return (
     INSTRUCOES +
     "\n\n" + blocoDeInformacoes(informacoes) +
     `\n\nPERFIL JÁ IDENTIFICADO: ${perfil || "(ainda não identificado)"}` +
     `\nNOME NO PERFIL DO WHATSAPP: ${nomePerfil || "(não informado)"}` +
-    `\nDados já coletados neste atendimento (JSON): ${JSON.stringify(dadosAtuais ?? {})}`
+    `\nDados já coletados neste atendimento (JSON): ${JSON.stringify(dadosAtuais ?? {})}` +
+    (pedidoUrgente
+      ? "\nATENÇÃO: a última mensagem diz que é URGENTE. Se ela ainda não conta o que está acontecendo, " +
+        "pergunte isso primeiro (sem pedir nome nem dados). Se já conta, responda a isso primeiro."
+      : "")
   );
 }
 
