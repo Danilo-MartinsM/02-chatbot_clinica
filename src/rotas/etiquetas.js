@@ -24,7 +24,7 @@ import { conferirIds } from "./id-valido.js";
 export const CORES_ETIQUETA = ["verde", "azul", "roxo", "rosa", "vermelho", "laranja", "amarelo", "cinza"];
 
 // O formato que o painel recebe
-export const paraPainel = ({ id, nome, cor }) => ({ id, nome, cor });
+export const paraPainel = ({ id, nome, cor, setorId }) => ({ id, nome, cor, setorId });
 
 // Confere nome e cor. Devolve a mensagem de erro, ou null se estiver tudo certo.
 // (parcial = PATCH: só confere o que veio)
@@ -44,10 +44,11 @@ const nomeRepetido = (erro) => erro instanceof Prisma.PrismaClientKnownRequestEr
 // ---------- Leitura (todas as atendentes) ----------
 export const rotasEtiquetas = Router();
 
-// GET /api/etiquetas — as etiquetas do MEU setor (qualquer atendente lê)
+// GET /api/etiquetas — as etiquetas dos MEUS setores (qualquer atendente lê).
+// Cada uma vem com o setorId: o painel oferece só as do setor da conversa.
 rotasEtiquetas.get("/", async (req, res) => {
   const lista = await prisma.etiqueta.findMany({
-    where: { setorId: req.atendente.setorId },
+    where: { setorId: { in: req.atendente.setores } },
     orderBy: { nome: "asc" },
   });
   res.json(lista.map(paraPainel));

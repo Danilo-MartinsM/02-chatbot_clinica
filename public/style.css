@@ -1531,6 +1531,34 @@ textarea.login__campo {
   color: var(--texto-suave);
 }
 
+/* "Também atende em": uma caixinha de marcar por setor, lado a lado */
+.modal__setores {
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.modal__setores legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.modal__setores-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.modal__setores-lista label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 400;
+}
+
 /* Bloco separado por uma linha (ex.: a senha, que é opcional) */
 .modal__grupo {
   display: flex;
@@ -2026,14 +2054,79 @@ textarea.login__campo {
   color: var(--texto-suave);
 }
 
-.filtro-etiqueta__campo {
+/* Os filtros Setor e Etiqueta numa linha só, com a linha de baixo separando da lista */
+.filtros-lista {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-bottom: 1px solid var(--borda);
+}
+
+.filtros-lista:not(:has(> :not([hidden]))) {
+  display: none; /* os dois filtros escondidos: some também a linha */
+}
+
+/* Cada filtro divide a linha com o outro: rótulo + menu, sem quebrar em duas linhas */
+.filtros-lista .filtro-etiqueta {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 12px;
+  border-bottom: none;
+  font-size: 14px;
+}
+
+.filtros-lista .filtro-etiqueta + .filtro-etiqueta:not([hidden]) {
+  padding-left: 0;
+}
+
+.filtros-lista .filtro-etiqueta__campo {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Um filtro só (o caso de quem tem um setor): fica à direita, do tamanho de antes */
+.filtros-lista .filtro-etiqueta:only-child,
+.filtros-lista .filtro-etiqueta:has(+ [hidden]),
+.filtros-lista [hidden] + .filtro-etiqueta {
+  flex: 0 1 auto;
+}
+
+.filtros-lista .filtro-etiqueta:only-child .filtro-etiqueta__campo,
+.filtros-lista .filtro-etiqueta:has(+ [hidden]) .filtro-etiqueta__campo,
+.filtros-lista [hidden] + .filtro-etiqueta .filtro-etiqueta__campo {
   min-width: 160px;
+}
+
+.filtro-etiqueta__campo {
+  min-width: 140px;
   padding: 5px 8px;
   border: 1px solid var(--borda);
   border-radius: 6px;
   background: var(--superficie);
   color: var(--texto);
   font: inherit;
+}
+
+/* Nome do setor da conversa (só para quem atende em mais de um setor): na lista e no topo */
+.pilula-setor {
+  display: inline-block;
+  flex-shrink: 0;
+  max-width: 170px;
+  overflow: hidden;
+  padding: 1px 8px;
+  border: 1px solid var(--verde);
+  border-radius: 999px;
+  color: var(--verde-texto);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.conversa__info .pilula-setor {
+  margin-right: 6px;
 }
 
 /* Menu do botão "Etiquetas" (topo da conversa): uma caixinha flutuante embaixo do botão */

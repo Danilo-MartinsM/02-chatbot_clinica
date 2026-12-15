@@ -54,7 +54,8 @@ test("ETIQUETAS: admin cria (nome único, cor da paleta); atendente comum não c
 
   const r = await criar(juliana, { nome: " Orçamento ", cor: "azul" });
   assert.equal(r.status, 201);
-  assert.deepEqual(r.dados, { id: r.dados.id, nome: "Orçamento", cor: "azul" });
+  // setorId: o painel de quem atende em vários setores mostra só as do setor da conversa
+  assert.deepEqual(r.dados, { id: r.dados.id, nome: "Orçamento", cor: "azul", setorId: r.dados.setorId });
 
   assert.equal((await criar(juliana, { nome: "Orçamento", cor: "verde" })).status, 409); // repetido
   assert.equal((await criar(juliana, { nome: "Outra", cor: "fucsia" })).status, 400); // fora da paleta

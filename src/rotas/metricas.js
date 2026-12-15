@@ -51,11 +51,12 @@ async function periodoESetor(req, res) {
   }
   let setorId = req.atendente.setorId;
   if (req.query.setorId !== undefined) {
-    if (!req.atendente.admin) {
+    setorId = Number(req.query.setorId);
+    // Admin vê qualquer setor; os outros, só os setores em que atendem
+    if (!req.atendente.admin && !req.atendente.setores.includes(setorId)) {
       res.status(403).json({ erro: "Só administradores veem outros setores." });
       return null;
     }
-    setorId = Number(req.query.setorId);
   }
   const setor = Number.isInteger(setorId) ? await prisma.setor.findUnique({ where: { id: setorId } }) : null;
   if (!setor) {

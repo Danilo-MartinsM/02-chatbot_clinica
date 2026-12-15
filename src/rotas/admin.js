@@ -43,6 +43,8 @@ function semSenha(a) {
     precisaTrocarSenha: a.precisaTrocarSenha,
     setorId: a.setorId,
     setor: a.setor?.nome ?? null,
+    // Outros setores em que ela também atende (vazio = só o principal)
+    setoresExtras: (a.setoresExtras ?? []).map((x) => ({ id: x.id, nome: x.nome })),
   };
 }
 
@@ -73,7 +75,7 @@ rotasAdmin.get("/atendentes", async (req, res) => {
   const { pagina, totalPaginas, skip, take } = calcularPagina(req.query.pagina, total, ATENDENTES_POR_PAGINA);
 
   const lista = await prisma.atendente.findMany({
-    include: { setor: true },
+    include: { setor: true, setoresExtras: { orderBy: { id: "asc" } } },
     // Agrupadas por setor; dentro do setor, ativas primeiro e em ordem alfabética.
     // O id no fim desempata nomes iguais: sem isso, a mesma pessoa poderia
     // aparecer em duas páginas (ou em nenhuma).
@@ -123,12 +125,13 @@ rotasAdmin.post("/atendentes", async (req, res) => {
 });
 
 // PATCH /api/admin/atendentes/:id — muda nome, e-mail, setor, admin ou ativa/desativa.
+// setoresExtras: [ids] = os OUTROS setores em que ela também atende (troca a lista inteira).
 // Desativar ou tirar o admin derruba os logins dela na hora (sessaoVersao).
 rotasAdmin.patch("/atendentes/:id", async (req, res) => {
   const alvo = await buscarAtendente(req, res);
   if (!alvo) return;
   const ehEu = alvo.id === req.atendente.id;
-  const { nome, email, admin, ativo, setorId } = req.body ?? {};
+  const { nome, email, admin, ativo, setorId, setoresExtras } = req.body ?? {};
 
   if (ehEu && (admin === false || ativo === false)) {
     return res.status(400).json({ erro: "Você não pode tirar o seu próprio acesso." });
@@ -144,29 +147,53 @@ rotasAdmin.patch("/atendentes/:id", async (req, res) => {
     if (!ativo) dados.sessaoVersao = { increment: 1 };
   }
 
-  // Mudar de setor
+  // ---- Setores: o principal (setorId) e os extras (setoresExtras: [ids]) ----
+  // Os de antes e os de depois; se ela PERDER algum setor, não pode estar atendendo conversa dele
+  // (a conversa ficaria "presa" com uma pessoa que não enxerga mais aquele setor).
+  const atual = await prisma.atendente.findUnique({ where: { id: alvo.id }, include: { setoresExtras: true } });
+  const antes = [atual.setorId, ...atual.setoresExtras.map((x) => x.id)];
+  let principal = atual.setorId;
   if (setorId !== undefined && Number(setorId) !== alvo.setorId) {
     const setor = await setorValido(setorId, res);
     if (!setor) return;
-    // Se ela está atendendo alguém, a conversa ficaria "presa" com uma pessoa que não
-    // enxerga mais aquele setor. Por isso: devolva ou encerre antes.
-    const atendendo = await prisma.atendimento.count({
-      where: { atendenteId: alvo.id, status: "EM_ATENDIMENTO" },
-    });
-    if (atendendo > 0) {
-      return res.status(409).json({
-        erro: `${alvo.nome} está com ${atendendo} conversa(s) em atendimento. Devolva ou encerre antes de mudar o setor.`,
-      });
-    }
+    principal = setor.id;
     dados.setorId = setor.id;
-    // Derruba o login: o painel aberto ainda está "ouvindo" o setor antigo (tempo real)
+  }
+  let extras = atual.setoresExtras.map((x) => x.id);
+  if (setoresExtras !== undefined) {
+    if (!Array.isArray(setoresExtras) || setoresExtras.length > 50) {
+      return res.status(400).json({ erro: "Setores extras: mande uma lista de ids." });
+    }
+    extras = [...new Set(setoresExtras.map(Number))];
+    const existem = extras.every(Number.isInteger) ? await prisma.setor.count({ where: { id: { in: extras } } }) : -1;
+    if (existem !== extras.length) {
+      return res.status(400).json({ erro: "Algum dos setores escolhidos não existe." });
+    }
+  }
+  extras = extras.filter((id) => id !== principal); // o principal não se repete nos extras
+  const depois = [principal, ...extras];
+  const mudouSetores = antes.length !== depois.length || antes.some((id) => !depois.includes(id));
+  if (mudouSetores) {
+    const perdidos = antes.filter((id) => !depois.includes(id));
+    if (perdidos.length) {
+      const atendendo = await prisma.atendimento.count({
+        where: { atendenteId: alvo.id, status: "EM_ATENDIMENTO", setorId: { in: perdidos } },
+      });
+      if (atendendo > 0) {
+        return res.status(409).json({
+          erro: `${alvo.nome} está com ${atendendo} conversa(s) em atendimento num setor que ela vai perder. Devolva ou encerre antes.`,
+        });
+      }
+    }
+    dados.setoresExtras = { set: extras.map((id) => ({ id })) };
+    // Derruba o login: o painel aberto ainda está "ouvindo" os setores antigos (tempo real)
     dados.sessaoVersao = { increment: 1 };
   }
 
   const atualizado = await prisma.atendente.update({
     where: { id: alvo.id },
     data: dados,
-    include: { setor: true },
+    include: { setor: true, setoresExtras: { orderBy: { id: "asc" } } },
   });
   // Login derrubado: fecha também o "tempo real" que o painel dela já tinha aberto
   if (dados.sessaoVersao) desconectarAtendente(alvo.id);
@@ -201,7 +228,7 @@ rotasAdmin.post("/atendentes/:id/senha", async (req, res) => {
 async function contatoDoSetor(req, res) {
   const id = Number(req.params.id);
   const existe = await prisma.atendimento.findFirst({
-    where: { contatoId: id, setorId: req.atendente.setorId },
+    where: { contatoId: id, setorId: { in: req.atendente.setores } },
   });
   if (!existe) res.status(404).json({ erro: "Contato não encontrado." });
   return existe ? id : null;
@@ -231,7 +258,7 @@ rotasAdmin.delete("/contatos/:id", async (req, res) => {
   await registrar(req.atendente.id, "apagou_dados_contato", {
     detalhe: `${resultado.atendimentos} atendimento(s), ${resultado.mensagens} mensagem(ns), ${resultado.pacientes} paciente(s)`,
   });
-  emitir(req.atendente.setorId, "atualizou", {});
+  for (const setorId of req.atendente.setores) emitir(setorId, "atualizou", {});
   res.json(resultado);
 });
 

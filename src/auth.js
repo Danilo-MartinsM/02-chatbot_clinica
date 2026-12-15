@@ -183,10 +183,16 @@ export async function exigirLogin(req, res, next) {
   try {
     const token = req.cookies[NOME_COOKIE];
     const { id, v } = jwt.verify(token, process.env.JWT_SEGREDO); // erro se falso/vencido
-    const atendente = await prisma.atendente.findUnique({ where: { id } });
+    const atendente = await prisma.atendente.findUnique({
+      where: { id },
+      include: { setoresExtras: { select: { id: true } } },
+    });
     if (!atendente || !atendente.ativo) throw new Error("inativa");
     // Senha trocada (ou conta desativada e reativada) depois deste login: vale mais não
     if (atendente.sessaoVersao !== v) throw new Error("sessão antiga");
+    // TODOS os setores em que ela atende: o principal primeiro, depois os extras.
+    // As rotas filtram as conversas com "setorId: { in: req.atendente.setores }".
+    atendente.setores = [atendente.setorId, ...atendente.setoresExtras.map((s) => s.id)];
     req.atendente = atendente;
   } catch {
     return res.status(401).json({ erro: "Faça login." });
@@ -209,6 +215,12 @@ export function exigirAdmin(req, res, next) {
 // GET /api/eu — o painel pergunta "quem sou eu?" ao abrir
 rotasAuth.get("/eu", exigirLogin, async (req, res) => {
   const setor = await prisma.setor.findUnique({ where: { id: req.atendente.setorId } });
+  // Os setores em que ela atende (o principal primeiro), com o nome, para o painel
+  const meusSetores = await prisma.setor.findMany({
+    where: { id: { in: req.atendente.setores } },
+    select: { id: true, nome: true },
+  });
+  meusSetores.sort((a, b) => req.atendente.setores.indexOf(a.id) - req.atendente.setores.indexOf(b.id));
   res.json({
     id: req.atendente.id,
     nome: req.atendente.nome,
@@ -217,6 +229,7 @@ rotasAuth.get("/eu", exigirLogin, async (req, res) => {
     precisaTrocarSenha: req.atendente.precisaTrocarSenha,
     setorId: setor.id,
     setor: setor.nome,
+    setores: meusSetores, // [{ id, nome }]: mais de um = a lista mostra o setor de cada conversa
     whatsappProvedor: (process.env.WHATSAPP_PROVEDOR || "meta").toLowerCase(),
     // O que o WhatsApp ligado consegue fazer (o painel mostra só os botões que funcionam)
     recursos,

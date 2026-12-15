@@ -87,12 +87,22 @@
         Só as minhas
       </label>
 
-      <!-- Filtro por etiqueta (etiquetas.js): vale em Abertas e Resolvidos; some se o setor não tem etiquetas -->
-      <div class="filtro-etiqueta" id="filtro-etiqueta-caixa" hidden>
-        <label for="filtro-etiqueta">Etiqueta</label>
-        <select class="filtro-etiqueta__campo" id="filtro-etiqueta">
-          <option value="">Todas</option>
-        </select>
+      <!-- Filtros acima da lista, lado a lado (somem quando não fazem sentido) -->
+      <div class="filtros-lista" id="filtros-lista">
+        <!-- Setor (script.js): só para quem atende em mais de um setor; vale em Abertas e Resolvidos -->
+        <div class="filtro-etiqueta" id="filtro-setor-caixa" hidden>
+          <label for="filtro-setor">Setor</label>
+          <select class="filtro-etiqueta__campo" id="filtro-setor">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <!-- Filtro por etiqueta (etiquetas.js): vale em Abertas e Resolvidos; some se o setor não tem etiquetas -->
+        <div class="filtro-etiqueta" id="filtro-etiqueta-caixa" hidden>
+          <label for="filtro-etiqueta">Etiqueta</label>
+          <select class="filtro-etiqueta__campo" id="filtro-etiqueta">
+            <option value="">Todas</option>
+          </select>
+        </div>
       </div>
 
       <!-- Busca: só aparece na aba Busca -->

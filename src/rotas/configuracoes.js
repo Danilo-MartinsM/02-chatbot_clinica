@@ -18,13 +18,14 @@ import { conferirIds } from "./id-valido.js";
 // ---------- Leitura (todas as atendentes) ----------
 export const rotasRespostas = Router();
 
-// GET /api/respostas-rapidas — as respostas prontas do MEU setor (qualquer atendente lê)
+// GET /api/respostas-rapidas — as respostas prontas dos MEUS setores (qualquer atendente lê).
+// Cada uma vem com o setorId: o painel mostra só as do setor da conversa aberta.
 rotasRespostas.get("/", async (req, res) => {
   const lista = await prisma.respostaRapida.findMany({
-    where: { setorId: req.atendente.setorId },
+    where: { setorId: { in: req.atendente.setores } },
     orderBy: { titulo: "asc" },
   });
-  res.json(lista.map(({ id, titulo, texto }) => ({ id, titulo, texto })));
+  res.json(lista.map(({ id, titulo, texto, setorId }) => ({ id, titulo, texto, setorId })));
 });
 
 // ---------- Administração ----------

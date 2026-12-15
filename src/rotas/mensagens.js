@@ -48,7 +48,7 @@ async function minhaMensagem(req, res) {
   const id = Number(req.params.id);
   const mensagem = Number.isInteger(id)
     ? await prisma.mensagem.findFirst({
-        where: { id, atendimento: { setorId: req.atendente.setorId } },
+        where: { id, atendimento: { setorId: { in: req.atendente.setores } } },
         include: { atendimento: { include: { contato: true, setorEntrada: true } } },
       })
     : null;
@@ -130,7 +130,7 @@ rotasMensagens.post("/encaminhar", async (req, res) => {
   const ids = [...new Set((req.body?.ids ?? []).map(Number).filter(Number.isInteger))];
   if (!ids.length || ids.length > 20) return res.status(400).json({ erro: "Escolha de 1 a 20 mensagens." });
   const destino = await prisma.atendimento.findFirst({
-    where: { id: Number(req.body?.destinoId), setorId: req.atendente.setorId },
+    where: { id: Number(req.body?.destinoId), setorId: { in: req.atendente.setores } },
     include: { contato: true, setorEntrada: true },
   });
   if (!destino) return res.status(404).json({ erro: "Conversa de destino não encontrada." });
@@ -143,7 +143,7 @@ rotasMensagens.post("/encaminhar", async (req, res) => {
     if (comArquivo) return res.status(400).json({ erro: "O WhatsApp ligado não envia arquivos." });
   }
   const mensagens = await prisma.mensagem.findMany({
-    where: { id: { in: ids }, apagadaEm: null, remetente: { not: "SISTEMA" }, atendimento: { setorId: req.atendente.setorId } },
+    where: { id: { in: ids }, apagadaEm: null, remetente: { not: "SISTEMA" }, atendimento: { setorId: { in: req.atendente.setores } } },
     orderBy: { enviadaEm: "asc" }, // na mesma ordem em que foram escritas
   });
   if (mensagens.length !== ids.length) return res.status(400).json({ erro: "Alguma mensagem não pode ser encaminhada." });

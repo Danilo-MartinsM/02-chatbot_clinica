@@ -21,7 +21,8 @@ let contatoAberto = null; // id do contato da conversa aberta (para os botões d
 let estouAtendendo = false; // a conversa aberta está COMIGO? (libera responder, reagir, editar...)
 const mensagensNaTela = new Map(); // id → mensagem, das que estão desenhadas agora
 let conversaQueEuTransferi = null; // para não avisar "saiu do seu setor" de uma transferência minha
-let eu = null; // quem está logada (nome, admin...)
+let eu = null; // quem está logada (nome, admin, setores...)
+let setorDaConversaAberta = null; // setor da conversa aberta (quem atende em vários setores)
 
 // ---------- Elementos da página (achados uma vez só) ----------
 const listaConversas = document.querySelector("#lista-conversas");
@@ -225,6 +226,9 @@ function montarItem(atendimento) {
 
   const linha2 = criarElemento("div", "conversa-item__linha", "");
   linha2.classList.add("conversa-item__detalhe");
+  // Atende em mais de um setor: o nome do setor da conversa vem primeiro (pílula verde)
+  const pilulaSetor = montarPilulaSetor(atendimento.setorId);
+  if (pilulaSetor) linha2.appendChild(pilulaSetor);
   linha2.appendChild(criarElemento("span", "conversa-item__perfil", `${perfil} · ${quem}`));
   // Etiquetas da conversa (pílulas coloridas, etiquetas.js)
   if (atendimento.etiquetas?.length) linha2.appendChild(montarPilulas(atendimento.etiquetas));
@@ -440,7 +444,7 @@ function mostrarErroNaLista() {
 async function buscarEDesenharLista() {
   if (statusAtual === "RESOLVIDOS") {
     // parametroDoFiltroEtiqueta() (etiquetas.js) = "&etiqueta=7" quando há filtro, senão ""
-    const { itens, temMais } = await api(`/api/atendimentos/historico?pagina=1${parametroDoFiltroEtiqueta()}`);
+    const { itens, temMais } = await api(`/api/atendimentos/historico?pagina=1${parametroDoFiltroEtiqueta()}${parametroDoFiltroSetor()}`);
     mostrarLista(itens);
     if (temMais) {
       listaConversas.appendChild(
@@ -485,13 +489,65 @@ async function buscarEDesenharLista() {
   }
   // "Só as minhas" vale só em "Atendendo"
   const minhas = statusAtual === "EM_ATENDIMENTO" && soMinhas.checked ? "&minhas=1" : "";
-  const lista = await api(`/api/atendimentos?status=${statusAtual}${minhas}${parametroDoFiltroEtiqueta()}`);
+  const lista = await api(`/api/atendimentos?status=${statusAtual}${minhas}${parametroDoFiltroEtiqueta()}${parametroDoFiltroSetor()}`);
   mostrarLista(lista);
 }
 
+// ---------- Quem atende em mais de um setor ----------
+// O nome de um dos MEUS setores (ou "" se não for)
+function nomeDoMeuSetor(setorId) {
+  return eu?.setores?.find((s) => s.id === setorId)?.nome ?? "";
+}
+
+// Pílula verde com o nome do setor da conversa. Só para quem atende em mais de um setor
+// (com um setor só, todo item seria igual: não ajuda). Devolve null quando não precisa.
+function montarPilulaSetor(setorId) {
+  if (!(eu?.setores?.length > 1)) return null;
+  const nome = nomeDoMeuSetor(setorId);
+  if (!nome) return null;
+  const pilula = criarElemento("span", "pilula-setor", nome);
+  pilula.title = `Conversa do setor ${nome}`;
+  return pilula;
+}
+
+// Filtro "Setor" acima da lista (só aparece para quem atende em mais de um).
+// A escolha fica guardada no navegador, como o filtro de etiqueta.
+const filtroSetor = document.querySelector("#filtro-setor");
+function mostrarFiltroSetor() {
+  document.querySelector("#filtro-setor-caixa").hidden = !(eu?.setores?.length > 1) || statusAtual === "BUSCA";
+}
+function prepararFiltroSetor() {
+  mostrarFiltroSetor();
+  if (!(eu.setores?.length > 1)) return;
+  filtroSetor.replaceChildren(new Option("Todos", ""));
+  for (const setor of eu.setores) filtroSetor.appendChild(new Option(setor.nome, setor.id));
+  let guardado = "";
+  try {
+    guardado = localStorage.getItem("filtroSetor") ?? "";
+  } catch {
+    // sem localStorage: começa em "Todos"
+  }
+  filtroSetor.value = eu.setores.some((x) => String(x.id) === guardado) ? guardado : "";
+}
+// "&setor=3" quando há filtro (Abertas e Resolvidos; na Busca, não), senão ""
+function parametroDoFiltroSetor() {
+  if (statusAtual === "BUSCA" || !filtroSetor.value) return "";
+  return `&setor=${encodeURIComponent(filtroSetor.value)}`;
+}
+filtroSetor.addEventListener("change", () => {
+  try {
+    localStorage.setItem("filtroSetor", filtroSetor.value);
+  } catch {
+    // sem localStorage: vale só até fechar a aba
+  }
+  carregarContagem().catch(console.error);
+  carregarLista({ esqueleto: true }).catch(console.error);
+});
+
 // Atualiza os números das abas (selos) e o "(3)" do título da aba do navegador
 async function carregarContagem() {
-  const contagem = await api("/api/atendimentos/contagem");
+  // Com o filtro Setor, os números das abas também são só daquele setor
+  const contagem = await api(`/api/atendimentos/contagem${parametroDoFiltroSetor().replace("&", "?")}`);
   // Cada sub-aba tem data-status; o número vai no selo (bolinha) dela, que some no zero
   for (const aba of abas) {
     const selo = aba.querySelector(".aba__contagem");
@@ -615,10 +671,18 @@ async function carregarConversa({ rolarAteOFim = false, focar = false, irPara = 
   const encerrado = atendimento.status === "FECHADO";
   // Transferida? Mostra por qual número chegou (as respostas continuam saindo dele)
   const transferida = atendimento.numeroEntrada !== atendimento.setor;
-  document.querySelector("#conversa-info").textContent =
+  if (setorDaConversaAberta !== atendimento.setorId) {
+    setorDaConversaAberta = atendimento.setorId; // respostas rápidas e Transferir usam
+    desenharRespostas(); // as respostas são do setor da conversa
+  }
+  const info = document.querySelector("#conversa-info");
+  info.textContent =
     `${perfil}${paciente ? " de " + paciente : ""} · ${atendimento.contato.telefone}` +
     (transferida ? ` · chegou pelo número da ${atendimento.numeroEntrada}` : "") +
     (encerrado ? " · ENCERRADO" : "");
+  // Atende em mais de um setor: o setor da conversa aparece antes (pílula verde)
+  const pilulaDoTopo = montarPilulaSetor(atendimento.setorId);
+  if (pilulaDoTopo) info.prepend(pilulaDoTopo);
   mostrarEtiquetasDaConversa(atendimento); // pílulas + caixinhas do menu e do drawer (etiquetas.js)
 
   // --- Botões: cada um aparece só quando faz sentido ---
@@ -820,6 +884,7 @@ function mostrarAba(grupo, status = "AGUARDANDO") {
   filtroMinhas.hidden = statusAtual !== "EM_ATENDIMENTO";
   formBusca.hidden = grupo !== "BUSCA";
   mostrarFiltroEtiqueta(); // o filtro de etiqueta não vale na Busca (etiquetas.js)
+  mostrarFiltroSetor(); // nem o de setor
   if (grupo === "BUSCA") campoBusca.focus();
   carregarLista({ esqueleto: true }).catch(console.error); // trocou de aba: blocos cinza enquanto carrega
 }
@@ -915,7 +980,9 @@ document.querySelector("#botao-transferir").addEventListener("click", async () =
     // Os dois pedidos ao mesmo tempo: setores e atendentes ativas (menos eu)
     const [setores, atendentes] = await Promise.all([api("/api/atendimentos/setores"), api("/api/atendimentos/atendentes")]);
     const nomeDoSetor = new Map(setores.map((s) => [s.id, s.nome]));
-    const meuSetor = setores.find((s) => s.meu)?.id;
+    // "Meu setor" aqui é o setor DA CONVERSA (quem atende em vários setores tem mais de um)
+    const meuSetor = setorDaConversaAberta;
+    const atende = (p, setorId) => (p.setores ?? [p.setorId]).includes(setorId);
 
     // Um menu só, com dois tipos de destino. O "valor" diz qual é:
     //   "s:3"   → a FILA do setor 3 (qualquer atendente de lá assume)
@@ -924,14 +991,14 @@ document.querySelector("#botao-transferir").addEventListener("click", async () =
     // assim ninguém manda para uma pessoa sem querer), depois as colegas do MEU setor e, por
     // último, as pessoas dos outros setores.
     const opcoes = [];
-    const outrosSetores = setores.filter((s) => !s.meu);
+    const outrosSetores = setores.filter((s) => s.id !== meuSetor);
     for (const setor of outrosSetores) opcoes.push({ valor: `s:${setor.id}`, texto: `${setor.nome} · fila do setor` });
-    for (const p of atendentes.filter((p) => p.setorId === meuSetor)) {
-      opcoes.push({ valor: `a:${p.id}:${p.setorId}`, texto: `${p.nome} (meu setor)` });
+    for (const p of atendentes.filter((p) => atende(p, meuSetor))) {
+      opcoes.push({ valor: `a:${p.id}:${meuSetor}`, texto: `${p.nome} (meu setor)` });
     }
     for (const setor of outrosSetores) {
-      for (const p of atendentes.filter((p) => p.setorId === setor.id)) {
-        opcoes.push({ valor: `a:${p.id}:${p.setorId}`, texto: `${setor.nome} · ${p.nome}` });
+      for (const p of atendentes.filter((p) => atende(p, setor.id))) {
+        opcoes.push({ valor: `a:${p.id}:${setor.id}`, texto: `${setor.nome} · ${p.nome}` });
       }
     }
     if (opcoes.length === 0) return mostrarToast("Não há outro setor nem outra atendente para receber.", "info");
@@ -954,7 +1021,8 @@ document.querySelector("#botao-transferir").addEventListener("click", async () =
       tipo === "a"
         ? { setorId: Number(segundo), atendenteId: Number(primeiro), motivo: escolha.texto }
         : { setorId: Number(primeiro), motivo: escolha.texto };
-    const mudaDeSetor = corpo.setorId !== meuSetor;
+    // Vai para um setor em que EU não atendo? Então este painel não poderá mais abri-la.
+    const mudaDeSetor = !(eu.setores ?? []).some((x) => x.id === corpo.setorId);
 
     // O aviso em tempo real (SSE) pode chegar ANTES da resposta deste pedido;
     // guardamos o id para o carregarConversa não mostrar "não está mais no seu setor"
@@ -1396,13 +1464,26 @@ document.querySelector("#gravacao-enviar").addEventListener("click", async () =>
 });
 
 // ---------- Respostas rápidas ----------
+// Busca as respostas de TODOS os meus setores (cada uma com setorId) e guarda.
 async function carregarRespostas() {
-  const respostas = await api("/api/respostas-rapidas");
+  todasAsRespostas = await api("/api/respostas-rapidas");
+  desenharRespostas();
+}
+
+// As respostas do setor da conversa aberta (quem atende em vários setores vê só as do setor certo)
+function respostasDaConversa() {
+  if (setorDaConversaAberta == null) return todasAsRespostas;
+  return todasAsRespostas.filter((r) => r.setorId === setorDaConversaAberta);
+}
+
+// Desenha a listinha do botão "Respostas" com as respostas do setor da conversa
+function desenharRespostas() {
+  const respostas = respostasDaConversa();
   respostasDoSetor = respostas; // a "barra /" usa a mesma lista (logo abaixo)
   listaRespostas.innerHTML = "";
   if (respostas.length === 0) {
     listaRespostas.appendChild(
-      criarElemento("li", "respostas__vazia", "Nenhuma resposta cadastrada (o admin cadastra na página Configurações).")
+      criarElemento("li", "respostas__vazia", "Nenhuma resposta cadastrada (o admin cadastra no menu lateral, em Respostas rápidas).")
     );
   }
   for (const resposta of respostas) {
@@ -1419,6 +1500,7 @@ async function carregarRespostas() {
 }
 
 botaoRespostas.addEventListener("click", () => {
+  if (listaRespostas.hidden) desenharRespostas(); // abre com as do setor da conversa
   listaRespostas.hidden = !listaRespostas.hidden; // abre/fecha
 });
 
@@ -1427,7 +1509,8 @@ botaoRespostas.addEventListener("click", () => {
 // O que vem depois da barra filtra (pelo título e pelo texto): "/ende" acha "Endereço".
 // ↑ ↓ escolhem, Enter ou Tab colocam o texto no campo, Esc fecha. Clicar também coloca.
 const barraRespostas = document.querySelector("#barra-respostas");
-let respostasDoSetor = []; // preenchida por carregarRespostas()
+let todasAsRespostas = []; // de todos os meus setores (carregarRespostas)
+let respostasDoSetor = []; // só as do setor da conversa aberta (desenharRespostas)
 let encontradas = []; // as que combinam com o que foi digitado
 let escolhida = 0; // posição da que está destacada
 
@@ -1911,7 +1994,11 @@ async function iniciar() {
   const rotuloProvedor = { web: "WhatsApp: teste por QR Code", meta: "WhatsApp: API da Meta", twilio: "WhatsApp: Twilio" };
   document.querySelector("#whatsapp-provedor").textContent = rotuloProvedor[eu.whatsappProvedor] || "WhatsApp: reinicie o servidor para identificar o provedor";
   document.querySelector("#usuario-nome").textContent = `${eu.nome} · ${eu.setor}`;
-  document.querySelector("#titulo-setor").textContent = eu.setor; // cada setor vê o próprio nome no topo
+  // Cada setor vê o próprio nome no topo; quem atende em vários vê todos ("Central + Enfermagem")
+  document.querySelector("#titulo-setor").textContent = eu.setores?.length > 1
+    ? eu.setores.map((s) => s.nome).join(" + ")
+    : eu.setor;
+  prepararFiltroSetor();
   mostrarBotaoSom();
   mostrarBotaoAvisos();
   await carregarEtiquetas(); // antes da lista: o filtro de etiqueta escolhido já vale na 1ª carga

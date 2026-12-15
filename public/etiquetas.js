@@ -39,7 +39,12 @@ async function carregarEtiquetas() {
   // Refaz as opções do filtro, mantendo a escolhida (se ela ainda existir)
   const escolhida = lerFiltroEtiqueta();
   filtroEtiqueta.replaceChildren(new Option("Todas", ""));
-  for (const etiqueta of etiquetasDoSetor) filtroEtiqueta.appendChild(new Option(etiqueta.nome, etiqueta.id));
+  // Quem atende em vários setores vê de qual setor é cada etiqueta: "Orçamento (Enfermagem)"
+  const varios = eu?.setores?.length > 1;
+  for (const etiqueta of etiquetasDoSetor) {
+    const setor = varios ? eu.setores.find((s) => s.id === etiqueta.setorId)?.nome : "";
+    filtroEtiqueta.appendChild(new Option(setor ? `${etiqueta.nome} (${setor})` : etiqueta.nome, etiqueta.id));
+  }
   const aindaExiste = etiquetasDoSetor.some((e) => String(e.id) === escolhida);
   filtroEtiqueta.value = aindaExiste ? escolhida : "";
   if (!aindaExiste) guardarFiltroEtiqueta("");
@@ -88,12 +93,12 @@ filtroEtiqueta.addEventListener("change", () => {
 // Usado no menu do botão "Etiquetas" e na seção do drawer (os dois ficam iguais).
 function montarEscolhaDeEtiquetas(lugar, atendimento) {
   lugar.replaceChildren();
-  if (etiquetasDoSetor.length === 0) {
+  if (etiquetasDaConversa(atendimento).length === 0) {
     lugar.appendChild(criarElemento("p", "drawer__ajuda", "Nenhuma etiqueta no setor. O admin cria no menu lateral, em Etiquetas."));
     return;
   }
   const temNaConversa = new Set((atendimento.etiquetas ?? []).map((e) => e.id));
-  for (const etiqueta of etiquetasDoSetor) {
+  for (const etiqueta of etiquetasDaConversa(atendimento)) {
     const rotulo = criarElemento("label", "escolha-etiqueta", "");
     const caixa = document.createElement("input");
     caixa.type = "checkbox";
@@ -120,8 +125,16 @@ async function mudarEtiqueta(atendimentoId, etiqueta, caixa) {
   }
 }
 
+// As etiquetas que dá para pôr nesta conversa: só as do setor DELA
+// (quem atende em vários setores recebe as etiquetas de todos)
+function etiquetasDaConversa(atendimento) {
+  return etiquetasDoSetor.filter((e) => e.setorId === undefined || e.setorId === atendimento.setorId);
+}
+
 // Chamado pelo carregarConversa (script.js) sempre que a conversa é desenhada
 function mostrarEtiquetasDaConversa(atendimento) {
+  // Setor da conversa sem etiquetas: o botão do topo não aparece (não teria o que marcar)
+  botaoEtiquetas.hidden = etiquetasDaConversa(atendimento).length === 0;
   document.querySelector("#conversa-etiquetas").replaceChildren(montarPilulas(atendimento.etiquetas));
   montarEscolhaDeEtiquetas(menuEtiquetas, atendimento);
   montarEscolhaDeEtiquetas(document.querySelector("#drawer-etiquetas"), atendimento);

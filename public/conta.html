@@ -64,7 +64,8 @@
       <section class="cartao" id="secao-atendentes" data-secao="equipe" data-titulo-secao="Equipe" hidden>
         <h2>Equipe</h2>
         <p class="cartao__ajuda">
-          Contas de todos os setores. Cada atendente só vê as conversas do próprio setor.
+          Contas de todos os setores. Cada atendente só vê as conversas dos setores dela
+          (o principal e os que estiverem em "Também atende em", no botão Editar).
         </p>
         <!-- Primeiro CRIAR (ação mais usada), depois a LISTA (que pode ser longa) -->
         <h3>Novo atendente</h3>
@@ -108,9 +109,14 @@
 
           <label for="editar-setor">Setor</label>
           <select class="login__campo" id="editar-setor"></select>
+          <!-- Outros setores em que ela também atende (uma caixinha por setor; conta.js monta) -->
+          <fieldset class="modal__setores" id="editar-extras-caixa">
+            <legend>Também atende em</legend>
+            <div class="modal__setores-lista" id="editar-extras"></div>
+          </fieldset>
           <p class="modal__ajuda" id="editar-setor-ajuda" hidden>
-            Ela passa a ver só as conversas do setor novo e precisa entrar de novo.
-            Se estiver atendendo alguém, devolva ou encerre as conversas antes.
+            Ela passa a ver as conversas dos setores marcados (todas juntas, cada uma com o nome do setor)
+            e precisa entrar de novo. Se estiver atendendo alguém num setor que vai perder, devolva ou encerre antes.
           </p>
 
           <label for="editar-perfil">Perfil</label>

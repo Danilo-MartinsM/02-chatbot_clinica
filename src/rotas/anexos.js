@@ -25,7 +25,7 @@ rotasAnexos.get("/:id", async (req, res) => {
   const mensagem = Number.isInteger(id)
     ? await prisma.mensagem.findFirst({
         // O setor vem do atendimento: conversa de outro setor = "não existe"
-        where: { id, anexoArquivo: { not: null }, atendimento: { setorId: req.atendente.setorId } },
+        where: { id, anexoArquivo: { not: null }, atendimento: { setorId: { in: req.atendente.setores } } },
       })
     : null;
   if (!mensagem) return res.status(404).json({ erro: "Arquivo não encontrado." });
@@ -53,7 +53,7 @@ rotasContatos.get("/:id/foto", async (req, res) => {
   const id = Number(req.params.id);
   const contato = Number.isInteger(id)
     ? await prisma.contato.findFirst({
-        where: { id, fotoArquivo: { not: null }, atendimentos: { some: { setorId: req.atendente.setorId } } },
+        where: { id, fotoArquivo: { not: null }, atendimentos: { some: { setorId: { in: req.atendente.setores } } } },
       })
     : null;
   if (!contato) return res.status(404).json({ erro: "Foto não encontrada." });

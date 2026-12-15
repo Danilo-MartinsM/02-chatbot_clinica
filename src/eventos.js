@@ -8,7 +8,8 @@
 // (É mais simples que WebSocket porque só o servidor fala.)
 // ============================================================
 
-// Painéis conectados agora. Cada um: { setorId, atendenteId, res }
+// Painéis conectados agora. Cada um: { setores, atendenteId, res }
+// (setores = todos os setores em que a atendente atende: o principal e os extras)
 const conexoes = new Set();
 
 // Rota GET /api/eventos — o painel chama uma vez e fica ouvindo
@@ -21,7 +22,9 @@ export function rotaEventos(req, res) {
   });
   res.flushHeaders();
 
-  const conexao = { setorId: req.atendente.setorId, atendenteId: req.atendente.id, res };
+  // (sem a lista, vale só o setor principal: é o que os testes simulam)
+  const setores = req.atendente.setores ?? [req.atendente.setorId];
+  const conexao = { setores, atendenteId: req.atendente.id, res };
   conexoes.add(conexao);
 
   // A cada 25 s manda um "comentário" vazio para a conexão não cair
@@ -34,11 +37,11 @@ export function rotaEventos(req, res) {
   });
 }
 
-// Avisa todos os painéis de um setor. Ex.: emitir(1, "mensagem", { atendimentoId: 7 })
+// Avisa todos os painéis de quem atende num setor. Ex.: emitir(1, "mensagem", { atendimentoId: 7 })
 export function emitir(setorId, tipo, dados = {}) {
   const texto = `event: ${tipo}\ndata: ${JSON.stringify(dados)}\n\n`;
   for (const conexao of conexoes) {
-    if (conexao.setorId === setorId) {
+    if (conexao.setores.includes(setorId)) {
       conexao.res.write(texto);
     }
   }

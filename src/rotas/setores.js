@@ -98,7 +98,8 @@ rotasSetoresAdmin.get("/setores", async (_req, res) => {
   const setores = await prisma.setor.findMany({
     orderBy: { id: "asc" },
     // _count = "conte as atendentes ativas de cada setor" sem trazer a lista inteira
-    include: { _count: { select: { atendentes: { where: { ativo: true } } } } },
+    // (as que têm o setor como principal + as que também atendem nele)
+    include: { _count: { select: { atendentes: { where: { ativo: true } }, atendentesExtras: { where: { ativo: true } } } } },
   });
   res.json(
     setores.map((s) => ({
@@ -108,7 +109,7 @@ rotasSetoresAdmin.get("/setores", async (_req, res) => {
       whatsappPhoneNumberId: s.whatsappPhoneNumberId,
       pedirAvaliacao: s.pedirAvaliacao,
       minutosRetorno: s.minutosRetorno,
-      atendentesAtivas: s._count.atendentes,
+      atendentesAtivas: s._count.atendentes + s._count.atendentesExtras,
     }))
   );
 });

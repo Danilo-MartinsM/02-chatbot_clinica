@@ -100,6 +100,8 @@ model Setor {
   minutosRetorno Int @default(10)
 
   atendentes            Atendente[]
+  // Atendentes que trabalham AQUI além do setor principal delas (Atendente.setoresExtras)
+  atendentesExtras      Atendente[]      @relation("SetoresExtras")
   // Dois "papéis" do setor num atendimento (por isso os nomes entre aspas, abaixo):
   atendimentos          Atendimento[]    @relation("SetorResponsavel") // conversas que ele cuida AGORA
   atendimentosRecebidos Atendimento[]    @relation("NumeroDeEntrada") // conversas que chegaram pelo número dele
@@ -144,8 +146,13 @@ model Atendente {
   precisaTrocarSenha Boolean          @default(false)
   registros          RegistroAcesso[]
 
-  setorId Int
-  setor   Setor @relation(fields: [setorId], references: [id])
+  // Setor PRINCIPAL: o das configurações dela (respostas rápidas, horário e etiquetas que um
+  // admin edita) e o que as Métricas abrem primeiro.
+  setorId       Int
+  setor         Setor   @relation(fields: [setorId], references: [id])
+  // Outros setores em que ela TAMBÉM atende (15/12, pedido do Danilo). A lista do painel
+  // mostra as conversas de todos juntas, cada uma com o nome do setor.
+  setoresExtras Setor[] @relation("SetoresExtras")
 
   atendimentos Atendimento[]
   mensagens    Mensagem[]

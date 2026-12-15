@@ -121,6 +121,8 @@ function paraLista(a) {
     naoLidas: a.naoLidas, // a bolinha verde com o número
     ultima: previaDaUltima(a), // a prévia embaixo do nome (null quando não veio do banco)
     etiquetas: etiquetasDoSetor(a),
+    // De qual setor é a conversa (a lista mostra o nome quando a atendente atende em mais de um)
+    setorId: a.setorId,
     // Retorno logo depois de encerrar: { atendente: "Juliana" } (null = conversa normal)
     retorno: a.retornoDe ? { atendente: a.retornoDe.atendente?.nome ?? null } : null,
   };
@@ -144,11 +146,29 @@ function filtroDeEtiqueta(req) {
   return Number.isInteger(id) && id > 0 ? { etiquetas: { some: { etiquetaId: id } } } : {};
 }
 
-// Busca um atendimento do MEU setor. Se não for do meu setor, finge que não existe.
+// Filtro de setor das listas: as conversas de TODOS os meus setores (principal + extras).
+// ?setor=ID (o filtro "Setor" do painel) mostra só um deles; um setor que não é meu
+// não mostra nada (nunca deixa ver conversas de outro setor).
+function filtroDeSetor(req) {
+  const id = Number(req.query.setor);
+  if (Number.isInteger(id) && id > 0) {
+    return { setorId: req.atendente.setores.includes(id) ? id : -1 };
+  }
+  return { setorId: { in: req.atendente.setores } };
+}
+
+// Avisa (tempo real) os painéis do setor DA CONVERSA. Com atendentes em vários setores,
+// "o meu setor" não serve mais: a conversa pode ser de outro dos meus setores.
+async function avisarSetorDaConversa(id) {
+  const a = await prisma.atendimento.findUnique({ where: { id }, select: { setorId: true } });
+  if (a) emitir(a.setorId, "atualizou", { atendimentoId: id });
+}
+
+// Busca um atendimento de um dos MEUS setores. Se não for, finge que não existe.
 async function buscarDoMeuSetor(req, res) {
   const id = Number(req.params.id);
   const atendimento = await prisma.atendimento.findFirst({
-    where: { id, setorId: req.atendente.setorId },
+    where: { id, setorId: { in: req.atendente.setores } },
     include: {
       contato: true,
       atendente: true,
@@ -171,7 +191,7 @@ rotasAtendimentos.get("/", async (req, res) => {
   // "Só as minhas": as que EU assumi (o filtro vem do servidor, pelo cookie)
   const soMinhas = req.query.minhas === "1" ? { atendenteId: req.atendente.id } : {};
   const lista = await prisma.atendimento.findMany({
-    where: { setorId: req.atendente.setorId, status, ...soMinhas, ...filtroDeEtiqueta(req) },
+    where: { ...filtroDeSetor(req), status, ...soMinhas, ...filtroDeEtiqueta(req) },
     include: INCLUIR_NA_LISTA,
     // A ordem da fila: urgentes primeiro, depois quem espera há mais tempo
     orderBy: [{ urgente: "desc" }, { aguardandoDesde: "asc" }, { criadoEm: "asc" }],
@@ -184,7 +204,7 @@ rotasAtendimentos.get("/contagem", async (req, res) => {
   // groupBy = "agrupe por status e conte" (como um GROUP BY do SQL)
   const grupos = await prisma.atendimento.groupBy({
     by: ["status"],
-    where: { setorId: req.atendente.setorId, status: { in: STATUS_DAS_ABAS } },
+    where: { ...filtroDeSetor(req), status: { in: STATUS_DAS_ABAS } },
     _count: true,
   });
   const contagem = { IA_ATENDENDO: 0, AGUARDANDO: 0, EM_ATENDIMENTO: 0 };
@@ -193,7 +213,7 @@ rotasAtendimentos.get("/contagem", async (req, res) => {
   // Vira o "(3)" no título da aba do navegador, como no WhatsApp Web.
   // (Só as abertas: uma resolvida esquecida com não lidas deixaria o número preso.)
   contagem.naoLidas = await prisma.atendimento.count({
-    where: { setorId: req.atendente.setorId, status: { in: STATUS_DAS_ABAS }, naoLidas: { gt: 0 } },
+    where: { setorId: { in: req.atendente.setores }, status: { in: STATUS_DAS_ABAS }, naoLidas: { gt: 0 } },
   });
   res.json(contagem);
 });
@@ -207,7 +227,7 @@ rotasAtendimentos.get("/historico", async (req, res) => {
   const POR_PAGINA = 30;
 
   const lista = await prisma.atendimento.findMany({
-    where: { setorId: req.atendente.setorId, status: "FECHADO", ...filtroDeEtiqueta(req) },
+    where: { ...filtroDeSetor(req), status: "FECHADO", ...filtroDeEtiqueta(req) },
     include: { ...INCLUIR_NA_LISTA, paciente: true },
     orderBy: { fechadoEm: "desc" },
     skip: (pagina - 1) * POR_PAGINA, // pula as páginas anteriores
@@ -252,13 +272,13 @@ function filtroDeBusca(busca) {
 // LIMITE: no máximo 300 conversas por busca (termo muito comum, ex. "bom dia").
 const LIMITE_BUSCA_TEXTO = 300;
 // Devolve, para cada conversa do setor, a mensagem MAIS RECENTE que contém o termo (até 300 conversas)
-async function buscarNoTextoDasMensagens(setorId, termo) {
+async function buscarNoTextoDasMensagens(setores, termo) {
   return prisma.$queryRaw`
     SELECT DISTINCT ON (m."atendimentoId")
            m."id", m."atendimentoId", m."texto", m."remetente"
       FROM "Mensagem" m
       JOIN "Atendimento" a ON a."id" = m."atendimentoId"
-     WHERE a."setorId" = ${setorId}
+     WHERE a."setorId" = ANY(${setores})
        AND m."apagadaEm" IS NULL
        AND m."texto" IS NOT NULL
        AND translate(m."texto", ${COM_ACENTO}, ${SEM_ACENTO}) ILIKE ${padraoParaLike(termo)} ESCAPE '!'
@@ -277,12 +297,12 @@ rotasAtendimentos.get("/busca", async (req, res) => {
   const pagina = Math.max(Number(req.query.pagina) || 1, 1);
   const POR_PAGINA = 30;
 
-  const noTexto = await buscarNoTextoDasMensagens(req.atendente.setorId, texto);
+  const noTexto = await buscarNoTextoDasMensagens(req.atendente.setores, texto);
   const achadaPorConversa = new Map(noTexto.map((m) => [m.atendimentoId, m]));
 
   const lista = await prisma.atendimento.findMany({
     where: {
-      setorId: req.atendente.setorId, // só o MEU setor (a mesma regra das outras listas)
+      setorId: { in: req.atendente.setores }, // só os MEUS setores (a mesma regra das outras listas)
       OR: [...filtroDeBusca(texto).OR, { id: { in: [...achadaPorConversa.keys()] } }],
     },
     include: { ...INCLUIR_NA_LISTA, paciente: true },
@@ -317,7 +337,7 @@ rotasAtendimentos.get("/busca", async (req, res) => {
 // (Também vem antes da "/:id", pelo mesmo motivo do histórico.)
 rotasAtendimentos.get("/setores", async (req, res) => {
   const setores = await prisma.setor.findMany({ select: { id: true, nome: true }, orderBy: { id: "asc" } });
-  res.json(setores.map((s) => ({ ...s, meu: s.id === req.atendente.setorId })));
+  res.json(setores.map((s) => ({ ...s, meu: req.atendente.setores.includes(s.id) })));
 });
 
 // ---------- Atendentes (para o menu "Transferir") ----------
@@ -325,10 +345,14 @@ rotasAtendimentos.get("/setores", async (req, res) => {
 rotasAtendimentos.get("/atendentes", async (req, res) => {
   const lista = await prisma.atendente.findMany({
     where: { ativo: true, id: { not: req.atendente.id } },
-    select: { id: true, nome: true, setorId: true },
+    select: { id: true, nome: true, setorId: true, setoresExtras: { select: { id: true } } },
     orderBy: { nome: "asc" },
   });
-  res.json(lista);
+  // setores = todos os setores em que ela atende (o principal primeiro): o menu Transferir
+  // oferece a mesma pessoa em cada um deles
+  res.json(lista.map(({ id, nome, setorId, setoresExtras }) => ({
+    id, nome, setorId, setores: [setorId, ...setoresExtras.map((x) => x.id)],
+  })));
 });
 
 // ---------- Dados de um atendimento (cabeçalho + drawer) ----------
@@ -374,7 +398,7 @@ rotasAtendimentos.get("/:id/anteriores", async (req, res) => {
   const a = await buscarDoMeuSetor(req, res);
   if (!a) return;
   const lista = await prisma.atendimento.findMany({
-    where: { contatoId: a.contatoId, setorId: req.atendente.setorId, id: { not: a.id } },
+    where: { contatoId: a.contatoId, setorId: { in: req.atendente.setores }, id: { not: a.id } },
     include: { atendente: true, etiquetas: { include: { etiqueta: true } } },
     orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     take: 20,
@@ -395,9 +419,9 @@ rotasAtendimentos.get("/:id/anteriores", async (req, res) => {
 // ---------- Etiquetas da conversa ----------
 // Qualquer atendente do setor aplica ou tira (não precisa ter assumido: etiqueta é organização,
 // não é responder ao contato). A etiqueta precisa ser do MESMO setor da conversa.
-async function etiquetaDoMeuSetor(req, res) {
+async function etiquetaDoMeuSetor(req, res, atendimento) {
   const etiqueta = await prisma.etiqueta.findFirst({
-    where: { id: Number(req.params.etiquetaId), setorId: req.atendente.setorId },
+    where: { id: Number(req.params.etiquetaId), setorId: atendimento.setorId },
   });
   if (!etiqueta) res.status(404).json({ erro: "Etiqueta não encontrada." });
   return etiqueta;
@@ -407,7 +431,7 @@ async function etiquetaDoMeuSetor(req, res) {
 rotasAtendimentos.put("/:id/etiquetas/:etiquetaId", async (req, res) => {
   const a = await buscarDoMeuSetor(req, res);
   if (!a) return;
-  const etiqueta = await etiquetaDoMeuSetor(req, res);
+  const etiqueta = await etiquetaDoMeuSetor(req, res, a);
   if (!etiqueta) return;
   // upsert = "cria se não existe": aplicar duas vezes não dá erro (e não duplica)
   await prisma.atendimentoEtiqueta.upsert({
@@ -424,7 +448,7 @@ rotasAtendimentos.put("/:id/etiquetas/:etiquetaId", async (req, res) => {
 rotasAtendimentos.delete("/:id/etiquetas/:etiquetaId", async (req, res) => {
   const a = await buscarDoMeuSetor(req, res);
   if (!a) return;
-  const etiqueta = await etiquetaDoMeuSetor(req, res);
+  const etiqueta = await etiquetaDoMeuSetor(req, res, a);
   if (!etiqueta) return;
   await prisma.atendimentoEtiqueta.deleteMany({ where: { atendimentoId: a.id, etiquetaId: etiqueta.id } });
   await registrar(req.atendente.id, "tirou_etiqueta", { atendimentoId: a.id, detalhe: etiqueta.nome });
@@ -575,10 +599,10 @@ rotasAtendimentos.post("/:id/anexos", lerArquivo, async (req, res) => {
 rotasAtendimentos.patch("/:id/lida", async (req, res) => {
   const id = Number(req.params.id);
   const { count } = await prisma.atendimento.updateMany({
-    where: { id, setorId: req.atendente.setorId, naoLidas: { gt: 0 } },
+    where: { id, setorId: { in: req.atendente.setores }, naoLidas: { gt: 0 } },
     data: { naoLidas: 0 },
   });
-  if (count > 0) emitir(req.atendente.setorId, "atualizou", { atendimentoId: id });
+  if (count > 0) await avisarSetorDaConversa(id);
   res.json({ ok: true });
 });
 
@@ -589,19 +613,19 @@ rotasAtendimentos.patch("/:id/lida", async (req, res) => {
 // Nada mudou: o atendimento não existe (404) ou já está em outra situação (409)?
 // (Antes era sempre 409 "outra pessoa mudou", até para um atendimento que não existe.)
 async function responderNaoMudou(req, res, id) {
-  const existe = await prisma.atendimento.count({ where: { id, setorId: req.atendente.setorId } });
+  const existe = await prisma.atendimento.count({ where: { id, setorId: { in: req.atendente.setores } } });
   if (!existe) return res.status(404).json({ erro: "Atendimento não encontrado." });
   return res.status(409).json({ erro: "Não foi possível: outra pessoa pode ter mudado este atendimento." });
 }
 
 async function mudarStatus(req, res, { acao, de, dados, soQuemAssumiu, depois }) {
   const id = Number(req.params.id);
-  const where = { id, setorId: req.atendente.setorId, status: { in: de } };
+  const where = { id, setorId: { in: req.atendente.setores }, status: { in: de } };
   if (soQuemAssumiu && !req.atendente.admin) where.atendenteId = req.atendente.id;
 
   const { count } = await prisma.atendimento.updateMany({ where, data: dados });
   if (count === 0) return responderNaoMudou(req, res, id);
-  emitir(req.atendente.setorId, "atualizou", { atendimentoId: id });
+  await avisarSetorDaConversa(id);
   await registrar(req.atendente.id, acao, { atendimentoId: id });
   // Um erro aqui (ex.: WhatsApp fora do ar) não desfaz a mudança: só fica no log
   if (depois) {
@@ -614,7 +638,7 @@ async function mudarStatus(req, res, { acao, de, dados, soQuemAssumiu, depois })
 // Guarda a HORA em que assumiu (assumidoEm) para as métricas de espera.
 rotasAtendimentos.patch("/:id/assumir", async (req, res) => {
   const id = Number(req.params.id);
-  const doMeuSetor = { id, setorId: req.atendente.setorId };
+  const doMeuSetor = { id, setorId: { in: req.atendente.setores } };
   const dados = { status: "EM_ATENDIMENTO", atendenteId: req.atendente.id, assumidoEm: new Date() };
 
   // 1º tenta "ainda com a IA": aí a triagem foi INTERROMPIDA pela atendente.
@@ -631,7 +655,7 @@ rotasAtendimentos.patch("/:id/assumir", async (req, res) => {
     }));
   }
   if (count === 0) return responderNaoMudou(req, res, id);
-  emitir(req.atendente.setorId, "atualizou", { atendimentoId: id });
+  await avisarSetorDaConversa(id);
   await registrar(req.atendente.id, "assumiu", { atendimentoId: id });
   res.json({ ok: true });
 });
@@ -699,8 +723,9 @@ rotasAtendimentos.patch("/:id/transferir", async (req, res) => {
   // Atendente específica (opcional)
   let atendenteDestino = null;
   if (req.body?.atendenteId != null) {
+    // Do setor de destino: o principal dela OU um dos setores extras
     atendenteDestino = await prisma.atendente.findFirst({
-      where: { id: Number(req.body.atendenteId), ativo: true, setorId },
+      where: { id: Number(req.body.atendenteId), ativo: true, OR: [{ setorId }, { setoresExtras: { some: { id: setorId } } }] },
     });
     if (!atendenteDestino) return res.status(400).json({ erro: "Essa atendente não está ativa nesse setor." });
     if (atendenteDestino.id === req.atendente.id) {

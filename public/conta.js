@@ -114,7 +114,8 @@ async function carregarAtendentes() {
     if (!pessoa.ativo) linha.classList.add("tabela__linha--inativa");
     linha.appendChild(criarElemento("td", "", pessoa.nome));
     linha.appendChild(criarElemento("td", "", pessoa.usuario));
-    linha.appendChild(criarElemento("td", "", pessoa.setor));
+    // Setor principal + os extras ("Central + Enfermagem")
+    linha.appendChild(criarElemento("td", "", [pessoa.setor, ...(pessoa.setoresExtras ?? []).map((x) => x.nome)].join(" + ")));
     linha.appendChild(criarElemento("td", "", pessoa.admin ? "Admin" : "Atendente"));
     let situacao = pessoa.ativo ? "Ativa" : "Desativada";
     if (pessoa.ativo && pessoa.precisaTrocarSenha) situacao += " (senha provisória)";
@@ -185,12 +186,14 @@ function abrirEdicao(pessoa) {
     campoEdSetor.appendChild(opcao);
   }
   campoEdSetor.value = pessoa.setorId;
+  desenharExtras(new Set((pessoa.setoresExtras ?? []).map((x) => x.id)));
   campoEdPerfil.value = pessoa.admin ? "admin" : "atendente";
   campoEdSenha.value = "";
 
   // Na própria conta: setor e perfil travados (o servidor também não deixa tirar o próprio admin)
   campoEdSetor.disabled = ehEu;
   campoEdPerfil.disabled = ehEu;
+  for (const caixa of caixasExtras()) caixa.disabled = ehEu;
   document.querySelector("#editar-eu-ajuda").hidden = !ehEu;
   erroEdicao.hidden = true;
   mostrarAjudasEdicao();
@@ -198,10 +201,39 @@ function abrirEdicao(pessoa) {
   campoEdNome.focus();
 }
 
+// "Também atende em": uma caixinha por setor, menos o principal escolhido no menu acima
+const lugarExtras = document.querySelector("#editar-extras");
+const caixasExtras = () => [...lugarExtras.querySelectorAll("input")];
+function desenharExtras(marcados) {
+  lugarExtras.replaceChildren();
+  for (const setor of setores) {
+    if (setor.id === Number(campoEdSetor.value)) continue; // o principal não aparece aqui
+    const rotulo = document.createElement("label");
+    const caixa = document.createElement("input");
+    caixa.type = "checkbox";
+    caixa.value = setor.id;
+    caixa.checked = marcados.has(setor.id);
+    caixa.disabled = pessoaEmEdicao.id === eu.id;
+    caixa.addEventListener("change", mostrarAjudasEdicao);
+    rotulo.append(caixa, ` ${setor.nome}`);
+    lugarExtras.appendChild(rotulo);
+  }
+  document.querySelector("#editar-extras-caixa").hidden = lugarExtras.children.length === 0;
+}
+const extrasMarcados = () => caixasExtras().filter((c) => c.checked).map((c) => Number(c.value));
+
+// Os setores mudaram (principal ou extras)? Comparando como conjunto (a ordem não importa)
+function setoresMudaram() {
+  const pessoa = pessoaEmEdicao;
+  const antes = new Set([pessoa.setorId, ...(pessoa.setoresExtras ?? []).map((x) => x.id)]);
+  const depois = new Set([Number(campoEdSetor.value), ...extrasMarcados()]);
+  return Number(campoEdSetor.value) !== pessoa.setorId || antes.size !== depois.size || [...antes].some((id) => !depois.has(id));
+}
+
 // As explicações aparecem só quando a pessoa muda o setor ou o perfil
 function mostrarAjudasEdicao() {
   const pessoa = pessoaEmEdicao;
-  document.querySelector("#editar-setor-ajuda").hidden = Number(campoEdSetor.value) === pessoa.setorId;
+  document.querySelector("#editar-setor-ajuda").hidden = !setoresMudaram();
   const virouAdmin = campoEdPerfil.value === "admin";
   const ajudaPerfil = document.querySelector("#editar-perfil-ajuda");
   ajudaPerfil.hidden = virouAdmin === pessoa.admin;
@@ -209,7 +241,11 @@ function mostrarAjudasEdicao() {
     ? "Como admin, ela poderá criar e desativar contas, redefinir senhas, ver o registro de acesso e apagar dados de contatos."
     : "Ela continua atendendo, mas não gerencia mais contas, respostas, horário e LGPD.";
 }
-campoEdSetor.addEventListener("change", mostrarAjudasEdicao);
+campoEdSetor.addEventListener("change", () => {
+  // Trocou o principal: redesenha os extras (o novo principal sai da lista, o antigo entra)
+  desenharExtras(new Set(extrasMarcados()));
+  mostrarAjudasEdicao();
+});
 campoEdPerfil.addEventListener("change", mostrarAjudasEdicao);
 
 document.querySelector("#editar-cancelar").addEventListener("click", () => janelaEdicao.close());
@@ -233,6 +269,7 @@ formEdicao.addEventListener("submit", async (evento) => {
   const nome = campoEdNome.value.trim();
   if (nome && nome !== pessoa.nome) corpo.nome = nome;
   if (!campoEdSetor.disabled && Number(campoEdSetor.value) !== pessoa.setorId) corpo.setorId = Number(campoEdSetor.value);
+  if (!campoEdSetor.disabled && setoresMudaram()) corpo.setoresExtras = extrasMarcados();
   const admin = campoEdPerfil.value === "admin";
   if (!campoEdPerfil.disabled && admin !== pessoa.admin) corpo.admin = admin;
 
@@ -254,7 +291,7 @@ formEdicao.addEventListener("submit", async (evento) => {
     mostrarToast(senha
       ? `Alterações salvas. Passe a senha provisória para ${nome || pessoa.nome}.`
       : `Alterações salvas para ${nome || pessoa.nome}.`);
-    if ("setorId" in corpo) await carregarSetores(); // a contagem de atendentes por setor mudou
+    if ("setorId" in corpo || "setoresExtras" in corpo) await carregarSetores(); // a contagem de atendentes por setor mudou
     await carregarAtendentes();
   } catch (erro) {
     // Ex.: "está com 2 conversas em atendimento" — mostra na própria janela, sem fechar
@@ -665,7 +702,8 @@ async function salvarEtiqueta(etiqueta, mudancas, aviso) {
 
 // Carrega a lista de etiquetas do setor (Configurações → Etiquetas), com Editar e Apagar em cada uma
 async function carregarEtiquetasAdmin() {
-  const lista = await api("/api/etiquetas");
+  // Só as do MEU setor principal (quem atende em vários setores recebe as de todos)
+  const lista = (await api("/api/etiquetas")).filter((e) => e.setorId === eu.setorId);
   const ul = document.querySelector("#lista-etiquetas-admin");
   ul.innerHTML = "";
   if (!lista.length) ul.appendChild(criarElemento("li", "", "Nenhuma ainda."));
@@ -756,7 +794,8 @@ document.querySelector("#form-etiqueta").addEventListener("submit", async (event
 
 // ---------- Respostas rápidas (admin) ----------
 async function carregarRespostasAdmin() {
-  const lista = await api("/api/respostas-rapidas");
+  // Só as do MEU setor principal (quem atende em vários setores recebe as de todos)
+  const lista = (await api("/api/respostas-rapidas")).filter((r) => r.setorId === eu.setorId);
   const ul = document.querySelector("#lista-respostas-admin");
   ul.innerHTML = "";
   if (!lista.length) ul.appendChild(criarElemento("li", "", "Nenhuma ainda."));
