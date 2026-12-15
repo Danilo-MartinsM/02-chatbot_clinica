@@ -121,10 +121,19 @@ async function carregarAtendentes() {
     if (pessoa.ativo && pessoa.precisaTrocarSenha) situacao += " (senha provisória)";
     linha.appendChild(criarElemento("td", "", situacao));
 
-    const acoes = document.createElement("td");
+    // Ações: "Editar" à esquerda e "Desativar" na outra ponta (separados: desativar é a ação perigosa)
+    const celulaAcoes = document.createElement("td");
+    const acoes = criarElemento("div", "acoes-conta", "");
+    celulaAcoes.appendChild(acoes);
+    // Editar: nome, setor, perfil e nova senha provisória, numa janela só (abrirEdicao, abaixo)
+    const botaoEditar = criarElemento("button", "botao", "Editar");
+    botaoEditar.addEventListener("click", () => abrirEdicao(pessoa));
+    acoes.appendChild(botaoEditar);
+
     if (pessoa.id !== eu.id) {
       // Ativar / desativar
       const botaoAtivo = criarElemento("button", "botao", pessoa.ativo ? "Desativar" : "Reativar");
+      if (pessoa.ativo) botaoAtivo.classList.add("botao--perigo"); // vermelho: desativar tira o acesso dela
       botaoAtivo.addEventListener("click", async () => {
         if (pessoa.ativo) {
           const ok = await confirmar({
@@ -142,14 +151,8 @@ async function carregarAtendentes() {
         );
       });
       acoes.appendChild(botaoAtivo);
-
     }
-    // Editar: nome, setor, perfil e nova senha provisória, numa janela só (abrirEdicao, abaixo)
-    const botaoEditar = criarElemento("button", "botao", "Editar");
-    botaoEditar.addEventListener("click", () => abrirEdicao(pessoa));
-    acoes.appendChild(botaoEditar);
-
-    linha.appendChild(acoes);
+    linha.appendChild(celulaAcoes);
     corpo.appendChild(linha);
   }
 }
@@ -193,7 +196,6 @@ function abrirEdicao(pessoa) {
   // Na própria conta: setor e perfil travados (o servidor também não deixa tirar o próprio admin)
   campoEdSetor.disabled = ehEu;
   campoEdPerfil.disabled = ehEu;
-  for (const caixa of caixasExtras()) caixa.disabled = ehEu;
   document.querySelector("#editar-eu-ajuda").hidden = !ehEu;
   erroEdicao.hidden = true;
   mostrarAjudasEdicao();
@@ -201,26 +203,67 @@ function abrirEdicao(pessoa) {
   campoEdNome.focus();
 }
 
-// "Também atende em": uma caixinha por setor, menos o principal escolhido no menu acima
+// "Também atende em": parece um <select>; ao clicar abre uma lista com uma caixinha por setor
+// (menos o principal escolhido no menu "Setor" acima). Dá para marcar vários.
 const lugarExtras = document.querySelector("#editar-extras");
+const botaoExtras = document.querySelector("#editar-extras-botao");
+const textoExtras = document.querySelector("#editar-extras-texto");
 const caixasExtras = () => [...lugarExtras.querySelectorAll("input")];
 function desenharExtras(marcados) {
   lugarExtras.replaceChildren();
   for (const setor of setores) {
     if (setor.id === Number(campoEdSetor.value)) continue; // o principal não aparece aqui
     const rotulo = document.createElement("label");
+    rotulo.className = "multi-select__opcao";
     const caixa = document.createElement("input");
     caixa.type = "checkbox";
     caixa.value = setor.id;
     caixa.checked = marcados.has(setor.id);
-    caixa.disabled = pessoaEmEdicao.id === eu.id;
-    caixa.addEventListener("change", mostrarAjudasEdicao);
+    caixa.dataset.nome = setor.nome;
+    caixa.addEventListener("change", () => {
+      atualizarTextoExtras();
+      mostrarAjudasEdicao();
+    });
     rotulo.append(caixa, ` ${setor.nome}`);
     lugarExtras.appendChild(rotulo);
   }
+  // Só existe um setor? Não há o que escolher: esconde o campo inteiro
   document.querySelector("#editar-extras-caixa").hidden = lugarExtras.children.length === 0;
+  botaoExtras.disabled = pessoaEmEdicao.id === eu.id; // na própria conta fica travado
+  fecharExtras();
+  atualizarTextoExtras();
 }
 const extrasMarcados = () => caixasExtras().filter((c) => c.checked).map((c) => Number(c.value));
+
+// O texto do "select" resume o que está marcado: "Nenhum outro setor", "Financeiro", "Financeiro, Agenda"...
+function atualizarTextoExtras() {
+  const nomes = caixasExtras().filter((c) => c.checked).map((c) => c.dataset.nome);
+  textoExtras.textContent = nomes.length ? nomes.join(", ") : "Nenhum outro setor";
+  botaoExtras.classList.toggle("multi-select__botao--vazio", nomes.length === 0);
+}
+
+function abrirExtras() {
+  lugarExtras.hidden = false;
+  botaoExtras.setAttribute("aria-expanded", "true");
+  caixasExtras()[0]?.focus();
+}
+function fecharExtras() {
+  lugarExtras.hidden = true;
+  botaoExtras.setAttribute("aria-expanded", "false");
+}
+botaoExtras.addEventListener("click", () => (lugarExtras.hidden ? abrirExtras() : fecharExtras()));
+// Clicou fora da lista (em qualquer outro lugar da janela)? Fecha a lista
+janelaEdicao.addEventListener("click", (evento) => {
+  if (!lugarExtras.hidden && !evento.target.closest("#editar-extras-caixa")) fecharExtras();
+});
+// Esc com a lista aberta fecha só a lista, não a janela inteira
+janelaEdicao.addEventListener("keydown", (evento) => {
+  if (evento.key === "Escape" && !lugarExtras.hidden) {
+    evento.preventDefault();
+    fecharExtras();
+    botaoExtras.focus();
+  }
+});
 
 // Os setores mudaram (principal ou extras)? Comparando como conjunto (a ordem não importa)
 function setoresMudaram() {

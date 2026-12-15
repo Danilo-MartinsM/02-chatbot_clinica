@@ -109,11 +109,17 @@
 
           <label for="editar-setor">Setor</label>
           <select class="login__campo" id="editar-setor"></select>
-          <!-- Outros setores em que ela também atende (uma caixinha por setor; conta.js monta) -->
-          <fieldset class="modal__setores" id="editar-extras-caixa">
-            <legend>Também atende em</legend>
-            <div class="modal__setores-lista" id="editar-extras"></div>
-          </fieldset>
+          <!-- Outros setores em que ela também atende: parece um <select>, mas ao abrir
+               mostra uma caixinha de marcar por setor (dá para escolher vários). conta.js monta. -->
+          <div class="multi-select" id="editar-extras-caixa">
+            <label for="editar-extras-botao">Também atende em</label>
+            <button type="button" class="login__campo multi-select__botao" id="editar-extras-botao"
+                    aria-haspopup="true" aria-expanded="false" aria-controls="editar-extras">
+              <span class="multi-select__texto" id="editar-extras-texto">Nenhum outro setor</span>
+              <span class="multi-select__seta" aria-hidden="true">▾</span>
+            </button>
+            <div class="multi-select__lista" id="editar-extras" role="group" aria-label="Também atende em" hidden></div>
+          </div>
           <p class="modal__ajuda" id="editar-setor-ajuda" hidden>
             Ela passa a ver as conversas dos setores marcados (todas juntas, cada uma com o nome do setor)
             e precisa entrar de novo. Se estiver atendendo alguém num setor que vai perder, devolva ou encerre antes.
