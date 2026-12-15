@@ -19,7 +19,7 @@ if (!process.env.DATABASE_URL?.includes("clinica_teste")) {
 export async function prepararBanco() {
   // Os webhooks respondem "ok" na hora e processam DEPOIS: espera terminar antes de apagar tudo
   await aguardarFilas();
-  zerarTentativas(); // o limite de login erradas começa do zero em cada teste
+  await zerarTentativas(); // o limite de senhas erradas (no banco) começa do zero em cada teste
   // TRUNCATE = esvazia as tabelas de uma vez; RESTART IDENTITY = os ids voltam para 1
   await prisma.$executeRawUnsafe(
     'TRUNCATE "AtendimentoEtiqueta", "Etiqueta", "RegistroAcesso", "RespostaRapida", "Mensagem", "Atendimento", "Vinculo", "Paciente", "Contato", "Atendente", "Setor" RESTART IDENTITY CASCADE'

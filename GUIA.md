@@ -348,7 +348,7 @@ Guarde os dois arquivos **fora** do servidor, em lugar seguro (contêm dados de 
 - **Setores** (admin): cadastrar e editar setores (nome, número, ID da Meta). Não dá para apagar
   um setor, porque as conversas antigas apontam para ele.
 - **Respostas rápidas** e **horário de funcionamento** valem para o setor de quem está configurando.
-- 5 senhas erradas seguidas bloqueiam aquele usuário por 15 minutos.
+- 5 senhas erradas vindas do mesmo computador (IP), em qualquer usuário, bloqueiam aquele computador por 15 minutos (a tela mostra a contagem, mesmo depois de atualizar).
 
 ### Abas (como no Ticketz)
 - **Abertas**: Com a IA / Aguardando (selo vermelho = gente esperando) / Atendendo.

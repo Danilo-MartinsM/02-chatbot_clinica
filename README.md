@@ -43,7 +43,7 @@ Com o sistema:
 
 **Gestão**
 - Vários setores, cada um com o próprio número e a própria fila.
-- Contas de atendente e de administrador (bloqueio após 5 senhas erradas, senha provisória, "Sair" de todos os aparelhos).
+- Contas de atendente e de administrador (bloqueio do computador por 15 min após 5 senhas erradas, senha provisória, "Sair" de todos os aparelhos).
 - Métricas por setor: fila agora, tempo de espera, duração dos atendimentos, conversas por dia e
   resultado da triagem. Exporta para **Excel com gráficos** e CSV.
 

@@ -351,3 +351,18 @@ model AtendimentoEtiqueta {
   @@id([atendimentoId, etiquetaId]) // a mesma etiqueta não entra duas vezes na conversa
   @@index([etiquetaId]) // deixa rápido o filtro "conversas com a etiqueta X"
 }
+
+// Senhas erradas no login (15/12). Fica no BANCO, e não na memória do servidor, para o bloqueio
+// continuar valendo depois de atualizar a página e também depois de reiniciar o servidor.
+// Cada linha é um "contador" com prazo de 15 minutos. As chaves (chave) são:
+//   "ip:200.1.2.3"            → erros vindos daquele endereço (é o que bloqueia: 5 erros)
+//   "usuario:maria"           → erros na conta, somando todos os endereços (100 erros: ataque de muitos computadores)
+//   "dupla:maria|200.1.2.3"   → só anota (não bloqueia): quando a Maria acerta, devolvemos ao IP os erros DELA
+model TentativaLogin {
+  chave        String    @id
+  falhas       Int       @default(0)
+  desde        DateTime  @default(now()) // quando foi o 1º erro desta contagem
+  bloqueadoAte DateTime? // preenchido quando chega no limite: até quando fica bloqueado
+
+  @@index([desde]) // deixa rápida a faxina das linhas vencidas
+}

@@ -119,32 +119,6 @@ test("ADMIN: não consegue tirar o próprio acesso (evita ficar sem admin)", asy
   }
 });
 
-test("LIMITE: 5 senhas erradas bloqueiam o usuário NAQUELE computador, mesmo acertando depois", async () => {
-  for (let i = 0; i < 5; i++) {
-    const r = await pedido(url, "/api/login", {
-      metodo: "POST", corpo: { usuario: "fernanda", senha: "errada" + i },
-    });
-    assert.equal(r.status, 401);
-  }
-  const certa = await pedido(url, "/api/login", {
-    metodo: "POST", corpo: { usuario: "fernanda", senha: "senha-de-teste" },
-  });
-  assert.equal(certa.status, 429);
-  // Outra pessoa continua entrando normalmente
-  assert.ok(await entrar(url, "juliana"));
-});
-
-test("LIMITE: 20 senhas erradas do mesmo IP (em usuários diferentes) bloqueiam aquele IP", async () => {
-  // Cada usuário inventado erra 1 vez só: o limite por usuário (5) nunca é atingido.
-  // Quem segura este ataque é o limite por IP.
-  for (let i = 0; i < 20; i++) {
-    const r = await pedido(url, "/api/login", { metodo: "POST", corpo: { usuario: `inventado${i}`, senha: "123456" } });
-    assert.equal(r.status, 401);
-  }
-  const certa = await pedido(url, "/api/login", { metodo: "POST", corpo: { usuario: "juliana", senha: "senha-de-teste" } });
-  assert.equal(certa.status, 429); // mesmo com a senha certa, este IP espera 15 minutos
-});
-
 test("REGISTRO (LGPD): login e ações ficam registrados para o admin ver", async () => {
   const juliana = await entrar(url, "juliana");
   await prisma.atendente.update({ where: { usuario: "fernanda" }, data: { email: "x@x" } });
@@ -165,38 +139,7 @@ test("SEGURANÇA: as páginas saem com os cabeçalhos de proteção", async () =
 
 // ---------- Revisão de segurança (13/12/2026) ----------
 
-// Finge pedidos vindos de computadores diferentes: com "trust proxy", o servidor usa o IP
-// que o cabeçalho X-Forwarded-For informa (em produção, quem manda esse cabeçalho é o Caddy).
-async function deOutroIp(ip, corpo) {
-  return pedido(url, "/api/login", { metodo: "POST", corpo, headers: { "X-Forwarded-For": ip } });
-}
-
-test("LIMITE: um estranho errando a senha de alguém de propósito NÃO trava a conta dessa pessoa", async () => {
-  app.set("trust proxy", 1);
-  try {
-    // O "atacante" (IP 203.0.113.9) erra 5 vezes a senha da Fernanda: ele fica bloqueado...
-    for (let i = 0; i < 5; i++) await deOutroIp("203.0.113.9", { usuario: "fernanda", senha: "chute" + i });
-    const atacante = await deOutroIp("203.0.113.9", { usuario: "fernanda", senha: "senha-de-teste" });
-    assert.equal(atacante.status, 429);
-    // ...mas a Fernanda, do computador dela, entra normalmente
-    const fernanda = await deOutroIp("198.51.100.7", { usuario: "fernanda", senha: "senha-de-teste" });
-    assert.equal(fernanda.status, 200);
-  } finally {
-    app.set("trust proxy", false);
-  }
-});
-
-test("LIMITE: ataque de muitos computadores contra a mesma conta é bloqueado (100 erradas no total)", async () => {
-  app.set("trust proxy", 1);
-  try {
-    // 100 erradas, cada uma de um IP diferente (nenhum IP chega ao limite dele)
-    for (let i = 0; i < 100; i++) await deOutroIp(`10.0.${Math.floor(i / 250)}.${i % 250}`, { usuario: "fernanda", senha: "x" + i });
-    const r = await deOutroIp("198.51.100.7", { usuario: "fernanda", senha: "senha-de-teste" });
-    assert.equal(r.status, 429);
-  } finally {
-    app.set("trust proxy", false);
-  }
-});
+// (Os testes do limite de senhas erradas ficam em test/limite-login.test.js)
 
 test("SAIR: depois do Sair, o cookie antigo não vale mais (nem se alguém tiver copiado)", async () => {
   const cookie = await entrar(url, "fernanda");

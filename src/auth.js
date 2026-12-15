@@ -10,14 +10,9 @@
 //    QUEM está pedindo. Nunca confiamos num "atendenteId" mandado pelo navegador.
 //
 // Proteções extras:
-// - Limite de tentativas (todos por 15 min):
-//     5 senhas erradas para um usuário, vindas do MESMO endereço (IP), bloqueiam essa dupla
-//       usuário + IP. Um estranho errando a senha da Maria de propósito trava só a si mesmo:
-//       a Maria, do computador dela, continua entrando (revisão de segurança 13/12/2026);
-//     20 erradas do mesmo IP (em qualquer usuário) bloqueiam aquele IP (alguém testando uma
-//       senha comum em muitos usuários);
-//     100 erradas para um usuário, somando TODOS os IPs, bloqueiam o usuário (ataque vindo de
-//       muitos computadores ao mesmo tempo). Bem mais alto, para um estranho sozinho não chegar lá.
+// - Limite de senhas erradas (detalhes em limite-login.js, guardado no BANCO):
+//     5 erradas do mesmo endereço (IP), em qualquer usuário, bloqueiam aquele IP por 15 min;
+//     100 erradas numa conta, somando todos os IPs, bloqueiam a conta (ataque de muitos computadores).
 // - "Versão da sessão": trocar a senha, desativar a conta ou clicar em Sair derruba os logins antigos.
 // ============================================================
 import { Router } from "express";
@@ -28,6 +23,9 @@ import { registrar } from "./registro.js";
 import { recursos } from "./envio.js";
 import { desconectarAtendente } from "./eventos.js";
 import { simuladorEstaLigado } from "./config.js";
+import {
+  LIMITE_IP, LIMITE_USUARIO, chavesDoLogin, situacao, anotarErro, devolverErros, zerarTentativas,
+} from "./limite-login.js";
 
 const NOME_COOKIE = "sessao";
 const DURACAO_HORAS = 12; // um turno de trabalho
@@ -44,57 +42,19 @@ export function problemaNaSenha(senha, usuario) {
   return null; // null = senha ok
 }
 
-// ---------- Limite de tentativas (guardado na memória do servidor) ----------
-// Map = "dicionário": chave → { falhas, desde }
-// As chaves são "dupla:maria|200.1.2.3" (conta + endereço), "ip:200.1.2.3" (por endereço)
-// e "usuario:maria" (por conta, somando todos os endereços).
-const tentativas = new Map();
-const MAX_FALHAS = 5; // por usuário + IP
-const MAX_FALHAS_USUARIO = 100; // por usuário, somando todos os IPs
-const MAX_FALHAS_IP = 20; // por IP (folga para uma recepção inteira atrás do mesmo IP)
-const JANELA_MS = 15 * 60 * 1000; // 15 minutos
-// Teto de chaves guardadas: sem ele, alguém mandando milhões de usuários inventados
-// faria o Map crescer até a memória do servidor acabar.
-const MAX_CHAVES = 10_000;
+// Os testes automáticos usam para começar do zero (a função mora no limite-login.js)
+export { zerarTentativas };
 
-// Este usuário (ou IP) já errou demais dentro da janela de 15 min? true = bloqueado.
-function bloqueado(chave, limite = MAX_FALHAS) {
-  const registro = tentativas.get(chave);
-  if (!registro) return false;
-  if (Date.now() - registro.desde > JANELA_MS) {
-    tentativas.delete(chave); // passou o tempo: zera
-    return false;
-  }
-  return registro.falhas >= limite;
-}
-
-// Joga fora as anotações vencidas. Só roda quando o Map passa do teto (raro).
-function limparVencidas() {
-  const agora = Date.now();
-  for (const [chave, registro] of tentativas) {
-    if (agora - registro.desde > JANELA_MS) tentativas.delete(chave);
-  }
-  // Ainda cheio (ataque em andamento)? Esquece as anotações por usuário e por dupla e mantém
-  // as por IP, que são as que seguram quem está atacando.
-  if (tentativas.size >= MAX_CHAVES) {
-    for (const chave of tentativas.keys()) if (!chave.startsWith("ip:")) tentativas.delete(chave);
-  }
-}
-
-// Soma 1 falha para a chave. Passada a janela de 15 min, a contagem recomeça do 1.
-function anotarFalha(chave) {
-  if (tentativas.size >= MAX_CHAVES) limparVencidas();
-  const registro = tentativas.get(chave);
-  if (!registro || Date.now() - registro.desde > JANELA_MS) {
-    tentativas.set(chave, { falhas: 1, desde: Date.now() });
-  } else {
-    registro.falhas++;
-  }
-}
-
-// Usado pelos testes automáticos para começar do zero
-export function zerarTentativas() {
-  tentativas.clear();
+// Resposta de "bloqueado": 429 = "muitos pedidos". Manda também ATÉ QUANDO (liberaEm),
+// para a tela de login mostrar a contagem regressiva.
+function responderBloqueado(res, liberaEm, onde = "neste computador") {
+  const segundos = Math.max(1, Math.ceil((liberaEm - Date.now()) / 1000));
+  const minutos = Math.ceil(segundos / 60);
+  res.set("Retry-After", String(segundos)); // o mesmo aviso, no formato padrão da web
+  return res.status(429).json({
+    erro: `Muitas tentativas erradas ${onde}. Tente de novo em ${minutos} minuto${minutos > 1 ? "s" : ""}.`,
+    liberaEm: liberaEm.toISOString(),
+  });
 }
 
 // Um hash de mentira, para o "usuário não existe" levar o MESMO tempo que "senha errada".
@@ -124,14 +84,15 @@ rotasAuth.post("/login", async (req, res) => {
     return res.status(400).json({ erro: "Informe usuário e senha." });
   }
 
-  // req.ip = endereço de quem pediu (em produção, o que o Caddy informa: CONFIAR_PROXY="1")
-  const chaveDupla = `dupla:${usuario}|${req.ip}`;
-  const chaveIp = `ip:${req.ip}`;
-  const chaveUsuario = `usuario:${usuario}`;
-  if (bloqueado(chaveDupla) || bloqueado(chaveIp, MAX_FALHAS_IP) || bloqueado(chaveUsuario, MAX_FALHAS_USUARIO)) {
-    // 429 = "muitos pedidos"
-    return res.status(429).json({ erro: "Muitas tentativas erradas. Espere 15 minutos." });
-  }
+  // req.ip = endereço de quem pediu. Em produção o app fica atrás do Caddy, então o
+  // endereço verdadeiro vem do cabeçalho X-Forwarded-For (CONFIAR_PROXY="1", ver app.js).
+  const chaves = chavesDoLogin(usuario, req.ip);
+
+  // Bloqueado? Primeiro o IP (o caso comum), depois a conta (ataque de muitos computadores)
+  const doIp = await situacao(chaves.ip, LIMITE_IP);
+  if (doIp.bloqueado) return responderBloqueado(res, doIp.liberaEm);
+  const daConta = await situacao(chaves.usuario, LIMITE_USUARIO);
+  if (daConta.bloqueado) return responderBloqueado(res, daConta.liberaEm, "nesta conta");
 
   const atendente = await prisma.atendente.findUnique({ where: { usuario } });
 
@@ -140,16 +101,27 @@ rotasAuth.post("/login", async (req, res) => {
   // Usuário inexistente também passa pelo bcrypt (com o hash de mentira): mesmo tempo de resposta
   const senhaConfere = await bcrypt.compare(String(senha), atendente?.senhaHash ?? HASH_DE_MENTIRA);
   if (!atendente || !atendente.ativo || !senhaConfere) {
-    anotarFalha(chaveDupla);
-    anotarFalha(chaveIp);
-    anotarFalha(chaveUsuario);
-    return res.status(401).json({ erro: "Usuário ou senha incorretos." });
+    const erroIp = await anotarErro(chaves.ip, LIMITE_IP);
+    await anotarErro(chaves.usuario, LIMITE_USUARIO);
+    await anotarErro(chaves.dupla, null); // só anota: serve para devolver os erros se ela acertar depois
+    // Este erro foi o que bloqueou? Já avisa (a tela trava o botão e mostra a contagem)
+    if (erroIp.bloqueado) return responderBloqueado(res, erroIp.liberaEm);
+    // "restantes": quantas chances este computador ainda tem (a tela avisa quando faltam poucas)
+    return res.status(401).json({ erro: "Usuário ou senha incorretos.", restantes: erroIp.restantes });
   }
 
-  tentativas.delete(chaveDupla); // acertou: zera as falhas desta dupla (as do IP e do usuário continuam contando)
+  await devolverErros(chaves); // acertou: devolve ao IP os erros DELA (os de outras contas continuam)
   gravarSessao(res, atendente);
   await registrar(atendente.id, "login");
   res.json({ nome: atendente.nome, precisaTrocarSenha: atendente.precisaTrocarSenha });
+});
+
+// GET /api/login/situacao — a tela de login pergunta, ao abrir, se ESTE computador está bloqueado.
+// É isso que faz o bloqueio continuar aparecendo depois de atualizar a página.
+// Só fala do IP de quem pergunta (nada sobre contas: não ajuda a descobrir usuários).
+rotasAuth.get("/login/situacao", async (req, res) => {
+  const s = await situacao(chavesDoLogin("", req.ip).ip, LIMITE_IP);
+  res.json(s.bloqueado ? { bloqueado: true, liberaEm: s.liberaEm.toISOString() } : s);
 });
 
 // POST /api/logout — encerra o login DE VERDADE.

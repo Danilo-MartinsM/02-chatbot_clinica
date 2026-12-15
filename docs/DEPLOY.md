@@ -396,7 +396,7 @@ rclone copy nuvem:NOME-DO-BUCKET backups --max-age 2d
 | A Meta não valida o webhook | `WHATSAPP_VERIFY_TOKEN` diferente nos dois lugares | Confira o `.env` e o painel da Meta; depois `up -d` |
 | Mensagens chegam mas não saem | Empresa não verificada (130497) ou token vencido | `node scripts/meta-verificar.js` (passo 11) |
 | A IA responde texto fixo | `GEMINI_API_KEY` vazia ou errada | Em produção o app nem liga sem ela; confira a chave |
-| "Muitas tentativas erradas" | 5 senhas erradas no usuário, ou 20 no mesmo IP | Espere 15 minutos (ou `restart app` zera os contadores) |
+| "Muitas tentativas erradas" | 5 senhas erradas no mesmo IP (qualquer usuário), ou 100 numa conta somando todos os IPs | Espere 15 minutos. Fica no banco, então reiniciar o app NÃO zera; para liberar na hora: `docker compose -f docker-compose.producao.yml exec banco psql -U clinica -d clinica -c 'DELETE FROM "TentativaLogin";'` |
 | Disco enchendo | Anexos e backups crescem | `df -h`; baixe os backups antigos para fora e apague do servidor |
 
 ## O que o sistema já faz sozinho pela segurança

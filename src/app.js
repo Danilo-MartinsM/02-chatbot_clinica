@@ -25,9 +25,22 @@ import { simuladorEstaLigado } from "./config.js";
 
 export const app = express();
 
-// Em produção o servidor fica atrás de um "proxy" (o HTTPS da hospedagem).
-// Com CONFIAR_PROXY="1", o Express usa o IP e o https que o proxy informa.
+// Em produção o servidor fica atrás de um "proxy" (o Caddy, que cuida do HTTPS).
+// Quem conversa com o app é SEMPRE o Caddy, então sem esta linha o "IP de quem pediu" (req.ip)
+// seria o do Caddy para todo mundo — e o bloqueio de login por IP travaria a clínica inteira.
+// Com CONFIAR_PROXY="1", o Express usa o IP que o Caddy informa no cabeçalho X-Forwarded-For.
+// O "1" quer dizer: confie em UM proxy só (o último da fila). Do cabeçalho, ele pega só o
+// endereço que o Caddy acrescentou; o que um espertinho escrever antes disso é ignorado,
+// então ninguém consegue inventar outro IP para fugir do bloqueio.
+// Isso só é seguro porque o app NÃO fica exposto direto na internet: no
+// docker-compose.producao.yml só o Caddy tem portas abertas (80 e 443).
 if (process.env.CONFIAR_PROXY === "1") app.set("trust proxy", 1);
+else if (process.env.NODE_ENV === "production") {
+  console.warn(
+    'AVISO: produção sem CONFIAR_PROXY="1". Se houver um proxy (Caddy) na frente, todos vão parecer o mesmo IP ' +
+      "e 5 senhas erradas de qualquer pessoa bloqueiam o login de todo mundo."
+  );
+}
 app.disable("x-powered-by"); // não conta para estranhos que o servidor é Express
 
 // CABEÇALHOS DE SEGURANÇA: instruções que o navegador segue em todas as páginas
