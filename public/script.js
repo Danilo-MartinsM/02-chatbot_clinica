@@ -1826,7 +1826,9 @@ function ouvirEventos() {
 // ============================================================
 const lateral = document.querySelector(".lateral");
 const divisoria = document.querySelector("#divisoria");
-const LARGURA_PADRAO = 340;
+const LARGURA_PADRAO = 440; // 15/12: o Danilo pediu a lista mais larga ao abrir
+// Chave nova ("larguraLista2"): quem tinha uma largura guardada da versão antiga começa com a nova padrão
+const CHAVE_LARGURA = "larguraLista2";
 const LISTA_MINIMA = 260; // a lista não fica mais estreita que isto...
 const CONVERSA_MINIMA = 520; // ...nem a conversa (cabem o nome, os botões e o campo de texto)
 
@@ -1844,7 +1846,7 @@ function mudarLargura(largura) {
 // Lembra a largura da lista para a próxima vez
 function guardarLargura(largura) {
   try {
-    localStorage.setItem("larguraLista", String(largura));
+    localStorage.setItem(CHAVE_LARGURA, String(largura));
   } catch {
     // sem localStorage: vale só até fechar a aba
   }
@@ -1852,7 +1854,7 @@ function guardarLargura(largura) {
 
 // Começa com a largura que a atendente escolheu da última vez
 try {
-  mudarLargura(Number(localStorage.getItem("larguraLista")) || LARGURA_PADRAO);
+  mudarLargura(Number(localStorage.getItem(CHAVE_LARGURA)) || LARGURA_PADRAO);
 } catch {
   mudarLargura(LARGURA_PADRAO);
 }
