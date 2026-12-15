@@ -89,7 +89,7 @@ filtroEtiqueta.addEventListener("change", () => {
 function montarEscolhaDeEtiquetas(lugar, atendimento) {
   lugar.replaceChildren();
   if (etiquetasDoSetor.length === 0) {
-    lugar.appendChild(criarElemento("p", "drawer__ajuda", "Nenhuma etiqueta no setor. O admin cria em Configurações > Etiquetas."));
+    lugar.appendChild(criarElemento("p", "drawer__ajuda", "Nenhuma etiqueta no setor. O admin cria no menu lateral, em Etiquetas."));
     return;
   }
   const temNaConversa = new Set((atendimento.etiquetas ?? []).map((e) => e.id));

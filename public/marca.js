@@ -30,6 +30,14 @@ function mostrarNumeroNoTitulo(numero) {
   desenharTitulo();
 }
 
+// Troca o nome da página na aba do navegador (ex.: as seções das Configurações)
+let nomeDaClinica = null; // fica sabendo quando o servidor responder
+function mostrarTituloDaPagina(titulo) {
+  if (!nomeDaClinica) return; // ainda carregando: o código lá embaixo usa o data-titulo
+  tituloBase = titulo ? `${titulo} · ${nomeDaClinica}` : nomeDaClinica;
+  desenharTitulo();
+}
+
 (async function () {
   let clinica = { nome: "Atendimento", logo: null }; // o mesmo padrão do servidor
   try {
@@ -49,6 +57,7 @@ function mostrarNumeroNoTitulo(numero) {
   }
 
   // data-titulo="" (vazio) = só o nome da clínica; sem data-titulo = não mexe no título
+  nomeDaClinica = clinica.nome;
   const titulo = document.documentElement.dataset.titulo;
   if (titulo !== undefined) {
     tituloBase = titulo ? `${titulo} · ${clinica.nome}` : clinica.nome;

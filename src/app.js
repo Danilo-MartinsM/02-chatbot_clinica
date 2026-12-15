@@ -21,6 +21,7 @@ import { rotasSimulador } from "./simulador.js";
 import { rotasClinica } from "./clinica.js";
 import { rotaEventos } from "./eventos.js";
 import { prisma } from "./db.js";
+import { simuladorEstaLigado } from "./config.js";
 
 export const app = express();
 
@@ -92,8 +93,7 @@ app.use("/api/anexos", exigirLogin, rotasAnexos);
 app.use("/api/contatos", exigirLogin, rotasContatos); // foto do perfil // fotos, áudios e documentos das conversas
 app.use("/api/metricas", exigirLogin, rotasMetricas); // cada setor vê o seu; admin escolhe
 // O simulador é só para testes: em produção fica desligado, a não ser que SIMULADOR="1"
-export const simuladorLigado =
-  process.env.SIMULADOR === "1" || (process.env.NODE_ENV !== "production" && process.env.SIMULADOR !== "0");
+export const simuladorLigado = simuladorEstaLigado();
 if (simuladorLigado) app.use("/api/simulador", exigirLogin, rotasSimulador);
 if (process.env.WHATSAPP_PROVEDOR !== "web") app.use("/webhook/whatsapp", rotasWhatsapp); // sem login: quem chama é a Meta
 if (process.env.WHATSAPP_PROVEDOR !== "web") app.use("/webhook/twilio", rotasTwilio); // sem login: quem chama é a Twilio

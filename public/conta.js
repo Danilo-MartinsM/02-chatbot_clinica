@@ -453,6 +453,7 @@ async function carregarWhatsapp() {
     desenharWhatsapp(dados);
   }
   const mudando = dados.setores.some((s) => ["INICIANDO", "AGUARDANDO_QR", "AGUARDANDO_CODIGO"].includes(s.estado));
+  if (document.querySelector("#secao-whatsapp").hidden) return; // saiu da seção enquanto esperava
   if (dados.modoWeb) timerWhatsapp = setTimeout(carregarWhatsapp, mudando || !dados.iniciado ? 3000 : 15000);
 }
 
@@ -850,27 +851,64 @@ async function carregarRegistros() {
 
 ligarPaginacao("registros", carregarRegistros);
 
+// ---------- Uma seção por vez (o "#" do endereço diz qual) ----------
+// Cada seção é um item do menu lateral (menu.js). Trocar de item só muda o "#",
+// então a página NÃO recarrega: o "hashchange" avisa e a gente troca a seção.
+// Cada seção carrega os dados ao aparecer (sempre frescos, e só o que está na tela).
+const CARREGAR_SECAO = {
+  senha: async () => {},
+  equipe: async () => {
+    await carregarSetores(); // a tabela de contas usa a lista de setores ("Mudar setor", "Novo atendente")
+    await carregarAtendentes();
+  },
+  setores: carregarSetores,
+  whatsapp: carregarWhatsapp,
+  respostas: carregarRespostasAdmin,
+  etiquetas: carregarEtiquetasAdmin,
+  horario: carregarHorario,
+  privacidade: carregarRegistros,
+};
+
+// Endereços antigos (de antes do menu) continuam funcionando
+const NOMES_ANTIGOS = { atendentes: "equipe", registros: "privacidade" };
+
+async function mostrarSecao() {
+  let nome = location.hash.slice(1); // "#etiquetas" → "etiquetas"
+  nome = NOMES_ANTIGOS[nome] ?? nome;
+  // Seção que não existe, ou de admin para quem não é admin (ou ainda vai criar a senha): "Minha conta"
+  if (!(nome in CARREGAR_SECAO) || (nome !== "senha" && (!eu.admin || eu.precisaTrocarSenha))) nome = "senha";
+
+  let titulo = "Configurações";
+  for (const secao of document.querySelectorAll("[data-secao]")) {
+    secao.hidden = secao.dataset.secao !== nome;
+    if (!secao.hidden) titulo = secao.dataset.tituloSecao;
+  }
+  // Título no topo da página e na aba do navegador ("Etiquetas · Life Saúde Home Care")
+  document.querySelector("#conta-titulo").textContent = titulo;
+  document.documentElement.dataset.titulo = titulo;
+  mostrarTituloDaPagina(titulo); // marca.js
+
+  // O WhatsApp pergunta a situação dos números de tempos em tempos: só enquanto a seção está aberta
+  if (nome !== "whatsapp") clearTimeout(timerWhatsapp);
+  window.scrollTo(0, 0);
+  await CARREGAR_SECAO[nome]();
+}
+
 // ---------- Começo ----------
 async function iniciar() {
   eu = await api("/api/eu");
   document.querySelector("#conta-quem").textContent = `${eu.nome} (${eu.usuario}) · ${eu.setor}`;
   if (eu.precisaTrocarSenha) {
-    // Primeiro acesso: a página vira só o cartão "Crie sua senha", no meio da tela (ver style.css)
+    // Primeiro acesso: a página vira só o cartão "Crie sua senha", no meio da tela (ver style.css),
+    // sem o menu lateral (primeiro troca a senha)
     document.body.classList.add("conta--primeiro-acesso");
     document.querySelector("#senha-titulo").textContent = "Crie sua senha";
     document.querySelector("#senha-botao").textContent = "Criar senha";
     document.querySelector('label[for="senha-atual"]').textContent = "Senha provisória (a que você recebeu)";
     document.querySelector("#aviso-trocar").hidden = false;
-    document.querySelector("#link-voltar").hidden = true; // primeiro troca a senha
   }
-  if (eu.admin && !eu.precisaTrocarSenha) {
-    for (const id of ["#secao-atendentes", "#secao-setores", "#secao-whatsapp", "#secao-respostas", "#secao-etiquetas", "#secao-horario", "#secao-registros"]) {
-      document.querySelector(id).hidden = false;
-    }
-    // Setores primeiro: a tabela de atendentes usa a lista para o botão "Mudar setor"
-    await carregarSetores();
-    await Promise.all([carregarAtendentes(), carregarWhatsapp(), carregarRespostasAdmin(), carregarEtiquetasAdmin(), carregarHorario(), carregarRegistros()]);
-  }
+  window.addEventListener("hashchange", () => mostrarSecao().catch((erro) => console.warn(erro.message)));
+  await mostrarSecao();
 }
 
 iniciar().catch((erro) => console.warn(erro.message));

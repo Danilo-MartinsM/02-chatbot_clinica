@@ -3,7 +3,7 @@
 // ============================================================
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { conferirConfiguracao } from "../src/config.js";
+import { conferirConfiguracao, simuladorEstaLigado } from "../src/config.js";
 
 // Uma configuração de produção completa e correta; cada teste estraga uma parte
 const producaoBoa = {
@@ -63,4 +63,12 @@ test("CONFIG: WhatsApp Web no servidor ainda exige os números de teste", () => 
 test("CONFIG: em produção, sem a chave da IA não liga", () => {
   const { erros } = conferirConfiguracao({ ...producaoBoa, GEMINI_API_KEY: "" });
   assert.match(erros.join(), /GEMINI_API_KEY/);
+});
+
+// O menu lateral só mostra o item "Simulador" quando o servidor deixa o simulador ligado
+test("CONFIG: simulador ligado no desenvolvimento e desligado em produção (a não ser com SIMULADOR=1)", () => {
+  assert.equal(simuladorEstaLigado({}), true);
+  assert.equal(simuladorEstaLigado({ SIMULADOR: "0" }), false);
+  assert.equal(simuladorEstaLigado({ NODE_ENV: "production" }), false);
+  assert.equal(simuladorEstaLigado({ NODE_ENV: "production", SIMULADOR: "1" }), true);
 });

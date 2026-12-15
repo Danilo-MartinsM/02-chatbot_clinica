@@ -1544,7 +1544,13 @@ function lerPreferenciaSom() {
 
 // Atualiza o texto do botão Som
 function mostrarBotaoSom() {
-  botaoSom.textContent = somLigado ? "Som: ligado" : "Som: desligado";
+  rotuloDoBotao(botaoSom).textContent = somLigado ? "Som: ligado" : "Som: desligado";
+  botaoSom.classList.toggle("menu__item--desligado", !somLigado); // ícone mais apagado
+}
+
+// Os botões Som e Avisos ficam no menu lateral (menu.js): o texto vai no <span> ao lado do ícone
+function rotuloDoBotao(botao) {
+  return botao.querySelector(".menu__rotulo") ?? botao;
 }
 
 botaoSom.addEventListener("click", () => {
@@ -1682,8 +1688,9 @@ function avisosAtivos() {
 function mostrarBotaoAvisos() {
   botaoAvisos.hidden = !temAvisos;
   if (!temAvisos) return;
-  if (Notification.permission === "denied") botaoAvisos.textContent = "Avisos: bloqueados";
-  else botaoAvisos.textContent = avisosAtivos() ? "Avisos: ligados" : "Avisos: desligados";
+  if (Notification.permission === "denied") rotuloDoBotao(botaoAvisos).textContent = "Avisos: bloqueados";
+  else rotuloDoBotao(botaoAvisos).textContent = avisosAtivos() ? "Avisos: ligados" : "Avisos: desligados";
+  botaoAvisos.classList.toggle("menu__item--desligado", !avisosAtivos());
 }
 
 botaoAvisos.addEventListener("click", async () => {
@@ -1749,11 +1756,7 @@ function mostrarAvisoDoWindows({ atendimentoId, titulo, corpo, urgente }) {
 // carregarContagem() (que roda a cada evento de tempo real) e é desenhado pelo marca.js.
 // (Antes era um "(●)" que só aparecia com a janela sem foco; o número diz mais e some sozinho.)
 
-// Sair
-document.querySelector("#botao-sair").addEventListener("click", async () => {
-  await api("/api/logout", { method: "POST" });
-  window.location.href = "login.html";
-});
+// Sair: o botão fica no menu lateral e quem cuida dele é o menu.js (vale em todas as páginas)
 
 // ============================================================
 // 5. Tempo real: o servidor avisa quando algo muda
@@ -1829,7 +1832,9 @@ const CONVERSA_MINIMA = 520; // ...nem a conversa (cabem o nome, os botões e o 
 
 // Aplica uma largura, sempre respeitando os dois limites
 function mudarLargura(largura) {
-  const maxima = Math.max(LISTA_MINIMA, window.innerWidth - CONVERSA_MINIMA - divisoria.offsetWidth);
+  // Espaço da página = janela menos a faixa do menu lateral (menu.js), que empurra o painel
+  const larguraMenu = parseFloat(getComputedStyle(document.body).paddingLeft) || 0;
+  const maxima = Math.max(LISTA_MINIMA, window.innerWidth - larguraMenu - CONVERSA_MINIMA - divisoria.offsetWidth);
   const final = Math.round(Math.min(Math.max(largura, LISTA_MINIMA), maxima));
   lateral.style.width = `${final}px`; // style pelo JS é permitido pela nossa CSP
   divisoria.setAttribute("aria-valuenow", String(final));

@@ -37,7 +37,7 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
   client.on("ready", () => { pronto = true; console.log(`WhatsApp de teste conectado (setor ${setorId}).`); });
   client.on("disconnected", (motivo) => {
     pronto = false;
-    console.warn(`WhatsApp do setor ${setorId} desconectado (${motivo || "motivo não informado"}). Para ligar de novo: painel > Configurações > WhatsApp > Conectar.`);
+    console.warn(`WhatsApp do setor ${setorId} desconectado (${motivo || "motivo não informado"}). Para ligar de novo: painel > menu lateral > WhatsApp > Conectar.`);
   });
   client.on("auth_failure", () => { pronto = false; console.error(`Falha de autenticação do WhatsApp do setor ${setorId}.`); });
   client.on("message", (msg) => {
@@ -373,7 +373,7 @@ export async function iniciarWhatsappWeb(receber, setorIds = []) {
     apagarSessao: (setorId) => rm(pastaDoSetor(setorId), { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }).catch(() => {}),
   });
   gerente.religarSalvos(setorIds);
-  console.log("Para conectar números: painel > Configurações > WhatsApp (QR Code ou código pelo número).");
+  console.log("Para conectar números: painel > menu lateral > WhatsApp (QR Code ou código pelo número).");
 }
 
 // ---------- Para as rotas do painel (admin) ----------

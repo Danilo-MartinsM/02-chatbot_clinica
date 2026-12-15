@@ -8,6 +8,12 @@
 // Em produção (NODE_ENV=production) as regras são mais rígidas.
 // ============================================================
 
+// O simulador (public/simulador.html) é só para testes: em produção fica desligado,
+// a não ser que SIMULADOR="1". Usado pelo app.js (liga a rota) e pelo /api/eu (o menu mostra o item).
+export function simuladorEstaLigado(env = process.env) {
+  return env.SIMULADOR === "1" || (env.NODE_ENV !== "production" && env.SIMULADOR !== "0");
+}
+
 export function conferirConfiguracao(env = process.env) {
   const erros = [];
   const avisos = [];

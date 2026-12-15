@@ -21,16 +21,11 @@
        Os números vêm prontos do servidor (GET /api/metricas); o metricas.js
        só desenha os quadros e os gráficos.
        ============================================================ -->
-  <body class="pagina-conta">
+  <body class="pagina-conta tem-menu">
     <header class="conta__topo">
       <div>
         <h1 class="lateral__titulo">Métricas</h1>
         <p class="lateral__usuario" id="metricas-setor">Carregando…</p>
-      </div>
-      <div class="lateral__links lateral__links--topo">
-        <!-- Tema claro/escuro/automático (o tema.js liga este botão) -->
-        <button class="lateral__sair" id="botao-tema" type="button" title="Trocar entre claro, escuro e automático (segue o Windows)">Tema: automático</button>
-        <a class="lateral__sair" href="index.html">Voltar ao painel</a>
       </div>
     </header>
 
@@ -97,7 +92,7 @@
           respondidas no período. A nota conta para quem encerrou.
         </p>
         <p class="cartao__ajuda" id="avaliacao-desligada" hidden>
-          A avaliação está <strong>desligada</strong> neste setor. Um admin liga em Configurações → Setores.
+          A avaliação está <strong>desligada</strong> neste setor. Um admin liga no menu lateral, em Setores.
         </p>
         <div class="numeros" id="numeros-avaliacao"></div>
         <div class="barras-horizontais avaliacoes__bloco" id="grafico-notas"></div>
@@ -115,6 +110,7 @@
     <div class="dica-grafico" id="dica" role="tooltip" hidden></div>
 
     <!-- Nome e logo da clínica (vêm do servidor: CLINICA_NOME e public/logo.*) -->
+    <script src="menu.js"></script>
     <script src="marca.js"></script>
     <script src="ui.js"></script>
     <script src="metricas.js"></script>

@@ -1,6 +1,8 @@
 <!doctype html>
 <!-- conta.html — página CONFIGURAÇÕES: trocar a própria senha e, para admin, a administração
      (contas, setores, WhatsApp, respostas rápidas, horário, etiquetas, registro de acesso LGPD).
+     Cada seção é um item do MENU LATERAL (menu.js) e aparece SOZINHA na tela: o "#" do endereço
+     diz qual (conta.html#etiquetas, conta.html#equipe...). Sem "#", abre "Minha conta" (a senha).
      O comportamento está em conta.js; o visual, em style.css (parte 6). -->
 <html lang="pt-BR" data-titulo="Configurações">
   <head>
@@ -18,20 +20,16 @@
 
   <!-- ============================================================
        Página de CONTA (todas as atendentes) e ADMINISTRAÇÃO (só admins).
-       As seções de admin começam escondidas (hidden); o conta.js mostra
-       se a pessoa logada for admin. Mesmo assim, quem PROTEGE de verdade
+       Todas as seções começam escondidas (hidden); o conta.js mostra só a do "#"
+       do endereço, e as de admin só se a pessoa logada for admin. Mesmo assim, quem PROTEGE de verdade
        é o servidor (exigirAdmin): esconder na tela é só conforto.
        ============================================================ -->
-  <body class="pagina-conta">
+  <body class="pagina-conta tem-menu">
     <header class="conta__topo">
       <div>
-        <h1 class="lateral__titulo">Configurações</h1>
+        <!-- O conta.js troca o título pelo nome da seção aberta (ex.: "Etiquetas") -->
+        <h1 class="lateral__titulo" id="conta-titulo">Configurações</h1>
         <p class="lateral__usuario" id="conta-quem">Carregando…</p>
-      </div>
-      <div class="lateral__links lateral__links--topo">
-        <!-- Tema claro/escuro/automático (o tema.js liga este botão) -->
-        <button class="lateral__sair" id="botao-tema" type="button" title="Trocar entre claro, escuro e automático (segue o Windows)">Tema: automático</button>
-        <a class="lateral__sair" href="index.html" id="link-voltar">Voltar ao painel</a>
       </div>
     </header>
 
@@ -39,7 +37,7 @@
       <!-- ---------- Minha senha (todas) ---------- -->
       <!-- No PRIMEIRO ACESSO (senha provisória) o conta.js põe a classe "conta--primeiro-acesso"
            no <body>: aí este cartão vira um cartão estreito no meio da tela, igual ao login. -->
-      <section class="cartao cartao--senha" id="secao-senha">
+      <section class="cartao cartao--senha" id="secao-senha" data-secao="senha" data-titulo-secao="Minha conta" hidden>
         <!-- Logo e nome da clínica: só aparecem no primeiro acesso (o CSS esconde no resto) -->
         <div class="cartao__marca">
           <img class="login__logo" data-clinica-logo hidden alt="" />
@@ -63,8 +61,8 @@
       </section>
 
       <!-- ---------- Atendentes (só admin) ---------- -->
-      <section class="cartao" id="secao-atendentes" hidden>
-        <h2>Atendentes</h2>
+      <section class="cartao" id="secao-atendentes" data-secao="equipe" data-titulo-secao="Equipe" hidden>
+        <h2>Equipe</h2>
         <p class="cartao__ajuda">
           Contas de todos os setores. Cada atendente só vê as conversas do próprio setor.
         </p>
@@ -97,7 +95,7 @@
       </section>
 
       <!-- ---------- Setores (só admin) ---------- -->
-      <section class="cartao" id="secao-setores" hidden>
+      <section class="cartao" id="secao-setores" data-secao="setores" data-titulo-secao="Setores" hidden>
         <h2>Setores</h2>
         <p class="cartao__ajuda">
           Cada setor é um número de WhatsApp da clínica. A mensagem que chega num número cai no setor
@@ -131,7 +129,7 @@
       <!-- ---------- WhatsApp: conectar os números (só admin) ---------- -->
       <!-- Um cartão por setor, desenhado pelo conta.js (função carregarWhatsapp).
            Só funciona no modo WhatsApp Web (teste por QR Code, porta 3001). -->
-      <section class="cartao" id="secao-whatsapp" hidden>
+      <section class="cartao" id="secao-whatsapp" data-secao="whatsapp" data-titulo-secao="WhatsApp" hidden>
         <h2>WhatsApp</h2>
         <p class="cartao__ajuda">
           Cada setor tem o seu número. Clique em <strong>Conectar com QR Code</strong> e, no celular do número da
@@ -145,7 +143,7 @@
       </section>
 
       <!-- ---------- Respostas rápidas (só admin) ---------- -->
-      <section class="cartao" id="secao-respostas" hidden>
+      <section class="cartao" id="secao-respostas" data-secao="respostas" data-titulo-secao="Respostas rápidas" hidden>
         <h2>Respostas rápidas</h2>
         <p class="cartao__ajuda">Textos prontos que as atendentes inserem com um clique no botão "Respostas" do painel. Valem para o <strong>seu setor</strong>.</p>
         <ul class="lista-simples" id="lista-respostas-admin"></ul>
@@ -160,7 +158,7 @@
       </section>
 
       <!-- ---------- Etiquetas (só admin) ---------- -->
-      <section class="cartao" id="secao-etiquetas" hidden>
+      <section class="cartao" id="secao-etiquetas" data-secao="etiquetas" data-titulo-secao="Etiquetas" hidden>
         <h2>Etiquetas</h2>
         <p class="cartao__ajuda">
           Marcadores coloridos para organizar as conversas (ex.: Orçamento, Retorno, Exame). Valem para o
@@ -180,7 +178,7 @@
       </section>
 
       <!-- ---------- Horário de funcionamento (só admin) ---------- -->
-      <section class="cartao" id="secao-horario" hidden>
+      <section class="cartao" id="secao-horario" data-secao="horario" data-titulo-secao="Horário de funcionamento" hidden>
         <h2>Horário de funcionamento</h2>
         <p class="cartao__ajuda">
           Vale para o <strong>seu setor</strong> (cada setor configura o seu).
@@ -211,7 +209,7 @@
       </section>
 
       <!-- ---------- Registro de acesso (LGPD, só admin) ---------- -->
-      <section class="cartao" id="secao-registros" hidden>
+      <section class="cartao" id="secao-registros" data-secao="privacidade" data-titulo-secao="Privacidade (LGPD)" hidden>
         <h2>Registro de acesso (LGPD)</h2>
         <p class="cartao__ajuda">
           Quem fez o quê, e quando (as mais recentes primeiro, 20 por página). Guardamos só a ação,
@@ -232,6 +230,7 @@
 
     <!-- ui.js primeiro: modais e toasts usados pelo conta.js -->
     <!-- Nome e logo da clínica (vêm do servidor: CLINICA_NOME e public/logo.*) -->
+    <script src="menu.js"></script>
     <script src="marca.js"></script>
     <script src="ui.js"></script>
     <script src="conta.js"></script>

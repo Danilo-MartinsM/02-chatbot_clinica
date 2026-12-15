@@ -31,11 +31,21 @@
     const escuro = escolha === "escuro" || (escolha === "auto" && sistemaEscuro.matches);
     document.documentElement.dataset.tema = escuro ? "escuro" : "claro";
     const botao = document.querySelector("#botao-tema");
-    if (botao) botao.textContent = `Tema: ${NOMES[escolha]}`;
+    // No menu lateral o texto fica no <span class="menu__rotulo"> (ao lado do ícone)
+    const rotulo = botao?.querySelector(".menu__rotulo") ?? botao;
+    if (rotulo) rotulo.textContent = `Tema: ${NOMES[escolha]}`;
   }
 
   // 1º: já aplica agora (o <body> ainda nem existe; o <html> já)
   aplicar(lerEscolha());
+
+  // De carona: o MENU LATERAL (menu.js) aberto ou fechado. Fica aqui porque este arquivo
+  // roda antes de a página aparecer: assim o menu já nasce do tamanho certo, sem "pular".
+  try {
+    document.documentElement.dataset.menu = localStorage.getItem("menuAberto") === "sim" ? "aberto" : "fechado";
+  } catch {
+    document.documentElement.dataset.menu = "fechado";
+  }
 
   // Mudou o tema do Windows com a página aberta? No "automático", acompanha.
   sistemaEscuro.addEventListener("change", () => aplicar(lerEscolha()));

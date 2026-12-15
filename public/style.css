@@ -29,6 +29,7 @@
      - HALLMARK — regras de acessibilidade para o painel inteiro
      - ESQUELETO DE CARREGAMENTO (ui.js → mostrarEsqueleto)
      - CELULAR E TABLET (telas com menos de 900 px de largura)
+     - MENU LATERAL (menu.js): a faixa verde da esquerda, em todas as páginas
    ================================================================ */
 
 /* ================================================================
@@ -75,6 +76,9 @@
   --branco-translucido: rgba(255, 255, 255, 0.5);
   --branco-vidro: rgba(255, 255, 255, 0.15);
   --cor-foco: #1f4d3a;            /* contorno de foco (teclado) = verde escuro */
+  --menu-fundo: #1f4d3a;          /* faixa do menu lateral (o verde do topo do WhatsApp) */
+  --menu-destaque: rgba(255, 255, 255, 0.16); /* fundo do item da página aberta */
+  --menu-marcador: #8fe0b4;       /* tracinho verde-claro à esquerda do item aberto */
 
   /* --- Papéis (para o modo escuro poder trocar só o que precisa) ---
      --branco continua sendo o BRANCO de verdade (texto em cima de botão verde, do topo...).
@@ -136,6 +140,7 @@
   --tinta-leve: rgba(255, 255, 255, 0.06);
   --tinta-media: rgba(255, 255, 255, 0.1);
   --cor-foco: #86d6ad;
+  --menu-fundo: #163a2b;          /* menu um pouco mais escuro no tema escuro */
   --esqueleto: #2a3430;
   --esqueleto-brilho: rgba(255, 255, 255, 0.07);
   /* Etiquetas no escuro: fundo escuro + texto claro (contraste de 7:1 ou mais) */
@@ -3170,4 +3175,284 @@ textarea.login__campo {
   background: var(--superficie);
   color: inherit;
   font: inherit;
+}
+
+
+/* ============================================================
+   MENU LATERAL (menu.js) — a faixa verde da esquerda, em todas as páginas
+   Fechado: 64 px, só os ícones (o nome aparece num balãozinho ao passar o mouse).
+   Aberto (botão ☰): 240 px, ícone + nome. Quem diz aberto/fechado é o atributo
+   data-menu no <html>, que o tema.js coloca antes de a página aparecer.
+   As páginas com menu têm a classe "tem-menu" no <body>: abrem espaço à esquerda.
+   No celular (menos de 900 px) vira uma gaveta por cima da página (fim desta parte).
+   ============================================================ */
+:root {
+  --menu-largura: 64px;
+}
+
+:root[data-menu="aberto"] {
+  --menu-largura: 240px;
+}
+
+.tem-menu {
+  padding-left: var(--menu-largura); /* o menu é "fixed": sem isto ele cobriria a página */
+  transition: padding-left 0.2s ease;
+}
+
+.menu {
+  position: fixed;
+  inset: 0 auto 0 0; /* colado em cima, embaixo e à esquerda */
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: var(--menu-largura);
+  overflow: hidden; /* fechado, os nomes ficam "cortados" (e invisíveis, ver abaixo) */
+  background: var(--menu-fundo);
+  color: var(--branco);
+  transition: width 0.2s ease;
+}
+
+/* Topo: ☰ + nome da clínica, da mesma altura do topo verde das páginas */
+.menu__topo {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--branco-vidro);
+}
+
+.menu__hamburguer,
+.menu__abrir-celular {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--branco);
+  cursor: pointer;
+}
+
+.menu__marca {
+  overflow: hidden;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Meio (as páginas) rola sozinho em tela baixa; o rodapé fica sempre embaixo */
+.menu__meio {
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 6px 10px;
+}
+
+.menu__rodape {
+  flex-shrink: 0;
+  padding: 8px 10px 12px;
+  border-top: 1px solid var(--branco-vidro);
+}
+
+/* Título de cada grupo ("Atendimento", "Administração"...) */
+.menu__grupo {
+  margin: 14px 12px 4px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0.72;
+}
+
+.menu__grupo:first-child {
+  margin-top: 8px;
+}
+
+/* Um item: ícone + nome. 44 px de altura (bom de clicar e de tocar) */
+.menu__item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 44px;
+  margin: 2px 0;
+  padding: 0 11px; /* (44 - 22) / 2: com o menu fechado o ícone fica bem no meio */
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu__icone {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+.menu__rotulo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.15s ease;
+}
+
+/* O nome de quem entrou, embaixo de "Minha conta" */
+.menu__quem {
+  display: block;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  opacity: 0.75;
+}
+
+.menu__item:hover,
+.menu__hamburguer:hover,
+.menu__abrir-celular:hover {
+  background: var(--branco-vidro);
+}
+
+.menu__item:focus-visible,
+.menu__hamburguer:focus-visible,
+.menu__abrir-celular:focus-visible {
+  outline: 2px solid var(--menu-marcador);
+  outline-offset: -2px;
+}
+
+/* A página aberta agora: fundo mais claro + tracinho verde à esquerda */
+.menu__item--atual {
+  background: var(--menu-destaque);
+  box-shadow: inset 3px 0 0 var(--menu-marcador);
+  font-weight: 600;
+}
+
+/* Som ou avisos desligados: ícone apagado */
+.menu__item--desligado .menu__icone {
+  opacity: 0.5;
+}
+
+/* Balãozinho com o nome (menu fechado). Fica fora do menu (que corta o que passa da borda). */
+.menu__dica {
+  position: fixed;
+  z-index: 60;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--menu-fundo);
+  box-shadow: 0 2px 8px var(--sombra-forte);
+  color: var(--branco);
+  font-size: 13px;
+  white-space: nowrap;
+  transform: translateY(-50%); /* centralizado na altura do ícone */
+  pointer-events: none;
+}
+
+/* Caixinha "Preferências" (Som, Avisos, Tema, Atalhos): abre ao lado do botão */
+.menu__caixa {
+  position: fixed;
+  z-index: 61;
+  width: 250px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--menu-fundo);
+  box-shadow: 0 4px 16px var(--sombra-maxima);
+  color: var(--branco);
+}
+
+/* O ☰ do topo da página e o fundo escuro só existem no celular */
+.menu__abrir-celular,
+.menu__fundo {
+  display: none;
+}
+
+/* Fechado (só no computador): os nomes e títulos somem; cada grupo vira um risquinho */
+@media (min-width: 900px) {
+  :root[data-menu="fechado"] .menu .menu__rotulo,
+  :root[data-menu="fechado"] .menu__marca {
+    opacity: 0;
+  }
+
+  :root[data-menu="fechado"] .menu__grupo {
+    height: 1px;
+    margin: 10px 8px;
+    background: var(--branco-vidro);
+    color: transparent;
+  }
+
+  :root[data-menu="fechado"] .menu__grupo:first-child {
+    display: none; /* o primeiro risquinho, colado no topo, não separa nada */
+  }
+}
+
+/* Configurações: o título da seção já está no topo verde; no cartão seria repetido */
+.cartao[data-secao]:not(.cartao--senha) > h2 {
+  display: none;
+}
+
+/* Primeiro acesso ("Crie sua senha"): sem menu, só o cartão no meio da tela */
+.conta--primeiro-acesso .menu,
+.conta--primeiro-acesso .menu__abrir-celular {
+  display: none;
+}
+
+.tem-menu.conta--primeiro-acesso {
+  padding-left: 18px;
+}
+
+/* Celular e tablet: o menu vira uma GAVETA que desliza por cima (☰ no topo da página) */
+@media (max-width: 899px) {
+  .tem-menu {
+    padding-left: 0;
+  }
+
+  .menu {
+    width: min(280px, 85vw);
+    box-shadow: 4px 0 16px var(--sombra-forte);
+    transform: translateX(-105%); /* escondido à esquerda */
+    transition: transform 0.2s ease;
+  }
+
+  .menu--gaveta-aberta .menu {
+    transform: none;
+  }
+
+  .menu--gaveta-aberta .menu__fundo {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: var(--fundo-modal);
+  }
+
+  .menu__abrir-celular {
+    display: grid;
+    margin: -6px 0 -6px -8px;
+  }
+
+  /* ☰ e título lado a lado no topo das páginas */
+  .lateral__topo {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .conta__topo {
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tem-menu,
+  .menu,
+  .menu__rotulo {
+    transition: none;
+  }
 }

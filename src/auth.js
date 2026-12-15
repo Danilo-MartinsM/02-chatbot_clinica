@@ -27,6 +27,7 @@ import { prisma } from "./db.js";
 import { registrar } from "./registro.js";
 import { recursos } from "./envio.js";
 import { desconectarAtendente } from "./eventos.js";
+import { simuladorEstaLigado } from "./config.js";
 
 const NOME_COOKIE = "sessao";
 const DURACAO_HORAS = 12; // um turno de trabalho
@@ -219,6 +220,8 @@ rotasAuth.get("/eu", exigirLogin, async (req, res) => {
     whatsappProvedor: (process.env.WHATSAPP_PROVEDOR || "meta").toLowerCase(),
     // O que o WhatsApp ligado consegue fazer (o painel mostra só os botões que funcionam)
     recursos,
+    // O simulador está ligado? (o menu lateral só mostra o item "Simulador" se estiver)
+    simulador: simuladorEstaLigado(),
   });
 });
 

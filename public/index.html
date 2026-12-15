@@ -14,7 +14,8 @@
     <script src="tema.js"></script>
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
+  <!-- tem-menu: a página abre espaço à esquerda para o menu lateral (menu.js) -->
+  <body class="tem-menu">
     <!-- ============================================================
          Agora o HTML é só o "esqueleto" VAZIO.
          Quem preenche nomes, conversas e dados é o script.js,
@@ -37,24 +38,8 @@
           <p class="lateral__usuario" id="usuario-nome">Carregando…</p>
           <p class="lateral__usuario" id="whatsapp-provedor"></p>
         </div>
-        <div class="lateral__links">
-          <!-- Liga/desliga o aviso sonoro de conversa nova na fila -->
-          <button class="lateral__sair" id="botao-som" type="button" title="Aviso sonoro de conversa nova">
-            Som: ligado
-          </button>
-          <!-- Tema claro/escuro/automático (o tema.js liga este botão) -->
-          <button class="lateral__sair" id="botao-tema" type="button" title="Trocar entre claro, escuro e automático (segue o Windows)">Tema: automático</button>
-          <!-- Liga/desliga os avisos do Windows (notificações do navegador). Fica escondido
-               se o navegador não tiver notificações. O texto é preenchido pelo script.js. -->
-          <button class="lateral__sair" id="botao-avisos" type="button" hidden
-            title="Avisos do Windows quando chega mensagem com o painel minimizado">
-            Avisos: desligados
-          </button>
-          <a class="lateral__sair" href="metricas.html">Métricas</a>
-          <a class="lateral__sair" href="conta.html">Configurações</a>
-          <button class="lateral__sair" id="botao-atalhos" type="button" title="Atalhos de teclado (?)">Atalhos</button>
-          <button class="lateral__sair" id="botao-sair" type="button">Sair</button>
-        </div>
+        <!-- Som, Tema, Avisos, Métricas, Configurações, Atalhos e Sair ficam no MENU LATERAL
+             (menu.js), que aparece à esquerda em todas as páginas -->
       </div>
 
       <!-- ABAS DE CIMA (inspiradas no Ticketz): Abertas / Resolvidos / Busca.
@@ -315,6 +300,8 @@
 
     <!-- ui.js primeiro: modais e toasts usados pelo script.js -->
     <!-- Nome e logo da clínica (vêm do servidor: CLINICA_NOME e public/logo.*) -->
+    <!-- menu.js antes de todos: ele cria os botões Som, Avisos, Tema e Atalhos que os outros ligam -->
+    <script src="menu.js"></script>
     <script src="marca.js"></script>
     <script src="ui.js"></script>
     <script src="midia.js"></script>
