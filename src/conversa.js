@@ -992,6 +992,7 @@ async function completarPaciente(pacienteId, dados) {
   const campos = {
     ...(dados.nomePaciente && { nome: dados.nomePaciente }),
     ...(dados.carteirinha && { numeroCarteirinha: dados.carteirinha }),
+    ...(dados.plano && { plano: dados.plano }),
     ...(dados.endereco && { endereco: dados.endereco }),
     ...(converterData(dados.dataNascimento) && { dataNascimento: converterData(dados.dataNascimento) }),
   };
@@ -1015,6 +1016,7 @@ async function salvarPaciente(atendimento, dados, perfil) {
   const campos = {
     nome: nomePaciente,
     numeroCarteirinha: dados.carteirinha || null,
+    plano: dados.plano || null,
     endereco: dados.endereco || null,
     dataNascimento: converterData(dados.dataNascimento),
   };

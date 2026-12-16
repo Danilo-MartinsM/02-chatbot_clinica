@@ -184,6 +184,9 @@ model Paciente {
   numeroCarteirinha String?
   endereco          String?
   dataNascimento    DateTime? // a idade é calculada, não guardada
+  // Nome do convênio (Unimed, Camed...). Antes ficava só no que a IA anotou na conversa;
+  // agora fica no cadastro, para a página Contatos mostrar e a equipe corrigir.
+  plano             String?
 
   vinculos     Vinculo[]
   atendimentos Atendimento[]

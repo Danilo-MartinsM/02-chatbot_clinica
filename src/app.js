@@ -13,6 +13,7 @@ import { rotasSetoresAdmin } from "./rotas/setores.js";
 import { rotasWhatsappConexoes } from "./rotas/whatsapp-conexoes.js";
 import { rotasMetricas } from "./rotas/metricas.js";
 import { rotasAnexos, rotasContatos } from "./rotas/anexos.js";
+import { rotasFichaContatos } from "./rotas/contatos.js";
 import { rotasMensagens } from "./rotas/mensagens.js";
 import { rotasEtiquetas, rotasEtiquetasAdmin } from "./rotas/etiquetas.js";
 import { rotasWhatsapp } from "./whatsapp.js";
@@ -102,8 +103,9 @@ app.use("/api/admin", exigirLogin, exigirAdmin, rotasAdmin, rotasConfiguracoesAd
 app.use("/api/respostas-rapidas", exigirLogin, rotasRespostas);
 app.use("/api/etiquetas", exigirLogin, rotasEtiquetas); // as etiquetas do setor (admin cria em /api/admin)
 app.use("/api/mensagens", exigirLogin, rotasMensagens); // reagir, editar, apagar, encaminhar
-app.use("/api/anexos", exigirLogin, rotasAnexos);
-app.use("/api/contatos", exigirLogin, rotasContatos); // foto do perfil // fotos, áudios e documentos das conversas
+app.use("/api/anexos", exigirLogin, rotasAnexos); // fotos, áudios e documentos das conversas
+// Contatos: a foto do perfil (anexos.js) e a página Contatos (contatos.js: lista, ficha e edição)
+app.use("/api/contatos", exigirLogin, rotasContatos, rotasFichaContatos);
 app.use("/api/metricas", exigirLogin, rotasMetricas); // cada setor vê o seu; admin escolhe
 // O simulador é só para testes: em produção fica desligado, a não ser que SIMULADOR="1"
 export const simuladorLigado = simuladorEstaLigado();

@@ -3674,3 +3674,230 @@ textarea.login__campo {
     transition: none;
   }
 }
+
+/* ============================================================
+   CONTATOS (contatos.html)
+   A lista usa a mesma "bolinha" (avatar) da lista de conversas; a ficha usa os
+   cartões das outras páginas. Tudo com as cores do tema (claro e escuro).
+   ============================================================ */
+.contatos__busca {
+  flex: 1;
+  max-width: 560px;
+}
+
+.filtros .contatos__busca {
+  width: 100%;
+}
+
+.contatos__lista,
+.ficha__conversas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cada contato é um link para a ficha: a linha inteira é clicável */
+.contatos__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--borda);
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.contatos__item:hover,
+.contatos__item:focus-visible {
+  background: var(--verde-claro);
+  outline: none;
+}
+
+.contatos__meio {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0; /* nome comprido termina em "…" em vez de empurrar a data */
+}
+
+.contatos__nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contatos__detalhe {
+  font-size: 13px;
+  color: var(--texto-suave);
+  overflow-wrap: anywhere;
+}
+
+/* Data da última conversa e quantas foram, à direita */
+.contatos__fim {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  font-size: 13px;
+}
+
+/* ---------- Ficha ---------- */
+.ficha__voltar {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: var(--verde-texto);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ficha__voltar:hover {
+  text-decoration: underline;
+}
+
+.ficha__topo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ficha__quem {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ficha__quem h2 {
+  margin: 0;
+}
+
+/* Título do cartão com o botão na mesma linha ("Pacientes   [Adicionar paciente]") */
+.ficha__titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ficha__titulo h2,
+.ficha__titulo h3 {
+  margin: 0;
+}
+
+/* "Rótulo   valor" em duas colunas (no celular, um embaixo do outro) */
+.ficha__dados {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 16px 0 0;
+  font-size: 14px;
+}
+
+.ficha__dados dt {
+  color: var(--texto-suave);
+}
+
+.ficha__dados dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ficha__vazio {
+  color: var(--texto-suave);
+}
+
+.ficha__paciente {
+  padding: 16px 0;
+  border-top: 1px solid var(--borda);
+}
+
+.ficha__paciente .ficha__dados {
+  margin-top: 0;
+}
+
+/* Formulário de editar: dois campos por linha; o endereço ocupa a linha toda */
+.ficha__form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin-top: 16px;
+}
+
+.ficha__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ficha__campo .login__campo {
+  margin: 0;
+}
+
+.ficha__campo--cheio,
+.ficha__form .formulario__msg,
+.ficha__botoes {
+  grid-column: 1 / -1;
+}
+
+.ficha__botoes {
+  display: flex;
+  gap: 8px;
+}
+
+/* Histórico de conversas */
+.ficha__conversa {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--borda);
+}
+
+.ficha__conversa-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ficha__abrir {
+  margin-left: auto;
+  text-decoration: none;
+}
+
+.ficha__urgente {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--cor-urgente);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ficha__resumo {
+  margin: 4px 0 0;
+  font-size: 14px;
+  white-space: pre-line; /* o resumo da IA tem quebras de linha */
+}
+
+/* "Ver ficha completa" no drawer Dados: é um link com cara de botão discreto */
+a.copiar {
+  text-decoration: none;
+}
+
+@media (max-width: 599px) {
+  .ficha__form,
+  .ficha__dados {
+    grid-template-columns: 1fr;
+  }
+
+  .ficha__dados dd {
+    margin-bottom: 6px;
+  }
+}

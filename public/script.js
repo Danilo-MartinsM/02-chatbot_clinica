@@ -829,7 +829,7 @@ function preencherDrawer(atendimento) {
   const dl = document.querySelector("#drawer-paciente");
   dl.innerHTML = "";
   mostrarDado(dl, "Nome", paciente.nome ?? dados.nomePaciente);
-  mostrarDado(dl, "Plano", dados.plano); // nome do convênio (Unimed, Camed...): a clínica usa para achar o paciente
+  mostrarDado(dl, "Plano", paciente.plano ?? dados.plano); // nome do convênio (Unimed, Camed...): a clínica usa para achar o paciente
   mostrarDado(dl, "Carteirinha", paciente.numeroCarteirinha ?? dados.carteirinha);
   mostrarDado(dl, "CPF", paciente.cpf ?? dados.cpf);
   mostrarDado(
@@ -844,6 +844,9 @@ function preencherDrawer(atendimento) {
     dl.appendChild(criarElemento("dd", "", "Ainda sem dados."));
     linhasParaCopiar.push("(ainda sem dados)");
   }
+
+  // "Ver ficha completa": a página Contatos, com todos os pacientes e conversas deste contato
+  document.querySelector("#drawer-ficha").href = `contatos.html#${atendimento.contato.id}`;
 
   // LGPD: só administradores veem os botões de exportar/apagar
   contatoAberto = atendimento.contato.id;
@@ -2004,8 +2007,18 @@ async function iniciar() {
   await carregarEtiquetas(); // antes da lista: o filtro de etiqueta escolhido já vale na 1ª carga
   await Promise.all([carregarContagem(), carregarLista({ esqueleto: true }), carregarRespostas()]);
   ouvirEventos();
+  abrirConversaDoEndereco();
   // A cada 30 s, atualiza a lista para o "tempo de espera" não ficar parado
   setInterval(() => carregarLista().catch(console.error), 30000);
+}
+
+// Veio da página Contatos pelo botão "Abrir" (index.html#conversa-12)? Abre essa conversa.
+// Depois tira o "#" do endereço: assim apertar F5 não reabre a mesma conversa à toa.
+function abrirConversaDoEndereco() {
+  const achado = /^#conversa-(\d+)$/.exec(location.hash);
+  if (!achado) return;
+  history.replaceState(null, "", location.pathname);
+  abrirAtendimento(Number(achado[1]));
 }
 
 // Se não tiver login, o api() já mandou para login.html; o .catch só evita um erro vermelho à toa

@@ -1,0 +1,87 @@
+<!doctype html>
+<!-- contatos.html — página CONTATOS: todos os contatos que já conversaram com o setor,
+     com busca, e a FICHA de cada um (pacientes ligados e histórico de conversas).
+     O comportamento está em contatos.js; o visual, em style.css (CONTATOS). -->
+<html lang="pt-BR" data-titulo="Contatos">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Contatos · Atendimento</title>
+    <!-- Ícone da aba: o coração do logo da clínica (arquivos fora do git, como o logo) -->
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="favicon.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <!-- Tema claro/escuro: antes do CSS, para a página já nascer com a cor certa -->
+    <script src="tema.js"></script>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <!-- ============================================================
+       Duas "telas" na mesma página, escolhidas pelo "#" do endereço:
+         contatos.html      → a LISTA (com busca e páginas)
+         contatos.html#12   → a FICHA do contato 12
+       Trocar o "#" não recarrega a página (o contatos.js ouve o "hashchange").
+       ============================================================ -->
+  <body class="pagina-conta tem-menu">
+    <header class="conta__topo">
+      <div>
+        <h1 class="lateral__titulo">Contatos</h1>
+        <p class="lateral__usuario" id="contatos-setor">Carregando…</p>
+      </div>
+    </header>
+
+    <main class="conta">
+      <!-- ---------- LISTA ---------- -->
+      <section id="tela-lista">
+        <div class="filtros">
+          <input class="login__campo contatos__busca" id="busca-contatos" type="search" autocomplete="off"
+            aria-label="Buscar contato"
+            placeholder="Buscar por nome, paciente, telefone, CPF ou carteirinha" />
+        </div>
+
+        <section class="cartao">
+          <ul class="contatos__lista" id="lista-contatos" aria-live="polite"></ul>
+          <p class="cartao__ajuda" id="lista-vazia" hidden></p>
+          <!-- "‹ Anterior   Página 2 de 3 · 45 contatos   Próxima ›" -->
+          <div class="paginacao" id="paginacao-contatos" hidden>
+            <button class="botao botao--pequeno" type="button" id="contatos-anterior">‹ Anterior</button>
+            <span class="paginacao__texto" id="contatos-pagina"></span>
+            <button class="botao botao--pequeno" type="button" id="contatos-proxima">Próxima ›</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- ---------- FICHA ---------- -->
+      <section id="tela-ficha" hidden>
+        <a class="ficha__voltar" href="contatos.html">‹ Voltar para a lista</a>
+
+        <!-- Quem é: foto, nome, telefone, perfil (com Editar) -->
+        <section class="cartao" id="ficha-contato"></section>
+
+        <section class="cartao">
+          <div class="ficha__titulo">
+            <h2>Pacientes</h2>
+            <button class="botao botao--pequeno" type="button" id="botao-novo-paciente">Adicionar paciente</button>
+          </div>
+          <p class="cartao__ajuda">
+            Quem este contato acompanha. Os dados que a IA coleta nas conversas entram aqui sozinhos;
+            use Editar para corrigir.
+          </p>
+          <div id="ficha-novo-paciente" hidden></div>
+          <div id="ficha-pacientes"></div>
+        </section>
+
+        <section class="cartao">
+          <h2 id="ficha-conversas-titulo">Conversas</h2>
+          <ul class="ficha__conversas" id="ficha-conversas"></ul>
+        </section>
+      </section>
+    </main>
+
+    <!-- Nome e logo da clínica (vêm do servidor: CLINICA_NOME e public/logo.*) -->
+    <script src="menu.js"></script>
+    <script src="marca.js"></script>
+    <script src="ui.js"></script>
+    <script src="contatos.js"></script>
+  </body>
+</html>
