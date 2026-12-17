@@ -3149,6 +3149,155 @@ textarea.login__campo {
   text-align: center;
 }
 
+/* ============================================================
+   ANIMAÇÕES ÚTEIS (ui.js). Todas curtas e só onde ajudam a atendente a
+   entender o que aconteceu. Quem pede "reduzir movimento" no sistema
+   não vê o movimento (regra logo abaixo), mas tudo continua funcionando.
+   ============================================================ */
+
+/* --- Carregar e revelar: depois do esqueleto, os itens entram um após o outro --- */
+.revelar > * {
+  animation: revelar 0.28s ease-out both;
+}
+/* Cada item espera um pouquinho mais que o anterior (até o 8º; o resto entra junto) */
+.revelar > :nth-child(2) { animation-delay: 30ms; }
+.revelar > :nth-child(3) { animation-delay: 60ms; }
+.revelar > :nth-child(4) { animation-delay: 90ms; }
+.revelar > :nth-child(5) { animation-delay: 120ms; }
+.revelar > :nth-child(6) { animation-delay: 150ms; }
+.revelar > :nth-child(7) { animation-delay: 180ms; }
+.revelar > :nth-child(n + 8) { animation-delay: 210ms; }
+
+@keyframes revelar {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* --- Botão vira progresso (comProgresso) --- */
+.botao--carregando,
+.copiar.botao--carregando {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* Botão desligado fica meio apagado; carregando não, senão parece que travou */
+.botao--carregando:disabled {
+  opacity: 0.85;
+  cursor: progress;
+}
+
+/* A rodinha: um círculo com um pedaço transparente, girando */
+.rodinha {
+  flex-shrink: 0;
+  width: 0.9em;
+  height: 0.9em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: girar 0.7s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Deu certo: fica verde por 1 s, com o ✓ */
+.botao--feito,
+.botao--feito:disabled {
+  border-color: var(--verde);
+  background: var(--verde);
+  color: var(--branco);
+  opacity: 1;
+  animation: feito 0.25s ease-out;
+}
+
+@keyframes feito {
+  from {
+    transform: scale(0.94);
+  }
+}
+
+/* --- Segurar para confirmar (segurarParaConfirmar) --- */
+.botao--segurar {
+  position: relative;
+  overflow: hidden;
+  user-select: none; /* segurar o mouse não seleciona o texto */
+  -webkit-touch-callout: none; /* nem abre o menu do iPhone */
+  touch-action: manipulation;
+}
+
+/* A "barra" que enche da esquerda para a direita enquanto a pessoa segura */
+.botao--segurar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0.2;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.15s ease-out; /* soltou antes: a barra volta rápido */
+  pointer-events: none;
+}
+
+.botao--segurando::after {
+  transform: scaleX(1);
+  transition: transform var(--segurar-ms, 800ms) linear;
+}
+
+/* --- Aba deslizante (ligarAbaDeslizante) --- */
+.abas--deslizante {
+  position: relative; /* a barrinha se posiciona em relação à fileira de abas */
+}
+
+/* A linha verde agora é a barrinha que desliza (a borda da aba ativa fica invisível) */
+.abas--deslizante > .aba--ativa,
+.abas--deslizante > .aba-topo--ativa {
+  border-bottom-color: transparent;
+}
+
+.abas__indicador {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--verde);
+  pointer-events: none;
+}
+
+.abas__indicador--pronto {
+  transition: transform 0.25s ease, width 0.25s ease;
+}
+
+/* --- Menus que nascem do botão: crescem a partir de onde foram abertos --- */
+.menu-etiquetas:not([hidden]),
+.menu-mensagem:not([hidden]),
+.respostas__lista:not([hidden]),
+.barra-respostas:not([hidden]),
+.caixa-emojis:not([hidden]) {
+  animation: nascer 0.14s ease-out;
+}
+
+/* De onde cada um "nasce": o canto mais perto do botão que o abriu */
+.menu-etiquetas { transform-origin: top right; }
+.menu-mensagem { transform-origin: top left; }
+.respostas__lista,
+.barra-respostas,
+.caixa-emojis { transform-origin: bottom left; }
+
+@keyframes nascer {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
 /* Quem pediu ao sistema para reduzir animações (configuração do Windows/celular)
    não vê nada deslizando ou piscando: as mudanças acontecem direto. */
 @media (prefers-reduced-motion: reduce) {

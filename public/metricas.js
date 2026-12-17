@@ -266,16 +266,17 @@ async function carregar() {
 async function baixarPlanilha(botao, arquivo) {
   const consulta = new URLSearchParams({ dias: filtroDias.value });
   if (!filtroSetor.closest("label").hidden) consulta.set("setorId", filtroSetor.value);
-  const textoOriginal = botao.textContent;
-  botao.disabled = true;
-  botao.textContent = "Preparando…";
   try {
-    const resposta = await fetch(`/api/metricas/${arquivo}?${consulta}`);
-    if (resposta.status === 401) {
-      window.location.href = "login.html";
-      return;
-    }
-    if (!resposta.ok) throw new Error((await resposta.json().catch(() => ({}))).erro || "Não foi possível baixar.");
+    // O botão mostra a rodinha enquanto o servidor monta a planilha (ui.js → comProgresso)
+    const resposta = await comProgresso(botao, async () => {
+      const r = await fetch(`/api/metricas/${arquivo}?${consulta}`);
+      if (r.status === 401) {
+        window.location.href = "login.html";
+        throw new Error("Sem login");
+      }
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || "Não foi possível baixar.");
+      return r;
+    }, { texto: "Preparando…", textoOk: "Baixada" });
     // O nome do arquivo vem do servidor (ex.: metricas-central-7dias-2026-12-12.csv)
     const nome =
       resposta.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] ?? arquivo;
@@ -290,10 +291,7 @@ async function baixarPlanilha(botao, arquivo) {
     setTimeout(() => URL.revokeObjectURL(endereco), 1000); // libera a memória
     if (typeof mostrarToast === "function") mostrarToast(`Planilha baixada: ${nome}`);
   } catch (erro) {
-    if (typeof mostrarToast === "function") mostrarToast(erro.message, "erro");
-  } finally {
-    botao.disabled = false;
-    botao.textContent = textoOriginal;
+    if (erro.message !== "Sem login" && typeof mostrarToast === "function") mostrarToast(erro.message, "erro");
   }
 }
 

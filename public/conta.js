@@ -322,14 +322,16 @@ formEdicao.addEventListener("submit", async (evento) => {
   }
 
   const botaoSalvar = document.querySelector("#editar-salvar");
-  botaoSalvar.disabled = true;
   try {
-    if (Object.keys(corpo).length) {
-      await api(`/api/admin/atendentes/${pessoa.id}`, { method: "PATCH", corpo });
-    }
-    if (senha) {
-      await api(`/api/admin/atendentes/${pessoa.id}/senha`, { method: "POST", corpo: { senha } });
-    }
+    // Rodinha no "Salvar" enquanto o servidor grava (ui.js → comProgresso)
+    await comProgresso(botaoSalvar, async () => {
+      if (Object.keys(corpo).length) {
+        await api(`/api/admin/atendentes/${pessoa.id}`, { method: "PATCH", corpo });
+      }
+      if (senha) {
+        await api(`/api/admin/atendentes/${pessoa.id}/senha`, { method: "POST", corpo: { senha } });
+      }
+    }, { texto: "Salvando…", textoOk: "Salvo" });
     janelaEdicao.close();
     mostrarToast(senha
       ? `Alterações salvas. Passe a senha provisória para ${nome || pessoa.nome}.`
@@ -340,8 +342,6 @@ formEdicao.addEventListener("submit", async (evento) => {
     // Ex.: "está com 2 conversas em atendimento" — mostra na própria janela, sem fechar
     erroEdicao.textContent = erro.message;
     erroEdicao.hidden = false;
-  } finally {
-    botaoSalvar.disabled = false;
   }
 });
 

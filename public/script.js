@@ -29,6 +29,9 @@ const listaConversas = document.querySelector("#lista-conversas");
 const abas = document.querySelectorAll(".aba"); // sub-abas de "Abertas"
 const abasTopo = document.querySelectorAll(".aba-topo"); // Abertas / Resolvidos / Busca
 const subAbas = document.querySelector("#sub-abas");
+// A barrinha verde embaixo da aba escolhida desliza até a nova aba (ui.js → ligarAbaDeslizante)
+ligarAbaDeslizante(subAbas, "aba--ativa");
+ligarAbaDeslizante(document.querySelector(".abas-topo"), "aba-topo--ativa");
 const filtroMinhas = document.querySelector("#filtro-minhas");
 const soMinhas = document.querySelector("#so-minhas");
 const areaMensagens = document.querySelector("#area_mensagens");
@@ -1048,13 +1051,19 @@ document.querySelector("#botao-transferir").addEventListener("click", async () =
 });
 
 
-document.querySelector("#botao-encerrar").addEventListener("click", async () => {
-  const ok = await confirmar({
-    titulo: "Encerrar atendimento?",
-    mensagem: "A conversa sai das abas e vai para o Histórico. Se a pessoa escrever de novo, abre um atendimento novo.",
-    textoBotao: "Encerrar",
-  });
-  if (ok) mudarStatus("fechar");
+// Encerrar: com o mouse (ou o dedo), SEGURA o botão até a barra encher (ui.js → segurarParaConfirmar).
+// Pelo teclado (Tab + Enter ou o atalho Alt+E) continua abrindo a janela "Encerrar atendimento?".
+segurarParaConfirmar(document.querySelector("#botao-encerrar"), {
+  dica: "Segure o botão para encerrar",
+  aoConfirmar: () => mudarStatus("fechar"),
+  aoUsarTeclado: async () => {
+    const ok = await confirmar({
+      titulo: "Encerrar atendimento?",
+      mensagem: "A conversa sai das abas e vai para o Histórico. Se a pessoa escrever de novo, abre um atendimento novo.",
+      textoBotao: "Encerrar",
+    });
+    if (ok) mudarStatus("fechar");
+  },
 });
 
 // ---------- Copiar ----------
@@ -1067,16 +1076,15 @@ document.querySelector("#botao-copiar-resumo").addEventListener("click", () =>
 document.querySelector("#botao-atualizar-resumo").addEventListener("click", async (evento) => {
   const botao = evento.currentTarget;
   if (!atendimentoAberto || botao.disabled) return;
-  botao.disabled = true;
-  botao.textContent = "Atualizando…";
   try {
-    await api(`/api/atendimentos/${atendimentoAberto}/resumo`, { method: "POST" });
+    // O botão mostra a rodinha enquanto a IA relê (pode levar alguns segundos) e um ✓ no fim
+    await comProgresso(botao, () => api(`/api/atendimentos/${atendimentoAberto}/resumo`, { method: "POST" }), {
+      texto: "Atualizando…",
+      textoOk: "Atualizado",
+    });
     mostrarToast("Resumo e dados atualizados.");
   } catch (erro) {
     mostrarToast(erro.message, "erro");
-  } finally {
-    botao.disabled = false;
-    botao.textContent = "Atualizar";
   }
 });
 document.querySelector("#botao-copiar-tudo").addEventListener("click", () =>
@@ -1182,9 +1190,12 @@ function textoParaTitular(d) {
   }
   return linhas.join("\r\n"); // \r\n: quebra de linha que o Bloco de Notas do Windows entende
 }
-document.querySelector("#botao-exportar").addEventListener("click", async () => {
+document.querySelector("#botao-exportar").addEventListener("click", async (evento) => {
   try {
-    const dados = await api(`/api/admin/contatos/${contatoAberto}/exportar`);
+    const dados = await comProgresso(evento.currentTarget, () => api(`/api/admin/contatos/${contatoAberto}/exportar`), {
+      texto: "Gerando…",
+      textoOk: "Gerada",
+    });
     // Cria um arquivo .txt no próprio navegador e "clica" num link para baixar
     const arquivo = new Blob([textoParaTitular(dados)], { type: "text/plain;charset=utf-8" });
     const link = document.createElement("a");

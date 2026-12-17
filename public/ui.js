@@ -69,9 +69,131 @@ function mostrarEsqueleto(caixa, formato, quantos) {
   }
 }
 
-// Os dados chegaram (ou deu erro): tira o aviso de "carregando" do leitor de tela
+// Os dados chegaram (ou deu erro): tira o aviso de "carregando" do leitor de tela.
+// "Carregar e revelar": se a caixa ESTAVA com o esqueleto, os itens novos aparecem com um
+// leve deslize, um depois do outro (CSS .revelar). Nas atualizações automáticas não tem
+// esqueleto, então a lista não fica "dançando" a cada 30 s.
 function terminarEsqueleto(caixa) {
+  if (!caixa.hasAttribute("aria-busy")) return;
   caixa.removeAttribute("aria-busy");
+  caixa.classList.add("revelar");
+  setTimeout(() => caixa.classList.remove("revelar"), 700);
+}
+
+// ---------- BOTÃO VIRA PROGRESSO ----------
+// Para ações que demoram (salvar, gerar arquivo, a IA reler a conversa): o PRÓPRIO botão mostra
+// uma rodinha girando enquanto espera e um "✓" verde rápido quando dá certo. Assim a atendente
+// vê que o clique "pegou" e não clica de novo.
+//   await comProgresso(botao, () => api(...), { texto: "Salvando…", textoOk: "Salvo" })
+// Devolve o que a tarefa devolveu. Se a tarefa der erro, o botão volta ao normal e o erro
+// segue para quem chamou (que mostra o aviso vermelho, como antes).
+async function comProgresso(botao, tarefa, { texto = "Salvando…", textoOk = "Pronto" } = {}) {
+  const original = [...botao.childNodes]; // guarda o conteúdo (texto e ícones) para devolver
+  // Trava a largura: o botão não "pula" de tamanho quando o texto muda
+  botao.style.minWidth = `${botao.offsetWidth}px`;
+  const trocarTexto = (classe, conteudo) => {
+    botao.classList.remove("botao--carregando", "botao--feito");
+    if (classe) botao.classList.add(classe);
+    botao.replaceChildren(...conteudo);
+  };
+  const rodinha = document.createElement("span");
+  rodinha.className = "rodinha";
+  rodinha.setAttribute("aria-hidden", "true");
+
+  botao.disabled = true;
+  botao.setAttribute("aria-busy", "true");
+  trocarTexto("botao--carregando", [rodinha, document.createTextNode(texto)]);
+  const voltar = () => {
+    trocarTexto(null, original);
+    botao.disabled = false;
+    botao.removeAttribute("aria-busy");
+    botao.style.minWidth = "";
+  };
+  try {
+    const resultado = await tarefa();
+    trocarTexto("botao--feito", [document.createTextNode(`✓ ${textoOk}`)]);
+    setTimeout(voltar, 1200); // mostra o ✓ por pouco mais de 1 s
+    return resultado;
+  } catch (erro) {
+    voltar();
+    throw erro;
+  }
+}
+
+// ---------- SEGURAR PARA CONFIRMAR ----------
+// Em ações que não têm volta (ex.: Encerrar atendimento), no lugar da janela "Tem certeza?":
+// a pessoa SEGURA o botão com o mouse (ou o dedo) e ele vai enchendo; soltou antes, nada acontece.
+// É mais rápido que a janela e evita encerrar sem querer com um clique perdido.
+//   segurarParaConfirmar(botao, { aoConfirmar, aoUsarTeclado, dica: "Segure para encerrar" })
+// Pelo TECLADO (Enter, espaço ou atalho que chama botao.click()) não dá para "segurar":
+// aí roda aoUsarTeclado (ex.: abre a janela de confirmação de sempre).
+function segurarParaConfirmar(botao, { aoConfirmar, aoUsarTeclado, dica, ms = 800 }) {
+  botao.classList.add("botao--segurar");
+  botao.style.setProperty("--segurar-ms", `${ms}ms`);
+  botao.title = `${dica} (ou use o teclado)`;
+  let timer = null;
+  let inicio = 0;
+
+  const comecar = (evento) => {
+    if (evento.button !== 0 || botao.disabled) return; // só o botão esquerdo
+    inicio = Date.now();
+    botao.classList.add("botao--segurando"); // o CSS faz a barra encher em "ms"
+    timer = setTimeout(() => {
+      timer = null;
+      botao.classList.remove("botao--segurando");
+      aoConfirmar();
+    }, ms);
+  };
+  const parar = () => {
+    if (!timer) return;
+    clearTimeout(timer);
+    timer = null;
+    botao.classList.remove("botao--segurando");
+    // Clique rápido: ensina o jeito certo (só uma vez a cada 3 s, sem encher de avisos)
+    if (Date.now() - inicio < 300 && Date.now() - (botao._ultimaDica ?? 0) > 3000) {
+      botao._ultimaDica = Date.now();
+      mostrarToast(`${dica}.`, "info", 2500);
+    }
+  };
+
+  botao.addEventListener("pointerdown", comecar);
+  botao.addEventListener("pointerup", parar);
+  botao.addEventListener("pointerleave", parar);
+  botao.addEventListener("pointercancel", parar);
+  // No celular, segurar o dedo abre o menu do navegador: aqui não
+  botao.addEventListener("contextmenu", (evento) => evento.preventDefault());
+  // detail === 0: o "clique" veio do teclado ou de um atalho (botao.click()), não do mouse
+  botao.addEventListener("click", (evento) => {
+    if (evento.detail === 0) aoUsarTeclado?.();
+  });
+}
+
+// ---------- ABA DESLIZANTE ----------
+// Uma barrinha verde embaixo da aba escolhida que DESLIZA até a nova aba quando ela muda
+// (em vez de sumir de uma e aparecer na outra). Ajuda o olho a seguir a troca.
+// Não mexe em quem troca as abas: só "observa" a classe de aba ativa mudar.
+//   ligarAbaDeslizante(document.querySelector("#sub-abas"), "aba--ativa")
+function ligarAbaDeslizante(barra, classeAtiva) {
+  const indicador = document.createElement("span");
+  indicador.className = "abas__indicador";
+  indicador.setAttribute("aria-hidden", "true");
+  barra.appendChild(indicador);
+  barra.classList.add("abas--deslizante");
+
+  const posicionar = () => {
+    const ativa = barra.querySelector(`.${classeAtiva}`);
+    indicador.hidden = !ativa || !ativa.offsetWidth;
+    if (indicador.hidden) return;
+    indicador.style.width = `${ativa.offsetWidth}px`;
+    indicador.style.transform = `translateX(${ativa.offsetLeft}px)`;
+  };
+  // MutationObserver: avisa quando a classe de alguma aba muda (trocou de aba)
+  new MutationObserver(posicionar).observe(barra, { subtree: true, attributes: true, attributeFilter: ["class"] });
+  // ResizeObserver: avisa quando a largura muda (arrastar a divisória, janela menor, aba que reaparece)
+  new ResizeObserver(posicionar).observe(barra);
+  posicionar();
+  // Só depois de achar o lugar inicial liga o deslize (senão ele "voa" da esquerda ao abrir a página)
+  requestAnimationFrame(() => indicador.classList.add("abas__indicador--pronto"));
 }
 
 // ---------- TOAST ----------
