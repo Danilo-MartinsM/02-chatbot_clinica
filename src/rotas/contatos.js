@@ -12,6 +12,15 @@
 //   POST  /api/contatos/:id/pacientes          → cadastra um paciente e liga ao contato
 //   PATCH /api/contatos/:id/pacientes/:pacienteId → corrige os dados de um paciente do contato
 //
+// Dados que a IA preencheu (veja src/dados-ia.js): ficam "a conferir" até a atendente confirmar,
+// e um valor diferente ouvido depois vira SUGESTÃO (não troca sozinho).
+//   POST  /api/contatos/:id/conferir                         → ✓ nos campos do contato
+//   POST  /api/contatos/:id/sugestoes/:campo                 → { usar: true } troca; false ignora
+//   POST  /api/contatos/:id/pacientes/:pacienteId/conferir   → ✓ nos campos do paciente
+//   POST  /api/contatos/:id/pacientes/:pacienteId/sugestoes/:campo → igual, para o paciente
+//   (conferir: corpo { campos: ["cpf", ...] }; sem "campos" = todos os que estão a conferir)
+//   Editar um campo à mão também conta como conferido.
+//
 // QUEM VÊ (decisão do Danilo, 16/12): qualquer atendente vê TODOS os contatos, de qualquer setor,
 // com os pacientes e o histórico de conversas. Abrir a conversa em si continua só para o setor dela.
 // QUEM EDITA: só quem é de um setor com o qual o contato já conversou (o admin edita todos).
@@ -29,6 +38,7 @@ import { converterData } from "../regras.js";
 import { calcularPagina } from "../paginacao.js";
 import { registrar } from "../registro.js";
 import { conferirIds } from "./id-valido.js";
+import { CAMPOS_CONTATO, CAMPOS_PACIENTE, camposAConferir, controleAoEditar } from "../dados-ia.js";
 
 export const rotasFichaContatos = Router();
 conferirIds(rotasFichaContatos, "id", "pacienteId"); // id que não é número → 404
@@ -161,7 +171,7 @@ rotasFichaContatos.get("/", async (req, res) => {
   // Agora os detalhes (nome, pacientes...) só dos contatos desta página, pelo Prisma
   const contatos = await prisma.contato.findMany({
     where: { id: { in: linhas.map((l) => l.id) } },
-    include: { vinculos: { include: { paciente: { select: { nome: true } } } } },
+    include: { vinculos: { include: { paciente: { select: { nome: true, sugestoesIA: true } } } } },
   });
   const porId = new Map(contatos.map((c) => [c.id, c]));
 
@@ -178,6 +188,8 @@ rotasFichaContatos.get("/", async (req, res) => {
         foto: fotoDoContato(c),
         pacientes: c.vinculos.map((v) => v.paciente.nome).sort((x, y) => x.localeCompare(y, "pt-BR")),
         temObservacoes: Boolean(c.observacoes), // a lista mostra um 📝
+        // A IA deixou alguma sugestão esperando a equipe (no contato ou num paciente)? A lista mostra 💡
+        temSugestoes: Boolean(c.sugestoesIA || c.vinculos.some((v) => v.paciente.sugestoesIA)),
         ultimaConversa: l.ultimaConversa,
         conversas: l.conversas,
       };
@@ -202,6 +214,31 @@ function anotacoesDoPaciente(dados) {
     parentesco: dados.parentesco || null,
   };
   return Object.values(campos).some(Boolean) ? campos : null;
+}
+
+// ---------- Controle dos dados da IA: nomes de campo ----------
+// No banco o perfil se chama "tipo"; na página, "perfil". Os outros têm o mesmo nome.
+const DO_BANCO = { tipo: "perfil" };
+const DA_PAGINA = { perfil: "tipo" };
+const paraPagina = (campo) => DO_BANCO[campo] ?? campo;
+const paraBanco = (campo) => DA_PAGINA[campo] ?? campo;
+
+// As sugestões no formato da página: { campo: { valor, em } } (datas em "DD/MM/AAAA")
+function sugestoesParaPagina(registro) {
+  const saida = {};
+  for (const [campo, s] of Object.entries(registro.sugestoesIA ?? {})) {
+    const valor = campo === "dataNascimento" ? dataParaTexto(new Date(s.valor)) : s.valor;
+    saida[paraPagina(campo)] = { valor, em: s.em };
+  }
+  return saida;
+}
+
+// O pedaço da ficha que diz o que está "a conferir" e quais sugestões a IA deixou
+function controleParaPagina(registro, campos) {
+  return {
+    aConferir: camposAConferir(registro, campos).map(paraPagina),
+    sugestoes: sugestoesParaPagina(registro),
+  };
 }
 
 rotasFichaContatos.get("/:id", async (req, res) => {
@@ -230,6 +267,7 @@ rotasFichaContatos.get("/:id", async (req, res) => {
       foto: fotoDoContato(contato),
       criadoEm: contato.criadoEm,
       observacoes: contato.observacoes,
+      ...controleParaPagina(contato, CAMPOS_CONTATO),
     },
     pacientes: contato.vinculos
       .map(({ paciente: p, parentesco }) => ({
@@ -241,6 +279,7 @@ rotasFichaContatos.get("/:id", async (req, res) => {
         dataNascimento: dataParaTexto(p.dataNascimento),
         endereco: p.endereco,
         parentesco,
+        ...controleParaPagina(p, CAMPOS_PACIENTE),
       }))
       .sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR")),
     // O que a IA anotou na conversa mais recente: a página usa para PREENCHER o formulário
@@ -328,8 +367,10 @@ rotasFichaContatos.patch("/:id", async (req, res) => {
   const observacoes = texto(corpo.observacoes, 2000); // até umas 2 telas de texto
   if (observacoes !== undefined) data.observacoes = observacoes;
   if (!Object.keys(data).length) return res.status(400).json({ erro: "Nada para salvar." });
-  // O telefone NÃO se edita: é por ele que o sistema reconhece quem está escrevendo
-  await prisma.contato.update({ where: { id: contato.id }, data });
+  // O telefone NÃO se edita: é por ele que o sistema reconhece quem está escrevendo.
+  // Nome e perfil editados à mão viram "conferidos": a IA não troca mais (dados-ia.js).
+  const editadosDaIA = Object.keys(data).filter((c) => CAMPOS_CONTATO.includes(c));
+  await prisma.contato.update({ where: { id: contato.id }, data: { ...data, ...controleAoEditar(contato, editadosDaIA) } });
   await registrar(req.atendente.id, "editou_contato", { detalhe: `contato ${contato.id}: ${listaDeCampos(Object.keys(data))}` });
   res.json({ ok: true });
 });
@@ -346,7 +387,8 @@ rotasFichaContatos.post("/:id/pacientes", async (req, res) => {
   try {
     // Tudo junto (transação): ou cria o paciente E a ligação, ou nada
     const paciente = await prisma.$transaction(async (tx) => {
-      const novo = await tx.paciente.create({ data: campos });
+      // Cadastrado pela atendente: tudo já nasce conferido
+      const novo = await tx.paciente.create({ data: { ...campos, conferidos: Object.keys(campos) } });
       await tx.vinculo.create({ data: { contatoId: contato.id, pacienteId: novo.id, parentesco } });
       return novo;
     });
@@ -376,7 +418,14 @@ rotasFichaContatos.patch("/:id/pacientes/:pacienteId", async (req, res) => {
 
   try {
     await prisma.$transaction(async (tx) => {
-      if (Object.keys(campos).length) await tx.paciente.update({ where: { id: vinculo.pacienteId }, data: campos });
+      if (Object.keys(campos).length) {
+        // Os campos editados à mão viram "conferidos" (a IA não troca mais) e perdem a sugestão
+        const atual = await tx.paciente.findUnique({ where: { id: vinculo.pacienteId } });
+        await tx.paciente.update({
+          where: { id: vinculo.pacienteId },
+          data: { ...campos, ...controleAoEditar(atual, Object.keys(campos)) },
+        });
+      }
       // O parentesco fica na LIGAÇÃO (é "filha" para este contato, não para todos)
       if (parentesco !== undefined) await tx.vinculo.update({ where: chave, data: { parentesco } });
     });
@@ -388,4 +437,87 @@ rotasFichaContatos.patch("/:id/pacientes/:pacienteId", async (req, res) => {
     detalhe: `contato ${contato.id}, paciente ${vinculo.pacienteId}: ${listaDeCampos(mudou)}`,
   });
   res.json({ ok: true });
+});
+
+// ============================================================
+// Conferir (✓) e sugestões da IA (Usar / Ignorar)
+// ============================================================
+// Os dois tipos de registro (contato e paciente) usam as mesmas funções; muda só a tabela.
+
+// O paciente do contato (só os LIGADOS a ele), ou null com 404 já respondido
+async function pacienteDoContato(req, res, contato) {
+  const vinculo = await prisma.vinculo.findUnique({
+    where: { contatoId_pacienteId: { contatoId: contato.id, pacienteId: Number(req.params.pacienteId) } },
+    include: { paciente: true },
+  });
+  if (!vinculo) res.status(404).json({ erro: "Paciente não encontrado neste contato." });
+  return vinculo?.paciente ?? null;
+}
+
+// ✓ Conferir: os campos pedidos (ou todos os "a conferir") entram em conferidos
+async function conferir(req, res, { tabela, registro, campos, acao, detalhe }) {
+  const pedidos = Array.isArray(req.body?.campos) ? req.body.campos.map(paraBanco) : null;
+  const alvo = (pedidos ?? camposAConferir(registro, campos)).filter((c) => campos.includes(c));
+  if (!alvo.length) return res.status(400).json({ erro: "Nada para conferir." });
+  const conferidos = [...new Set([...(registro.conferidos ?? []), ...alvo])];
+  await prisma[tabela].update({ where: { id: registro.id }, data: { conferidos } });
+  await registrar(req.atendente.id, acao, { detalhe: `${detalhe}: ${listaDeCampos(alvo)}` });
+  res.json({ ok: true });
+}
+
+// Usar ou Ignorar a sugestão de um campo. Usar = troca o valor e o campo vira conferido.
+async function decidirSugestao(req, res, { tabela, registro, campos, detalhe }) {
+  const campo = paraBanco(req.params.campo);
+  const sugestao = registro.sugestoesIA?.[campo];
+  if (!campos.includes(campo) || !sugestao) return res.status(404).json({ erro: "Sugestão não encontrada." });
+  const usar = req.body?.usar === true;
+  const valor = campo === "dataNascimento" ? new Date(sugestao.valor) : sugestao.valor;
+  const controle = controleAoEditar(registro, [campo]); // tira a sugestão (e, se usar, marca conferido)
+  const data = usar
+    ? { [campo]: valor, ...controle }
+    : { sugestoesIA: controle.sugestoesIA }; // ignorar: só some a sugestão (o campo continua como estava)
+  try {
+    await prisma[tabela].update({ where: { id: registro.id }, data });
+  } catch (e) {
+    if (cpfRepetido(e)) return res.status(409).json({ erro: ERRO_CPF_REPETIDO });
+    throw e;
+  }
+  await registrar(req.atendente.id, usar ? "usou_sugestao_ia" : "ignorou_sugestao_ia", {
+    detalhe: `${detalhe}: ${listaDeCampos([campo])}`,
+  });
+  res.json({ ok: true });
+}
+
+rotasFichaContatos.post("/:id/conferir", async (req, res) => {
+  const contato = await buscarContatoEditavel(req, res);
+  if (!contato) return;
+  await conferir(req, res, { tabela: "contato", registro: contato, campos: CAMPOS_CONTATO, acao: "conferiu_dados", detalhe: `contato ${contato.id}` });
+});
+
+rotasFichaContatos.post("/:id/sugestoes/:campo", async (req, res) => {
+  const contato = await buscarContatoEditavel(req, res);
+  if (!contato) return;
+  await decidirSugestao(req, res, { tabela: "contato", registro: contato, campos: CAMPOS_CONTATO, detalhe: `contato ${contato.id}` });
+});
+
+rotasFichaContatos.post("/:id/pacientes/:pacienteId/conferir", async (req, res) => {
+  const contato = await buscarContatoEditavel(req, res);
+  if (!contato) return;
+  const paciente = await pacienteDoContato(req, res, contato);
+  if (!paciente) return;
+  await conferir(req, res, {
+    tabela: "paciente", registro: paciente, campos: CAMPOS_PACIENTE, acao: "conferiu_dados",
+    detalhe: `contato ${contato.id}, paciente ${paciente.id}`,
+  });
+});
+
+rotasFichaContatos.post("/:id/pacientes/:pacienteId/sugestoes/:campo", async (req, res) => {
+  const contato = await buscarContatoEditavel(req, res);
+  if (!contato) return;
+  const paciente = await pacienteDoContato(req, res, contato);
+  if (!paciente) return;
+  await decidirSugestao(req, res, {
+    tabela: "paciente", registro: paciente, campos: CAMPOS_PACIENTE,
+    detalhe: `contato ${contato.id}, paciente ${paciente.id}`,
+  });
 });

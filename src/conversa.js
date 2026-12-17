@@ -20,6 +20,7 @@ import { perguntarIA, resumirConversa } from "./ia.js";
 import { enviarTexto, enviarAnexo, reagir, editar, apagar } from "./envio.js"; // Meta, Twilio ou WhatsApp Web
 import { salvarAnexo, lerAnexo, mimeLimpo, apagarAnexo } from "./anexos.js";
 import { webmParaOgg } from "./audio-ogg.js";
+import { mesclarDadosDaIA, mesmoValor, CAMPOS_CONTATO, CAMPOS_PACIENTE } from "./dados-ia.js"; // quando a IA pode mexer no cadastro
 import {
   detectarSinais,
   contarRepeticoes,
@@ -507,14 +508,9 @@ async function responderComIA(atendimentoId, ehPrimeiraMensagem) {
     },
   });
 
-  // Atualiza o Contato com o que a IA descobriu (sem apagar o que já tinha)
-  await prisma.contato.update({
-    where: { id: atendimento.contatoId },
-    data: {
-      ...(dados.nomeContato && { nome: dados.nomeContato }),
-      ...(ia.perfil && { tipo: ia.perfil }),
-    },
-  });
+  // Atualiza o Contato com o que a IA descobriu (pelas regras do dados-ia.js: só preenche o que
+  // está vazio; valor diferente vira sugestão para a atendente)
+  await atualizarContatoPelaIA(atendimento.contatoId, atendimentoId, { nome: dados.nomeContato, tipo: ia.perfil });
 
   if (finalizado) await salvarPaciente(atendimento, dados, ia.perfil);
 
@@ -574,19 +570,12 @@ export async function atualizarResumo(atendimentoId) {
     where: { id: atendimentoId },
     data: { dadosColetados: dados, resumoIA: resumo },
   });
-  await prisma.contato.update({
-    where: { id: atendimento.contatoId },
-    data: {
-      ...(dados.nomeContato && { nome: dados.nomeContato }),
-      // O perfil muda quando a pessoa disse claramente outro nesta conversa (ex.: em outra
-      // conversa disse ser familiar, agora diz "sou médica"). A IA foi orientada a manter o
-      // perfil antigo se não houver nada claro (ia.js, INSTRUCOES_RESUMO).
-      ...(ia.perfil && { tipo: ia.perfil }),
-    },
-  });
+  // O perfil diferente do salvo (ex.: em outra conversa disse ser familiar, agora diz "sou
+  // médica") não troca sozinho: vira sugestão na ficha (dados-ia.js).
+  await atualizarContatoPelaIA(atendimento.contatoId, atendimentoId, { nome: dados.nomeContato, tipo: ia.perfil });
   // O paciente (cadastro) também ganha o que apareceu depois (ex.: CPF dito à atendente).
   // Se a triagem já criou o paciente, COMPLETAMOS esse mesmo cadastro (sem criar outro).
-  if (atendimento.pacienteId) await completarPaciente(atendimento.pacienteId, dados);
+  if (atendimento.pacienteId) await completarPaciente(atendimento.pacienteId, dados, atendimentoId);
   else await salvarPaciente(atendimento, dados, ia.perfil || atendimento.contato.tipo);
   emitir(atendimento.setorId, "atualizou", { atendimentoId });
   return { resumo, dados };
@@ -986,55 +975,89 @@ export function ligacaoSemParentesco(perfil, dados) {
   return null;
 }
 
-// Completa um paciente que já existe com o que apareceu na conversa. Só preenche o que veio
-// (nunca apaga um dado que já estava no cadastro).
-async function completarPaciente(pacienteId, dados) {
-  const campos = {
-    ...(dados.nomePaciente && { nome: dados.nomePaciente }),
-    ...(dados.carteirinha && { numeroCarteirinha: dados.carteirinha }),
-    ...(dados.plano && { plano: dados.plano }),
-    ...(dados.endereco && { endereco: dados.endereco }),
-    ...(converterData(dados.dataNascimento) && { dataNascimento: converterData(dados.dataNascimento) }),
+// Os dados do paciente no formato do cadastro (o que a IA chama de "carteirinha" etc.)
+function pacienteOuvido(dados) {
+  return {
+    nome: dados.nomePaciente,
+    cpf: (dados.cpf ?? "").replace(/\D/g, "") || null, // só os números
+    numeroCarteirinha: dados.carteirinha,
+    plano: dados.plano,
+    dataNascimento: converterData(dados.dataNascimento),
+    endereco: dados.endereco,
   };
-  const cpf = (dados.cpf ?? "").replace(/\D/g, "") || null; // só os números
+}
+
+// Contato: aplica o que a IA ouviu pelas regras do dados-ia.js (nunca apaga, nunca troca
+// o que a equipe conferiu; valor diferente vira sugestão)
+// (exportada para os testes: test/dados-ia.test.js)
+export async function atualizarContatoPelaIA(contatoId, atendimentoId, ouvido) {
+  const atual = await prisma.contato.findUnique({ where: { id: contatoId } });
+  if (!atual) return;
+  const data = mesclarDadosDaIA({ atual, ouvido, campos: CAMPOS_CONTATO, atendimentoId });
+  if (Object.keys(data).length) await prisma.contato.update({ where: { id: contatoId }, data });
+}
+
+// Completa um paciente que já existe com o que apareceu na conversa, pelas regras do
+// dados-ia.js: só preenche o que está vazio; valor diferente vira sugestão para a atendente.
+// (exportada para os testes: test/dados-ia.test.js)
+export async function completarPaciente(pacienteId, dados, atendimentoId) {
+  const atual = await prisma.paciente.findUnique({ where: { id: pacienteId } });
+  if (!atual) return;
+  const ouvido = pacienteOuvido(dados);
+  const data = mesclarDadosDaIA({ atual, ouvido, campos: CAMPOS_PACIENTE, atendimentoId });
+  if (!Object.keys(data).length) return;
   try {
-    await prisma.paciente.update({ where: { id: pacienteId }, data: { ...campos, ...(cpf && { cpf }) } });
+    await prisma.paciente.update({ where: { id: pacienteId }, data });
   } catch (erro) {
     // P2002 = esse CPF já é de OUTRO paciente cadastrado: salva o resto e deixa o CPF para a equipe conferir
     if (erro.code !== "P2002") throw erro;
-    await prisma.paciente.update({ where: { id: pacienteId }, data: campos });
+    const semCpf = mesclarDadosDaIA({ atual, ouvido: { ...ouvido, cpf: null }, campos: CAMPOS_PACIENTE, atendimentoId });
+    if (Object.keys(semCpf).length) await prisma.paciente.update({ where: { id: pacienteId }, data: semCpf });
   }
 }
 
-// Ao fim da triagem: cria (ou reaproveita) o Paciente e liga ao Contato (Vinculo)
-async function salvarPaciente(atendimento, dados, perfil) {
+// O paciente que esta conversa fala: reaproveita um que já existe sempre que der, para
+// não criar a mesma "Dona Rosa" três vezes.
+//   1. pelo CPF (o CPF é único)
+//   2. pelo NOME, entre os pacientes já ligados a este contato (sem acento/maiúsculas)
+// Não achou: null (aí criamos um novo).
+async function acharPacienteExistente(contatoId, nome, cpf) {
+  if (cpf) {
+    const porCpf = await prisma.paciente.findUnique({ where: { cpf } });
+    if (porCpf) return porCpf;
+  }
+  const ligados = await prisma.vinculo.findMany({ where: { contatoId }, include: { paciente: true } });
+  return ligados.map((v) => v.paciente).find((p) => mesmoValor(p.nome, nome)) ?? null;
+}
+
+// Ao fim da triagem: acha (ou cria) o Paciente e liga ao Contato (Vinculo)
+// (exportada para os testes: test/dados-ia.test.js)
+export async function salvarPaciente(atendimento, dados, perfil) {
   // Se quem escreve é o próprio paciente, o nome dele é o nome do paciente
   const nomePaciente = dados.nomePaciente || (perfil === "PACIENTE" ? dados.nomeContato : "");
   if (!nomePaciente) return;
+  const ouvido = pacienteOuvido({ ...dados, nomePaciente });
 
-  const cpf = (dados.cpf ?? "").replace(/\D/g, "") || null; // só os números
-  const campos = {
-    nome: nomePaciente,
-    numeroCarteirinha: dados.carteirinha || null,
-    plano: dados.plano || null,
-    endereco: dados.endereco || null,
-    dataNascimento: converterData(dados.dataNascimento),
-  };
+  let paciente = await acharPacienteExistente(atendimento.contatoId, nomePaciente, ouvido.cpf);
+  if (paciente) {
+    await completarPaciente(paciente.id, { ...dados, nomePaciente }, atendimento.id);
+  } else {
+    // Paciente novo: tudo que a IA ouviu entra, marcado como vindo desta conversa ("a conferir")
+    const campos = Object.fromEntries(CAMPOS_PACIENTE.filter((c) => ouvido[c]).map((c) => [c, ouvido[c]]));
+    const origemIA = Object.fromEntries(Object.keys(campos).map((c) => [c, atendimento.id]));
+    paciente = await prisma.paciente.create({ data: { ...campos, origemIA } });
+  }
 
-  // Com CPF dá para saber se o paciente já existe; sem CPF, criamos um novo.
-  const paciente = cpf
-    ? await prisma.paciente.upsert({ where: { cpf }, update: campos, create: { ...campos, cpf } })
-    : await prisma.paciente.create({ data: campos });
-
-  await prisma.vinculo.upsert({
-    where: { contatoId_pacienteId: { contatoId: atendimento.contatoId, pacienteId: paciente.id } },
-    update: { parentesco: dados.parentesco || undefined },
-    create: {
-      contatoId: atendimento.contatoId,
-      pacienteId: paciente.id,
-      parentesco: dados.parentesco || ligacaoSemParentesco(perfil, dados),
-    },
-  });
+  // A ligação Contato ↔ Paciente. O parentesco só é preenchido se estiver vazio
+  // (a IA não troca o que já estava lá, nem o que a atendente escreveu).
+  const chave = { contatoId_pacienteId: { contatoId: atendimento.contatoId, pacienteId: paciente.id } };
+  const vinculo = await prisma.vinculo.findUnique({ where: chave });
+  const parentesco = dados.parentesco || ligacaoSemParentesco(perfil, dados);
+  if (!vinculo) {
+    await prisma.vinculo.create({ data: { contatoId: atendimento.contatoId, pacienteId: paciente.id, parentesco } });
+  } else if (!vinculo.parentesco && parentesco) {
+    await prisma.vinculo.update({ where: chave, data: { parentesco } });
+  }
 
   await prisma.atendimento.update({
     where: { id: atendimento.id },

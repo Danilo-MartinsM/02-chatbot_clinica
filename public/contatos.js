@@ -161,6 +161,11 @@ function itemDaLista(contato) {
   if (contato.nomePerfil && contato.nome && contato.nomePerfil !== contato.nome) {
     nome.append(" ", criarElemento("span", "nome-perfil", `~${contato.nomePerfil}`));
   }
+  if (contato.temSugestoes) {
+    const marca = criarElemento("span", "contatos__obs", "💡");
+    marca.title = "A IA ouviu dados diferentes do cadastro: confira na ficha";
+    nome.append(" ", marca);
+  }
   if (contato.temObservacoes) {
     const marca = criarElemento("span", "contatos__obs", "📝");
     marca.title = "Tem observações da equipe";
@@ -312,6 +317,76 @@ function linhaDeDado(dl, rotulo, valor) {
   dl.appendChild(criarElemento("dd", valor ? "" : "ficha__vazio", valor || "—"));
 }
 
+// ---------- Dados que a IA preencheu: "a conferir", ✓ e sugestões ----------
+// (as regras ficam no servidor, src/dados-ia.js)
+//   registro: o contato ou o paciente (com aConferir e sugestoes, vindos do servidor)
+//   caminho:  "/api/contatos/12" ou "/api/contatos/12/pacientes/3"
+//   campo:    o nome do campo ("endereco", "perfil"...)
+//   formatar: como mostrar o valor da sugestão (ex.: CPF com pontos)
+function linhaControlada(dl, rotulo, valor, { registro, caminho, campo, formatar = (v) => v }) {
+  dl.appendChild(criarElemento("dt", "", rotulo));
+  const dd = criarElemento("dd", valor ? "" : "ficha__vazio");
+  dd.appendChild(criarElemento("span", "", valor || "—"));
+  const podeEditar = fichaAberta.podeEditar;
+
+  // "a conferir": a IA preencheu e ninguém da equipe confirmou ainda
+  if (registro.aConferir?.includes(campo)) {
+    const marca = criarElemento("span", "ficha__conferir", "a conferir");
+    marca.title = "A IA preencheu este dado. Confira com a pessoa e clique em ✓ (ou em Editar para corrigir).";
+    dd.append(" ", marca);
+    if (podeEditar) {
+      const ok = criarElemento("button", "ficha__ok", "✓");
+      ok.type = "button";
+      ok.title = "Está certo: conferir este dado";
+      ok.setAttribute("aria-label", `${rotulo} está certo: conferir`);
+      ok.addEventListener("click", () => acaoDaFicha(`${caminho}/conferir`, { campos: [campo] }, "Dado conferido."));
+      dd.appendChild(ok);
+    }
+  }
+
+  // Sugestão: a IA ouviu outro valor numa conversa depois. Não trocou: a equipe decide.
+  const sugestao = registro.sugestoes?.[campo];
+  if (sugestao) {
+    const caixa = criarElemento("div", "ficha__sugestao");
+    caixa.appendChild(criarElemento("span", "", `💡 A IA ouviu: ${formatar(sugestao.valor)}`));
+    caixa.title = `Numa conversa de ${formatarData(sugestao.em)}`;
+    if (podeEditar) {
+      const usar = criarElemento("button", "botao botao--pequeno", "Usar");
+      usar.type = "button";
+      usar.addEventListener("click", () =>
+        acaoDaFicha(`${caminho}/sugestoes/${campo}`, { usar: true }, "Dado trocado pela sugestão."));
+      const ignorar = criarElemento("button", "botao botao--pequeno", "Ignorar");
+      ignorar.type = "button";
+      ignorar.addEventListener("click", () =>
+        acaoDaFicha(`${caminho}/sugestoes/${campo}`, { usar: false }, "Sugestão ignorada."));
+      caixa.append(usar, ignorar);
+    }
+    dd.appendChild(caixa);
+  }
+  dl.appendChild(dd);
+}
+
+// Botão "Conferir tudo": aparece quando há algum dado "a conferir"
+function botaoConferirTudo(registro, caminho) {
+  if (!fichaAberta.podeEditar || !registro.aConferir?.length) return null;
+  const botao = criarElemento("button", "botao botao--pequeno", "✓ Conferir tudo");
+  botao.type = "button";
+  botao.title = "Todos os dados marcados como \"a conferir\" estão certos";
+  botao.addEventListener("click", () => acaoDaFicha(`${caminho}/conferir`, {}, "Dados conferidos."));
+  return botao;
+}
+
+// Faz a ação no servidor e recarrega a ficha (com um aviso de sucesso ou de erro)
+async function acaoDaFicha(caminho, corpo, textoOk) {
+  try {
+    await api(caminho, { method: "POST", corpo });
+    mostrarToast(textoOk);
+    await carregarFicha(fichaAberta.contato.id);
+  } catch (erro) {
+    mostrarToast(erro.message, "erro");
+  }
+}
+
 // ---------- Contato (o topo da ficha) ----------
 function mostrarContato({ editando = false } = {}) {
   const { contato } = fichaAberta;
@@ -326,6 +401,8 @@ function mostrarContato({ editando = false } = {}) {
   const detalhes = [formatarTelefone(contato.telefone), NOMES_PERFIL[contato.perfil]].filter(Boolean).join(" · ");
   quem.appendChild(criarElemento("span", "contatos__detalhe", detalhes));
   topo.appendChild(quem);
+  const conferirContato = !editando && botaoConferirTudo(contato, `/api/contatos/${contato.id}`);
+  if (conferirContato) topo.appendChild(conferirContato);
   if (!editando && fichaAberta.podeEditar) {
     const editar = criarElemento("button", "botao botao--pequeno", "Editar");
     editar.type = "button";
@@ -355,6 +432,11 @@ function mostrarContato({ editando = false } = {}) {
   }
 
   const dl = criarElemento("dl", "ficha__dados");
+  const caminhoContato = `/api/contatos/${contato.id}`;
+  linhaControlada(dl, "Nome", contato.nome, { registro: contato, caminho: caminhoContato, campo: "nome" });
+  linhaControlada(dl, "Perfil", NOMES_PERFIL[contato.perfil], {
+    registro: contato, caminho: caminhoContato, campo: "perfil", formatar: (v) => NOMES_PERFIL[v] ?? v,
+  });
   linhaDeDado(dl, "Nome no WhatsApp", contato.nomePerfil);
   linhaDeDado(dl, "Telefone", formatarTelefone(contato.telefone));
   linhaDeDado(dl, "Primeira conversa", formatarData(contato.criadoEm));
@@ -474,6 +556,10 @@ function mostrarPacientes() {
         })
       );
     } else {
+      const caminho = `/api/contatos/${contato.id}/pacientes/${paciente.id}`;
+      const botoesTopo = criarElemento("div", "ficha__botoes-topo");
+      const conferirTudo = botaoConferirTudo(paciente, caminho);
+      if (conferirTudo) botoesTopo.appendChild(conferirTudo);
       if (fichaAberta.podeEditar) {
         const editar = criarElemento("button", "botao botao--pequeno", "Editar");
         editar.type = "button";
@@ -481,16 +567,19 @@ function mostrarPacientes() {
           pacienteEditando = paciente.id;
           mostrarPacientes();
         });
-        topo.appendChild(editar);
+        botoesTopo.appendChild(editar);
       }
+      topo.appendChild(botoesTopo);
       const dl = criarElemento("dl", "ficha__dados");
+      const opcoes = (campo, formatar) => ({ registro: paciente, caminho, campo, formatar });
+      linhaControlada(dl, "Nome", paciente.nome, opcoes("nome"));
       linhaDeDado(dl, "O contato é", paciente.parentesco);
-      linhaDeDado(dl, "Plano", paciente.plano);
-      linhaDeDado(dl, "Carteirinha", paciente.numeroCarteirinha);
-      linhaDeDado(dl, "CPF", formatarCpf(paciente.cpf));
+      linhaControlada(dl, "Plano", paciente.plano, opcoes("plano"));
+      linhaControlada(dl, "Carteirinha", paciente.numeroCarteirinha, opcoes("numeroCarteirinha"));
+      linhaControlada(dl, "CPF", formatarCpf(paciente.cpf), opcoes("cpf", formatarCpf));
       const anos = idade(paciente.dataNascimento);
-      linhaDeDado(dl, "Nascimento", paciente.dataNascimento && `${paciente.dataNascimento}${anos != null ? ` (${anos} anos)` : ""}`);
-      linhaDeDado(dl, "Endereço", paciente.endereco);
+      linhaControlada(dl, "Nascimento", paciente.dataNascimento && `${paciente.dataNascimento}${anos != null ? ` (${anos} anos)` : ""}`, opcoes("dataNascimento"));
+      linhaControlada(dl, "Endereço", paciente.endereco, opcoes("endereco"));
       bloco.appendChild(dl);
     }
     caixa.appendChild(bloco);

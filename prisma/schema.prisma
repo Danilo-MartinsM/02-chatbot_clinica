@@ -177,6 +177,16 @@ model Contato {
   observacoes      String?
   criadoEm         DateTime     @default(now())
 
+  // ---- Controle do que a IA grava (17/12, ver src/dados-ia.js) ----
+  // conferidos: campos que uma atendente confirmou (✓) ou editou. A IA nunca muda esses.
+  // origemIA: { campo: id da conversa } — de qual conversa a IA tirou cada campo que preencheu.
+  //   Na MESMA conversa a IA ainda pode corrigir o que ela mesma escreveu (ex.: entendeu errado).
+  // sugestoesIA: { campo: { valor, atendimentoId, em } } — valor DIFERENTE que a IA ouviu numa
+  //   conversa depois. Não troca o dado: fica esperando a atendente clicar em Usar ou Ignorar.
+  conferidos       String[]     @default([])
+  origemIA         Json?
+  sugestoesIA      Json?
+
   vinculos     Vinculo[]
   atendimentos Atendimento[]
 }
@@ -191,6 +201,10 @@ model Paciente {
   // Nome do convênio (Unimed, Camed...). Antes ficava só no que a IA anotou na conversa;
   // agora fica no cadastro, para a página Contatos mostrar e a equipe corrigir.
   plano             String?
+  // Controle do que a IA grava: o mesmo do Contato (veja lá e em src/dados-ia.js)
+  conferidos        String[]  @default([])
+  origemIA          Json?
+  sugestoesIA       Json?
 
   vinculos     Vinculo[]
   atendimentos Atendimento[]
