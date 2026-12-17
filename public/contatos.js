@@ -293,14 +293,12 @@ function montarFormulario({ campos, textoBotao, salvar, cancelar, soMudancas = f
       valores = Object.fromEntries(Object.entries(valores).filter(([chave, valor]) => valor.trim() !== iniciais[chave].trim()));
       if (!Object.keys(valores).length) return cancelar(); // nada mudou: só fecha
     }
-    botaoSalvar.disabled = true;
     try {
-      await salvar(valores);
+      // Rodinha no "Salvar" enquanto o servidor grava (ui.js → comProgresso)
+      await comProgresso(botaoSalvar, () => salvar(valores), { texto: "Salvando…", textoOk: "Salvo" });
     } catch (e) {
       erro.textContent = e.message;
       erro.hidden = false;
-    } finally {
-      botaoSalvar.disabled = false;
     }
   });
   // Esc cancela (como as outras janelas do painel)
@@ -372,14 +370,16 @@ function botaoConferirTudo(registro, caminho) {
   const botao = criarElemento("button", "botao botao--pequeno", "✓ Conferir tudo");
   botao.type = "button";
   botao.title = "Todos os dados marcados como \"a conferir\" estão certos";
-  botao.addEventListener("click", () => acaoDaFicha(`${caminho}/conferir`, {}, "Dados conferidos."));
+  botao.addEventListener("click", () => acaoDaFicha(`${caminho}/conferir`, {}, "Dados conferidos.", botao));
   return botao;
 }
 
 // Faz a ação no servidor e recarrega a ficha (com um aviso de sucesso ou de erro)
-async function acaoDaFicha(caminho, corpo, textoOk) {
+// botao (opcional): mostra a rodinha nele enquanto o servidor responde
+async function acaoDaFicha(caminho, corpo, textoOk, botao) {
   try {
-    await api(caminho, { method: "POST", corpo });
+    const pedir = () => api(caminho, { method: "POST", corpo });
+    await (botao ? comProgresso(botao, pedir, { texto: "Conferindo…", textoOk: "Conferido" }) : pedir());
     mostrarToast(textoOk);
     await carregarFicha(fichaAberta.contato.id);
   } catch (erro) {
