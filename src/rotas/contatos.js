@@ -10,10 +10,11 @@
 //   POST  /api/contatos/:id/pacientes          → cadastra um paciente e liga ao contato
 //   PATCH /api/contatos/:id/pacientes/:pacienteId → corrige os dados de um paciente do contato
 //
-// QUEM VÊ (decisão do Danilo, 16/12): cada atendente vê os contatos que já conversaram com
-// algum dos SEUS setores (a mesma regra das conversas). O admin vê todos.
-// QUEM EDITA: quem vê. Toda edição vai para o registro de acesso (LGPD), com o NOME dos campos
-// que mudaram, nunca o valor (o registro não pode virar uma cópia dos dados de saúde).
+// QUEM VÊ (decisão do Danilo, 16/12): qualquer atendente vê TODOS os contatos, de qualquer setor,
+// com os pacientes e o histórico de conversas. Abrir a conversa em si continua só para o setor dela.
+// QUEM EDITA: só quem é de um setor com o qual o contato já conversou (o admin edita todos).
+// Toda edição vai para o registro de acesso (LGPD), com o NOME dos campos que mudaram, nunca o
+// valor (o registro não pode virar uma cópia dos dados de saúde).
 //
 // A foto do perfil continua em rotas/anexos.js (GET /api/contatos/:id/foto).
 // Todas exigem login (o app.js coloca o exigirLogin antes).
@@ -33,19 +34,40 @@ conferirIds(rotasFichaContatos, "id", "pacienteId"); // id que não é número �
 const POR_PAGINA = 20;
 const PERFIS = ["FAMILIAR", "MEDICO", "PACIENTE"];
 
-// Quais conversas a pessoa logada pode ver: admin todas; atendente só as dos seus setores.
+// De quais conversas o contato precisa ter uma para a pessoa logada poder EDITAR:
+// admin de qualquer uma; atendente de uma dos setores dela.
 // Devolve um pedaço de "where" do Prisma para usar em atendimentos.
-function conversasVisiveis(req) {
+function conversasQueDeixamEditar(req) {
   return req.atendente.admin ? {} : { setorId: { in: req.atendente.setores } };
 }
 
-// Busca um contato que a pessoa logada pode ver (null = não existe OU não é para ela ver:
-// nos dois casos respondemos 404, para não contar a ninguém que o telefone existe no sistema)
-function buscarContatoVisivel(req, include) {
+// Para VER: qualquer contato que tenha pelo menos uma conversa (todos os setores veem).
+// null = não existe → 404.
+function buscarContato(req, include) {
   return prisma.contato.findFirst({
-    where: { id: Number(req.params.id), atendimentos: { some: conversasVisiveis(req) } },
+    where: { id: Number(req.params.id), atendimentos: { some: {} } },
     include,
   });
+}
+
+// Para EDITAR: o contato precisa ter conversado com um setor da pessoa (o admin passa sempre).
+// Responde o erro certo e devolve null quando não pode:
+//   404 = o contato não existe; 403 = existe, mas é de outro setor (ela vê, mas não edita).
+async function buscarContatoEditavel(req, res) {
+  const contato = await buscarContato(req);
+  if (!contato) {
+    res.status(404).json({ erro: "Contato não encontrado." });
+    return null;
+  }
+  const doMeuSetor = await prisma.atendimento.findFirst({
+    where: { contatoId: contato.id, ...conversasQueDeixamEditar(req) },
+    select: { id: true },
+  });
+  if (!doMeuSetor) {
+    res.status(403).json({ erro: "Só quem atende nos setores deste contato pode editar." });
+    return null;
+  }
+  return contato;
 }
 
 // Data do banco → "05/03/1950" (o mesmo formato que a atendente digita). Usa UTC porque a
@@ -80,11 +102,6 @@ function condicaoDeBusca(busca) {
     ${porNumero})`;
 }
 
-// Quais setores contam: admin = todos (sem condição); atendente = só os dela
-function condicaoDeSetor(req) {
-  return req.atendente.admin ? Prisma.empty : Prisma.sql`AND a."setorId" = ANY(${req.atendente.setores})`;
-}
-
 rotasFichaContatos.get("/", async (req, res) => {
   const busca = String(req.query.busca ?? "").trim().slice(0, 100);
   // LEFT JOIN nos pacientes: contato sem paciente também aparece (a busca por nome do paciente
@@ -94,7 +111,7 @@ rotasFichaContatos.get("/", async (req, res) => {
       JOIN "Atendimento" a ON a."contatoId" = c."id"
       LEFT JOIN "Vinculo" v ON v."contatoId" = c."id"
       LEFT JOIN "Paciente" p ON p."id" = v."pacienteId"
-     WHERE TRUE ${condicaoDeSetor(req)} ${condicaoDeBusca(busca)}`;
+     WHERE TRUE ${condicaoDeBusca(busca)}`;
 
   const [{ total }] = await prisma.$queryRaw`SELECT COUNT(DISTINCT c."id")::int AS total ${deOnde}`;
   const { pagina, totalPaginas, skip, take } = calcularPagina(req.query.pagina, total, POR_PAGINA);
@@ -152,10 +169,9 @@ function anotacoesDoPaciente(dados) {
 }
 
 rotasFichaContatos.get("/:id", async (req, res) => {
-  const contato = await buscarContatoVisivel(req, {
+  const contato = await buscarContato(req, {
     vinculos: { include: { paciente: true } },
     atendimentos: {
-      where: conversasVisiveis(req),
       include: { atendente: { select: { nome: true } }, setor: { select: { nome: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     },
@@ -165,7 +181,10 @@ rotasFichaContatos.get("/:id", async (req, res) => {
   await registrar(req.atendente.id, "abriu_contato", { detalhe: `contato ${contato.id}` }); // LGPD: quem viu
 
   const conversas = contato.atendimentos;
+  // Pode editar? (a página esconde os botões; o servidor confere de novo em cada edição)
+  const podeEditar = req.atendente.admin || conversas.some((a) => req.atendente.setores.includes(a.setorId));
   res.json({
+    podeEditar,
     contato: {
       id: contato.id,
       nome: contato.nome,
@@ -200,8 +219,8 @@ rotasFichaContatos.get("/:id", async (req, res) => {
       atendente: a.atendente?.nome ?? null, // null = só a IA
       triagem: a.triagem,
       resumoIA: a.resumoIA,
-      // As rotas de conversa só abrem as dos MEUS setores (o admin vê o histórico de todos,
-      // mas só abre as dos setores dele: o botão "Abrir" some nas outras)
+      // As rotas de conversa só abrem as dos MEUS setores (todos veem o histórico inteiro,
+      // mas só abrem as dos seus setores: o botão "Abrir" some nas outras)
       podeAbrir: req.atendente.setores.includes(a.setorId),
     })),
   });
@@ -257,8 +276,8 @@ const ERRO_CPF_REPETIDO = "Este CPF já está no cadastro de outro paciente.";
 
 // ---------- Editar o contato ----------
 rotasFichaContatos.patch("/:id", async (req, res) => {
-  const contato = await buscarContatoVisivel(req);
-  if (!contato) return res.status(404).json({ erro: "Contato não encontrado." });
+  const contato = await buscarContatoEditavel(req, res);
+  if (!contato) return;
   const corpo = req.body ?? {};
   const data = {};
   const nome = texto(corpo.nome, 120);
@@ -278,8 +297,8 @@ rotasFichaContatos.patch("/:id", async (req, res) => {
 
 // ---------- Cadastrar um paciente no contato ----------
 rotasFichaContatos.post("/:id/pacientes", async (req, res) => {
-  const contato = await buscarContatoVisivel(req);
-  if (!contato) return res.status(404).json({ erro: "Contato não encontrado." });
+  const contato = await buscarContatoEditavel(req, res);
+  if (!contato) return;
   const corpo = req.body ?? {};
   const { campos, erro } = lerPaciente(corpo, { exigirNome: true });
   if (erro) return res.status(400).json({ erro });
@@ -303,8 +322,8 @@ rotasFichaContatos.post("/:id/pacientes", async (req, res) => {
 // ---------- Corrigir um paciente do contato ----------
 // Só pacientes LIGADOS a este contato (senão daria para editar qualquer paciente pelo id).
 rotasFichaContatos.patch("/:id/pacientes/:pacienteId", async (req, res) => {
-  const contato = await buscarContatoVisivel(req);
-  if (!contato) return res.status(404).json({ erro: "Contato não encontrado." });
+  const contato = await buscarContatoEditavel(req, res);
+  if (!contato) return;
   const chave = { contatoId_pacienteId: { contatoId: contato.id, pacienteId: Number(req.params.pacienteId) } };
   const vinculo = await prisma.vinculo.findUnique({ where: chave });
   if (!vinculo) return res.status(404).json({ erro: "Paciente não encontrado neste contato." });

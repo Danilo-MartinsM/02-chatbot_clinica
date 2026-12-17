@@ -3901,3 +3901,13 @@ a.copiar {
     margin-bottom: 6px;
   }
 }
+
+/* Ficha de um contato de outro setor: aviso de que é só para ver */
+.ficha__aviso {
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--verde-claro);
+  color: var(--verde-texto);
+  font-size: 14px;
+}

@@ -184,7 +184,7 @@ test("ANEXOS: a IA recebe só uma descrição da foto, e apagar o contato (LGPD)
   await assert.rejects(access(caminhoDoAnexo(foto.anexoArquivo))); // sumiu da pasta
 });
 
-test("PERFIL: nome do WhatsApp atualiza a cada mensagem; foto salva 1x por dia e só o setor vê", async () => {
+test("PERFIL: nome do WhatsApp atualiza a cada mensagem; foto salva 1x por dia e todos os setores veem", async () => {
   const { receberMensagemDoContato, aguardarFilas } = await import("../src/conversa.js");
   const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
   let buscas = 0;
@@ -215,7 +215,8 @@ test("PERFIL: nome do WhatsApp atualiza a cada mensagem; foto salva 1x por dia e
   assert.equal(foto.status, 200);
   assert.ok(Buffer.from(await foto.arrayBuffer()).equals(PNG));
   const roberto = await entrar(url, "roberto");
-  assert.equal((await fetch(url + item.foto, { headers: { Cookie: roberto } })).status, 404); // outro setor
+  // Outro setor também vê a foto do perfil (desde a página Contatos, todos veem todos os contatos)
+  assert.equal((await fetch(url + item.foto, { headers: { Cookie: roberto } })).status, 200);
 
   // A busca acha pelo nome do perfil
   const achou = (await pedido(url, "/api/atendimentos/busca?texto=mariana", { cookie: fernanda })).dados.itens;

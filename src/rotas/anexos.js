@@ -48,13 +48,12 @@ rotasAnexos.get("/:id", async (req, res) => {
 export const rotasContatos = Router();
 conferirIds(rotasContatos, "id"); // id que não é número → 404 (veja id-valido.js)
 
-// GET /api/contatos/:id/foto — a foto do perfil do contato, só se ele tem conversa no MEU setor
+// GET /api/contatos/:id/foto — a foto do perfil do contato. Qualquer setor vê: desde a página
+// Contatos (16/12), todos os setores veem todos os contatos (decisão do Danilo).
 rotasContatos.get("/:id/foto", async (req, res) => {
   const id = Number(req.params.id);
   const contato = Number.isInteger(id)
-    ? await prisma.contato.findFirst({
-        where: { id, fotoArquivo: { not: null }, atendimentos: { some: { setorId: { in: req.atendente.setores } } } },
-      })
+    ? await prisma.contato.findFirst({ where: { id, fotoArquivo: { not: null } } })
     : null;
   if (!contato) return res.status(404).json({ erro: "Foto não encontrada." });
   res.set("Cache-Control", "private, max-age=86400"); // o tipo (jpg/png) o sendFile descobre pela extensão

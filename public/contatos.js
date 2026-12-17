@@ -6,8 +6,9 @@
 //   "#12"     → FICHA do contato 12: dados do contato, pacientes e histórico de conversas
 // Assim o botão "Voltar" do navegador funciona, e dá para mandar o link de uma ficha.
 //
-// Os dados vêm de /api/contatos (src/rotas/contatos.js). O servidor confere quem pode ver
-// e editar; aqui só desenhamos.
+// Os dados vêm de /api/contatos (src/rotas/contatos.js). Todos os setores veem todos os
+// contatos; editar, só quem é de um setor com o qual o contato conversou (ficha.podeEditar).
+// O servidor confere de novo em cada edição: esconder o botão aqui é só conforto.
 // ============================================================
 
 // Igual ao api() das outras páginas: todos os pedidos passam por aqui
@@ -203,6 +204,7 @@ async function carregarFicha(id) {
     return;
   }
   fichaAberta = ficha;
+  document.querySelector("#botao-novo-paciente").hidden = !ficha.podeEditar;
   mostrarContato();
   mostrarPacientes();
   mostrarConversas();
@@ -292,7 +294,7 @@ function mostrarContato({ editando = false } = {}) {
   const detalhes = [formatarTelefone(contato.telefone), NOMES_PERFIL[contato.perfil]].filter(Boolean).join(" · ");
   quem.appendChild(criarElemento("span", "contatos__detalhe", detalhes));
   topo.appendChild(quem);
-  if (!editando) {
+  if (!editando && fichaAberta.podeEditar) {
     const editar = criarElemento("button", "botao botao--pequeno", "Editar");
     editar.type = "button";
     editar.addEventListener("click", () => mostrarContato({ editando: true }));
@@ -325,6 +327,10 @@ function mostrarContato({ editando = false } = {}) {
   linhaDeDado(dl, "Telefone", formatarTelefone(contato.telefone));
   linhaDeDado(dl, "Primeira conversa", formatarData(contato.criadoEm));
   caixa.appendChild(dl);
+  if (!fichaAberta.podeEditar) {
+    caixa.appendChild(criarElemento("p", "ficha__aviso",
+      "Este contato só conversou com outros setores: você pode ver a ficha, mas só quem atende nesses setores edita."));
+  }
 }
 
 // ---------- Pacientes ----------
@@ -364,7 +370,7 @@ function mostrarPacientes() {
   const { pacientes, contato } = fichaAberta;
   if (!pacientes.length) {
     caixa.appendChild(
-      criarElemento("p", "cartao__ajuda", fichaAberta.anotadoPelaIA
+      criarElemento("p", "cartao__ajuda", fichaAberta.anotadoPelaIA && fichaAberta.podeEditar
         ? "Nenhum paciente cadastrado ainda. A IA anotou alguns dados na última conversa: use Adicionar paciente para conferir e salvar."
         : "Nenhum paciente cadastrado para este contato.")
     );
@@ -395,13 +401,15 @@ function mostrarPacientes() {
         })
       );
     } else {
-      const editar = criarElemento("button", "botao botao--pequeno", "Editar");
-      editar.type = "button";
-      editar.addEventListener("click", () => {
-        pacienteEditando = paciente.id;
-        mostrarPacientes();
-      });
-      topo.appendChild(editar);
+      if (fichaAberta.podeEditar) {
+        const editar = criarElemento("button", "botao botao--pequeno", "Editar");
+        editar.type = "button";
+        editar.addEventListener("click", () => {
+          pacienteEditando = paciente.id;
+          mostrarPacientes();
+        });
+        topo.appendChild(editar);
+      }
       const dl = criarElemento("dl", "ficha__dados");
       linhaDeDado(dl, "O contato é", paciente.parentesco);
       linhaDeDado(dl, "Plano", paciente.plano);
@@ -498,10 +506,10 @@ window.addEventListener("hashchange", mostrarTela);
 
 async function iniciar() {
   const eu = await api("/api/eu"); // sem login, o api() manda para login.html
-  // O que esta pessoa enxerga: os contatos dos setores dela (o admin, todos)
+  // Todos veem todos os contatos; editar é só nos contatos dos setores dela (admin: todos)
   document.querySelector("#contatos-setor").textContent = eu.admin
-    ? "Todos os setores (você é admin)"
-    : `Quem já conversou com ${(eu.setores ?? []).map((s) => s.nome).join(" + ") || eu.setor}`;
+    ? "Todos os setores · você edita todos (admin)"
+    : `Todos os setores · você edita os contatos de ${(eu.setores ?? []).map((s) => s.nome).join(" + ") || eu.setor}`;
   mostrarTela();
 }
 

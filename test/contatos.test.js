@@ -2,7 +2,8 @@
 // contatos.test.js — a página CONTATOS (rotas/contatos.js).
 //
 // O que precisa ser verdade:
-//   - a atendente vê só os contatos que conversaram com o setor dela; o admin vê todos
+//   - todos os setores veem todos os contatos (com o histórico inteiro)
+//   - editar: só quem é de um setor com o qual o contato conversou (o admin edita todos)
 //   - a lista vem com quem falou por último primeiro, e pagina de 20 em 20
 //   - a busca acha por nome (sem acento), nome do paciente, telefone e CPF
 //   - a ficha traz o contato, os pacientes ligados e o histórico de conversas (do que ela pode ver)
@@ -47,7 +48,7 @@ async function ligarPaciente(contato, dados, parentesco = "filha") {
   return paciente;
 }
 
-test("CONTATOS: cada setor vê os seus, o admin vê todos, quem falou por último primeiro", async () => {
+test("CONTATOS: todos os setores veem todos, quem falou por último primeiro", async () => {
   const antigo = await criarContato("5585911110001", { nome: "Ana", datas: ["2026-12-01T10:00:00Z"] });
   const recente = await criarContato("5585911110002", { nome: "Bruno", datas: ["2026-12-02T10:00:00Z", "2026-12-12T10:00:00Z"] });
   const doFinanceiro = await criarContato("5585911110003", { nome: "Carla", setorId: outroSetor.id });
@@ -57,16 +58,17 @@ test("CONTATOS: cada setor vê os seus, o admin vê todos, quem falou por últim
   const fernanda = await entrar(url, "fernanda");
   const r = await pedido(url, "/api/contatos", { cookie: fernanda });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.dados.itens.map((c) => c.id), [recente.id, antigo.id]); // sem o do Financeiro
-  assert.equal(r.dados.total, 2);
+  // O do Financeiro também aparece para ela
+  assert.deepEqual(r.dados.itens.map((c) => c.id), [recente.id, doFinanceiro.id, antigo.id]);
+  assert.equal(r.dados.total, 3);
   assert.equal(r.dados.itens[0].conversas, 2);
   assert.deepEqual(r.dados.itens[0].pacientes, ["Antônio", "Zélia"]); // em ordem alfabética
   assert.equal(new Date(r.dados.itens[0].ultimaConversa).toISOString(), "2026-12-12T10:00:00.000Z");
 
-  // O admin (Juliana) vê os três
-  const juliana = await entrar(url, "juliana");
-  const todos = await pedido(url, "/api/contatos", { cookie: juliana });
-  assert.deepEqual(todos.dados.itens.map((c) => c.id).sort(), [antigo.id, recente.id, doFinanceiro.id].sort());
+  // O Roberto (Financeiro) também vê os três
+  const roberto = await entrar(url, "roberto");
+  const todos = await pedido(url, "/api/contatos", { cookie: roberto });
+  assert.equal(todos.dados.total, 3);
 
   // Sem login: 401
   assert.equal((await pedido(url, "/api/contatos")).status, 401);
@@ -108,7 +110,7 @@ test("CONTATOS: lista paginada de 20 em 20", async () => {
   assert.equal(ids.size, 25); // nenhum repetido nem perdido entre as páginas
 });
 
-test("FICHA: contato, pacientes e conversas; outro setor recebe 404", async () => {
+test("FICHA: contato, pacientes e conversas de todos os setores; outro setor vê mas não edita", async () => {
   const contato = await criarContato("5585944440001", { nome: "Lúcia", tipo: "FAMILIAR" });
   await ligarPaciente(contato, {
     nome: "Sebastião", cpf: "12345678909", numeroCarteirinha: "ABC-1", plano: "Unimed",
@@ -131,20 +133,22 @@ test("FICHA: contato, pacientes e conversas; outro setor recebe 404", async () =
   assert.equal(r.dados.pacientes[0].dataNascimento, "05/03/1950");
   assert.equal(r.dados.pacientes[0].plano, "Unimed");
   assert.equal(r.dados.pacientes[0].parentesco, "filha");
-  assert.equal(r.dados.conversas.length, 1); // a do Financeiro não aparece para ela
-  assert.equal(r.dados.conversas[0].podeAbrir, true);
-  assert.equal(r.dados.anotadoPelaIA, null); // a anotação era de uma conversa que ela não vê
+  // Ela vê as duas conversas (a do Financeiro também), mas só "abre" a do setor dela
+  assert.deepEqual(r.dados.conversas.map((c) => c.setor), ["Financeiro", "Setor de Teste"]);
+  assert.deepEqual(r.dados.conversas.map((c) => c.podeAbrir), [false, true]);
+  assert.equal(r.dados.anotadoPelaIA.nome, "Outro"); // o que a IA anotou na mais recente
+  assert.equal(r.dados.podeEditar, true); // o contato conversou com o setor dela
 
-  // O admin vê as duas, mas só "abre" a do setor dele
-  const juliana = await entrar(url, "juliana");
-  const admin = await pedido(url, `/api/contatos/${contato.id}`, { cookie: juliana });
-  assert.deepEqual(admin.dados.conversas.map((c) => c.podeAbrir), [false, true]);
-  assert.equal(admin.dados.anotadoPelaIA.nome, "Outro");
-
-  // Roberto (Financeiro) vê; um contato só da Fernanda, não
+  // Um contato que só conversou com o setor da Fernanda: o Roberto vê, mas não pode editar
   const roberto = await entrar(url, "roberto");
   const soDaFernanda = await criarContato("5585944440002");
-  assert.equal((await pedido(url, `/api/contatos/${soDaFernanda.id}`, { cookie: roberto })).status, 404);
+  const deOutroSetor = await pedido(url, `/api/contatos/${soDaFernanda.id}`, { cookie: roberto });
+  assert.equal(deOutroSetor.status, 200);
+  assert.equal(deOutroSetor.dados.podeEditar, false);
+  // O admin (Juliana) pode editar qualquer um
+  const juliana = await entrar(url, "juliana");
+  const doFinanceiro = await criarContato("5585944440003", { setorId: outroSetor.id });
+  assert.equal((await pedido(url, `/api/contatos/${doFinanceiro.id}`, { cookie: juliana })).dados.podeEditar, true);
   assert.equal((await pedido(url, "/api/contatos/999999", { cookie: fernanda })).status, 404);
   assert.equal((await pedido(url, "/api/contatos/abc", { cookie: fernanda })).status, 404);
 
@@ -172,9 +176,17 @@ test("EDITAR CONTATO: nome e perfil; telefone não muda; perfil inválido = 400"
   assert.match(registro.detalhe, /nome, perfil/);
   assert.doesNotMatch(registro.detalhe, /Gomes/); // o VALOR não vai para o registro
 
+  // Outro setor: vê, mas não edita (403), nem cadastra paciente
   const roberto = await entrar(url, "roberto");
   const deOutro = await pedido(url, `/api/contatos/${contato.id}`, { metodo: "PATCH", cookie: roberto, corpo: { nome: "X" } });
-  assert.equal(deOutro.status, 404);
+  assert.equal(deOutro.status, 403);
+  const paciente = await pedido(url, `/api/contatos/${contato.id}/pacientes`, { metodo: "POST", cookie: roberto, corpo: { nome: "X" } });
+  assert.equal(paciente.status, 403);
+  assert.equal((await prisma.contato.findUnique({ where: { id: contato.id } })).nome, "Lúcia Gomes"); // não mudou
+  // O admin edita (qualquer contato)
+  const juliana = await entrar(url, "juliana");
+  const admin = await pedido(url, `/api/contatos/${contato.id}`, { metodo: "PATCH", cookie: juliana, corpo: { nome: "Lúcia G." } });
+  assert.equal(admin.status, 200);
 });
 
 test("PACIENTE: cadastrar, corrigir e conferir CPF, data e dono", async () => {
