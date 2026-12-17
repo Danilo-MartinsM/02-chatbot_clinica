@@ -3682,6 +3682,7 @@ textarea.login__campo {
    ============================================================ */
 .contatos__busca {
   flex: 1;
+  min-width: 300px;
   max-width: 560px;
 }
 
@@ -3910,4 +3911,29 @@ a.copiar {
   background: var(--verde-claro);
   color: var(--verde-texto);
   font-size: 14px;
+}
+
+/* Filtros da página Contatos: "Sem paciente cadastrado" com a caixinha ao lado */
+.contatos__check {
+  cursor: pointer;
+}
+
+.contatos__obs {
+  font-size: 0.85em;
+}
+
+/* Observações da equipe no drawer Dados: um bloco amarelinho, como um post-it */
+.drawer__observacoes {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-left: 3px solid #d9a400;
+  border-radius: 6px;
+  background: rgba(255, 213, 79, 0.18);
+  font-size: 14px;
+}
+
+.drawer__observacoes p {
+  margin: 4px 0 0;
+  white-space: pre-line; /* mantém as quebras de linha que a atendente escreveu */
+  overflow-wrap: anywhere;
 }

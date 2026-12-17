@@ -845,6 +845,11 @@ function preencherDrawer(atendimento) {
     linhasParaCopiar.push("(ainda sem dados)");
   }
 
+  // Observações fixas da equipe sobre o contato (página Contatos): em destaque, se houver
+  const observacoes = atendimento.contato.observacoes;
+  document.querySelector("#drawer-observacoes").hidden = !observacoes;
+  document.querySelector("#drawer-observacoes-texto").textContent = observacoes ?? "";
+
   // "Ver ficha completa": a página Contatos, com todos os pacientes e conversas deste contato
   document.querySelector("#drawer-ficha").href = `contatos.html#${atendimento.contato.id}`;
 

@@ -37,6 +37,25 @@
           <input class="login__campo contatos__busca" id="busca-contatos" type="search" autocomplete="off"
             aria-label="Buscar contato"
             placeholder="Buscar por nome, paciente, telefone, CPF ou carteirinha" />
+          <!-- Filtros: valem junto com a busca (contatos.js → carregarLista) -->
+          <label>Perfil
+            <select class="login__campo" id="filtro-perfil">
+              <option value="">Todos</option>
+              <option value="FAMILIAR">Familiar</option>
+              <option value="PACIENTE">Paciente</option>
+              <option value="MEDICO">Profissional de saúde</option>
+              <option value="SEM">Sem perfil</option>
+            </select>
+          </label>
+          <label>Plano
+            <select class="login__campo" id="filtro-plano">
+              <option value="">Todos</option>
+            </select>
+          </label>
+          <label class="contatos__check">
+            <input type="checkbox" id="filtro-sem-paciente" />
+            Sem paciente cadastrado
+          </label>
         </div>
 
         <section class="cartao">
@@ -57,6 +76,9 @@
 
         <!-- Quem é: foto, nome, telefone, perfil (com Editar) -->
         <section class="cartao" id="ficha-contato"></section>
+
+        <!-- Anotações fixas da equipe (só a equipe vê; não vão para o contato nem para a IA) -->
+        <section class="cartao" id="ficha-observacoes"></section>
 
         <section class="cartao">
           <div class="ficha__titulo">

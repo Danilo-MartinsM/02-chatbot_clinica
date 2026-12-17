@@ -104,6 +104,10 @@ function montarAvatar(contato, classeExtra = "") {
 // ============================================================
 const campoBusca = document.querySelector("#busca-contatos");
 const listaContatos = document.querySelector("#lista-contatos");
+const filtroPerfil = document.querySelector("#filtro-perfil");
+const filtroPlano = document.querySelector("#filtro-plano");
+const filtroSemPaciente = document.querySelector("#filtro-sem-paciente");
+const temFiltro = () => Boolean(campoBusca.value.trim() || filtroPerfil.value || filtroPlano.value || filtroSemPaciente.checked);
 let paginaAtual = 1;
 let pedidoDaLista = 0; // número do último pedido: respostas atrasadas de buscas antigas são ignoradas
 
@@ -112,6 +116,9 @@ async function carregarLista() {
   mostrarEsqueleto(listaContatos, "lista", 6);
   const consulta = new URLSearchParams({ pagina: paginaAtual });
   if (campoBusca.value.trim()) consulta.set("busca", campoBusca.value.trim());
+  if (filtroPerfil.value) consulta.set("perfil", filtroPerfil.value);
+  if (filtroPlano.value) consulta.set("plano", filtroPlano.value);
+  if (filtroSemPaciente.checked) consulta.set("semPaciente", "1");
   let resposta;
   try {
     resposta = await api(`/api/contatos?${consulta}`);
@@ -128,8 +135,8 @@ async function carregarLista() {
 
   const vazia = document.querySelector("#lista-vazia");
   vazia.hidden = resposta.itens.length > 0;
-  vazia.textContent = campoBusca.value.trim()
-    ? "Nenhum contato encontrado com essa busca."
+  vazia.textContent = temFiltro()
+    ? "Nenhum contato encontrado com essa busca e esses filtros."
     : "Nenhum contato ainda. Eles aparecem aqui quando alguém conversa com o setor.";
 
   // Páginas: "Página 2 de 3 · 45 contatos"
@@ -153,6 +160,11 @@ function itemDaLista(contato) {
   // "~Mari 🌸": o nome do WhatsApp, quando é diferente do informado
   if (contato.nomePerfil && contato.nome && contato.nomePerfil !== contato.nome) {
     nome.append(" ", criarElemento("span", "nome-perfil", `~${contato.nomePerfil}`));
+  }
+  if (contato.temObservacoes) {
+    const marca = criarElemento("span", "contatos__obs", "📝");
+    marca.title = "Tem observações da equipe";
+    nome.append(" ", marca);
   }
   meio.appendChild(nome);
   const detalhes = [formatarTelefone(contato.telefone), NOMES_PERFIL[contato.perfil]].filter(Boolean).join(" · ");
@@ -180,6 +192,20 @@ campoBusca.addEventListener("input", () => {
   }, 300);
 });
 
+// Mudou um filtro: volta para a página 1 e recarrega
+for (const filtro of [filtroPerfil, filtroPlano, filtroSemPaciente]) {
+  filtro.addEventListener("change", () => {
+    paginaAtual = 1;
+    carregarLista();
+  });
+}
+
+// As opções do filtro Plano: os planos que existem no cadastro
+async function carregarPlanos() {
+  const planos = await api("/api/contatos/planos");
+  for (const plano of planos) filtroPlano.appendChild(new Option(plano, plano));
+}
+
 document.querySelector("#contatos-anterior").addEventListener("click", () => {
   paginaAtual--;
   carregarLista();
@@ -206,6 +232,7 @@ async function carregarFicha(id) {
   fichaAberta = ficha;
   document.querySelector("#botao-novo-paciente").hidden = !ficha.podeEditar;
   mostrarContato();
+  mostrarObservacoes();
   mostrarPacientes();
   mostrarConversas();
   document.querySelector("#ficha-novo-paciente").hidden = true;
@@ -222,7 +249,12 @@ function montarFormulario({ campos, textoBotao, salvar, cancelar, soMudancas = f
     const rotulo = criarElemento("label", campo.largura === "cheia" ? "ficha__campo ficha__campo--cheio" : "ficha__campo");
     rotulo.appendChild(criarElemento("span", "", campo.rotulo));
     let entrada;
-    if (campo.tipo === "perfil") {
+    if (campo.tipo === "textarea") {
+      entrada = criarElemento("textarea", "login__campo");
+      entrada.rows = 5;
+      entrada.maxLength = 2000;
+      if (campo.dica) entrada.placeholder = campo.dica;
+    } else if (campo.tipo === "perfil") {
       entrada = criarElemento("select", "login__campo");
       entrada.appendChild(new Option("(não informado)", ""));
       for (const [valor, nome] of Object.entries(NOMES_PERFIL)) entrada.appendChild(new Option(nome, valor));
@@ -331,6 +363,47 @@ function mostrarContato({ editando = false } = {}) {
     caixa.appendChild(criarElemento("p", "ficha__aviso",
       "Este contato só conversou com outros setores: você pode ver a ficha, mas só quem atende nesses setores edita."));
   }
+}
+
+// ---------- Observações (anotações fixas da equipe) ----------
+function mostrarObservacoes({ editando = false } = {}) {
+  const { contato, podeEditar } = fichaAberta;
+  const caixa = document.querySelector("#ficha-observacoes");
+  caixa.replaceChildren();
+  const topo = criarElemento("div", "ficha__titulo");
+  topo.appendChild(criarElemento("h2", "", "Observações"));
+  if (podeEditar && !editando) {
+    const editar = criarElemento("button", "botao botao--pequeno", contato.observacoes ? "Editar" : "Escrever");
+    editar.type = "button";
+    editar.addEventListener("click", () => mostrarObservacoes({ editando: true }));
+    topo.appendChild(editar);
+  }
+  caixa.appendChild(topo);
+  caixa.appendChild(criarElemento("p", "cartao__ajuda",
+    "Só a equipe vê. Aparecem também no painel Dados de todas as conversas deste contato."));
+
+  if (editando) {
+    caixa.appendChild(
+      montarFormulario({
+        campos: [{
+          nome: "observacoes", rotulo: "Observações", valor: contato.observacoes, tipo: "textarea", largura: "cheia",
+          dica: "Ex.: prefere ligação à tarde. Mãe alérgica a dipirona.",
+        }],
+        textoBotao: "Salvar",
+        soMudancas: true,
+        cancelar: () => mostrarObservacoes(),
+        salvar: async (valores) => {
+          await api(`/api/contatos/${contato.id}`, { method: "PATCH", corpo: valores });
+          mostrarToast("Observações salvas.");
+          await carregarFicha(contato.id);
+        },
+      })
+    );
+    return;
+  }
+  caixa.appendChild(contato.observacoes
+    ? criarElemento("p", "ficha__resumo", contato.observacoes)
+    : criarElemento("p", "ficha__vazio", "Nenhuma observação."));
 }
 
 // ---------- Pacientes ----------
@@ -511,6 +584,7 @@ async function iniciar() {
     ? "Todos os setores · você edita todos (admin)"
     : `Todos os setores · você edita os contatos de ${(eu.setores ?? []).map((s) => s.nome).join(" + ") || eu.setor}`;
   mostrarTela();
+  carregarPlanos().catch(console.error); // o filtro funciona mesmo se isto falhar (fica só "Todos")
 }
 
 iniciar().catch((erro) => console.warn(erro.message));

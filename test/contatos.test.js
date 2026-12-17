@@ -238,3 +238,55 @@ test("PACIENTE: cadastrar, corrigir e conferir CPF, data e dono", async () => {
   for (const campo of ["endereço", "plano", "parentesco"]) assert.match(registro.detalhe, new RegExp(campo));
   assert.doesNotMatch(registro.detalhe, /Rua B/);
 });
+
+test("FILTROS: perfil, plano e sem paciente cadastrado; lista de planos sem repetir", async () => {
+  const familiar = await criarContato("5585977770001", { tipo: "FAMILIAR", datas: ["2026-12-03T10:00:00Z"] });
+  const medico = await criarContato("5585977770002", { tipo: "MEDICO", datas: ["2026-12-02T10:00:00Z"] });
+  const semPerfil = await criarContato("5585977770003", { datas: ["2026-12-01T10:00:00Z"] });
+  await ligarPaciente(familiar, { nome: "Rosa", plano: "Unimed" });
+  await ligarPaciente(medico, { nome: "Pedro", plano: " unimed " }); // mesmo plano, escrito diferente
+  await ligarPaciente(medico, { nome: "Ana", plano: "Camed" });
+  const fernanda = await entrar(url, "fernanda");
+  const listar = async (filtros) =>
+    (await pedido(url, `/api/contatos?${new URLSearchParams(filtros)}`, { cookie: fernanda })).dados.itens.map((c) => c.id);
+
+  assert.deepEqual(await listar({ perfil: "FAMILIAR" }), [familiar.id]);
+  assert.deepEqual(await listar({ perfil: "SEM" }), [semPerfil.id]);
+  assert.deepEqual(await listar({ plano: "UNIMED" }), [familiar.id, medico.id]);
+  assert.deepEqual(await listar({ plano: "Camed" }), [medico.id]);
+  assert.deepEqual(await listar({ semPaciente: "1" }), [semPerfil.id]);
+  assert.deepEqual(await listar({ perfil: "MEDICO", plano: "Unimed" }), [medico.id]); // os filtros se somam
+  assert.deepEqual(await listar({ perfil: "QUALQUER" }), [familiar.id, medico.id, semPerfil.id]); // inválido = ignora
+
+  const planos = await pedido(url, "/api/contatos/planos", { cookie: fernanda });
+  assert.equal(planos.status, 200);
+  assert.deepEqual(planos.dados.map((p) => p.toLowerCase()), ["camed", "unimed"]);
+});
+
+test("OBSERVAÇÕES: salvar na ficha, aparecer no painel Dados e só o setor do contato edita", async () => {
+  const contato = await criarContato("5585988880001");
+  const conversa = await prisma.atendimento.findFirst({ where: { contatoId: contato.id } });
+  const fernanda = await entrar(url, "fernanda");
+  const texto = "Prefere ligação à tarde.\nMãe alérgica a dipirona.";
+  const r = await pedido(url, `/api/contatos/${contato.id}`, { metodo: "PATCH", cookie: fernanda, corpo: { observacoes: texto } });
+  assert.equal(r.status, 200);
+
+  const ficha = await pedido(url, `/api/contatos/${contato.id}`, { cookie: fernanda });
+  assert.equal(ficha.dados.contato.observacoes, texto); // as quebras de linha ficam
+  const lista = await pedido(url, "/api/contatos", { cookie: fernanda });
+  assert.equal(lista.dados.itens[0].temObservacoes, true);
+  const dados = await pedido(url, `/api/atendimentos/${conversa.id}`, { cookie: fernanda });
+  assert.equal(dados.dados.contato.observacoes, texto); // aparece no drawer Dados
+
+  const registro = await prisma.registroAcesso.findFirst({ where: { acao: "editou_contato" } });
+  assert.match(registro.detalhe, /observações/);
+  assert.doesNotMatch(registro.detalhe, /dipirona/); // o texto não vai para o registro
+
+  // Apagar = mandar vazio
+  await pedido(url, `/api/contatos/${contato.id}`, { metodo: "PATCH", cookie: fernanda, corpo: { observacoes: "  " } });
+  assert.equal((await prisma.contato.findUnique({ where: { id: contato.id } })).observacoes, null);
+
+  const roberto = await entrar(url, "roberto");
+  const deOutro = await pedido(url, `/api/contatos/${contato.id}`, { metodo: "PATCH", cookie: roberto, corpo: { observacoes: "x" } });
+  assert.equal(deOutro.status, 403);
+});

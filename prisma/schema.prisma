@@ -171,6 +171,10 @@ model Contato {
   fotoAtualizadaEm DateTime? // buscamos de novo no máximo 1 vez por dia
   telefone         String       @unique // é por ele que reconhecemos quem está escrevendo
   tipo             TipoContato? // vazio até a IA descobrir
+  // Anotações fixas da equipe sobre o contato ("prefere ligação à tarde", "mãe alérgica a
+  // dipirona"). Só a equipe vê: nunca vai para o contato nem para a IA. Aparecem na ficha
+  // (página Contatos) e no painel Dados de todas as conversas dele.
+  observacoes      String?
   criadoEm         DateTime     @default(now())
 
   vinculos     Vinculo[]

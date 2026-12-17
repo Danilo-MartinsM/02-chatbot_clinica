@@ -379,6 +379,7 @@ rotasAtendimentos.get("/:id", async (req, res) => {
       nomePerfil: a.contato.nomePerfil,
       telefone: a.contato.telefone,
       tipo: a.contato.tipo,
+      observacoes: a.contato.observacoes, // anotações fixas da equipe (página Contatos)
     },
     parentesco: vinculo?.parentesco ?? a.dadosColetados?.parentesco ?? null,
     paciente: a.paciente,

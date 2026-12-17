@@ -5,8 +5,10 @@
 // a um ou mais PACIENTES (Vinculo): a filha que fala pela mãe, o médico que fala por vários...
 //
 //   GET   /api/contatos?busca=maria&pagina=2   → lista (20 por página), quem falou por último primeiro
+//         filtros: &perfil=FAMILIAR|MEDICO|PACIENTE|SEM  &plano=Unimed  &semPaciente=1
+//   GET   /api/contatos/planos                 → os planos que existem no cadastro (para o filtro)
 //   GET   /api/contatos/:id                    → a ficha: contato, pacientes e histórico de conversas
-//   PATCH /api/contatos/:id                    → corrige nome e perfil do contato
+//   PATCH /api/contatos/:id                    → corrige nome, perfil e observações do contato
 //   POST  /api/contatos/:id/pacientes          → cadastra um paciente e liga ao contato
 //   PATCH /api/contatos/:id/pacientes/:pacienteId → corrige os dados de um paciente do contato
 //
@@ -102,6 +104,39 @@ function condicaoDeBusca(busca) {
     ${porNumero})`;
 }
 
+// Os filtros da lista (cada um só entra se veio no endereço)
+function condicaoDeFiltros(query) {
+  const partes = [];
+  // Perfil: um dos 3, ou "SEM" = a IA ainda não descobriu quem é
+  if (query.perfil === "SEM") partes.push(Prisma.sql`AND c."tipo" IS NULL`);
+  else if (PERFIS.includes(query.perfil)) partes.push(Prisma.sql`AND c."tipo"::text = ${query.perfil}`);
+  // Plano: algum paciente do contato tem esse plano (sem diferenciar maiúsculas nem espaços nas pontas)
+  const plano = String(query.plano ?? "").trim().slice(0, 80);
+  if (plano) {
+    partes.push(Prisma.sql`AND EXISTS (
+      SELECT 1 FROM "Vinculo" vp JOIN "Paciente" pp ON pp."id" = vp."pacienteId"
+       WHERE vp."contatoId" = c."id" AND lower(trim(pp."plano")) = lower(${plano}))`);
+  }
+  // Sem paciente cadastrado: fichas incompletas, para a equipe completar
+  if (query.semPaciente === "1") {
+    partes.push(Prisma.sql`AND NOT EXISTS (SELECT 1 FROM "Vinculo" vs WHERE vs."contatoId" = c."id")`);
+  }
+  return partes.length ? Prisma.join(partes, " ") : Prisma.empty;
+}
+
+// ---------- Planos (para o filtro) ----------
+// Os planos que aparecem no cadastro, sem repetir ("Unimed" e "unimed " contam como um só).
+// Vem ANTES da rota "/:id": senão o Express acharia que "planos" é um id.
+rotasFichaContatos.get("/planos", async (_req, res) => {
+  const linhas = await prisma.$queryRaw`
+    SELECT MIN(trim("plano")) AS "plano"
+      FROM "Paciente"
+     WHERE trim(coalesce("plano", '')) <> ''
+     GROUP BY lower(trim("plano"))
+     ORDER BY 1`;
+  res.json(linhas.map((l) => l.plano));
+});
+
 rotasFichaContatos.get("/", async (req, res) => {
   const busca = String(req.query.busca ?? "").trim().slice(0, 100);
   // LEFT JOIN nos pacientes: contato sem paciente também aparece (a busca por nome do paciente
@@ -111,7 +146,7 @@ rotasFichaContatos.get("/", async (req, res) => {
       JOIN "Atendimento" a ON a."contatoId" = c."id"
       LEFT JOIN "Vinculo" v ON v."contatoId" = c."id"
       LEFT JOIN "Paciente" p ON p."id" = v."pacienteId"
-     WHERE TRUE ${condicaoDeBusca(busca)}`;
+     WHERE TRUE ${condicaoDeBusca(busca)} ${condicaoDeFiltros(req.query)}`;
 
   const [{ total }] = await prisma.$queryRaw`SELECT COUNT(DISTINCT c."id")::int AS total ${deOnde}`;
   const { pagina, totalPaginas, skip, take } = calcularPagina(req.query.pagina, total, POR_PAGINA);
@@ -142,6 +177,7 @@ rotasFichaContatos.get("/", async (req, res) => {
         perfil: c.tipo,
         foto: fotoDoContato(c),
         pacientes: c.vinculos.map((v) => v.paciente.nome).sort((x, y) => x.localeCompare(y, "pt-BR")),
+        temObservacoes: Boolean(c.observacoes), // a lista mostra um 📝
         ultimaConversa: l.ultimaConversa,
         conversas: l.conversas,
       };
@@ -193,6 +229,7 @@ rotasFichaContatos.get("/:id", async (req, res) => {
       perfil: contato.tipo,
       foto: fotoDoContato(contato),
       criadoEm: contato.criadoEm,
+      observacoes: contato.observacoes,
     },
     pacientes: contato.vinculos
       .map(({ paciente: p, parentesco }) => ({
@@ -263,7 +300,7 @@ function lerPaciente(corpo, { exigirNome }) {
 
 // O nome dos campos para o registro de acesso ("nome, CPF"): nunca os valores
 const NOMES_CAMPOS = {
-  nome: "nome", tipo: "perfil", cpf: "CPF", numeroCarteirinha: "carteirinha",
+  nome: "nome", tipo: "perfil", observacoes: "observações", cpf: "CPF", numeroCarteirinha: "carteirinha",
   plano: "plano", dataNascimento: "nascimento", endereco: "endereço", parentesco: "parentesco",
 };
 const listaDeCampos = (chaves) => chaves.map((c) => NOMES_CAMPOS[c] ?? c).join(", ");
@@ -288,6 +325,8 @@ rotasFichaContatos.patch("/:id", async (req, res) => {
     }
     data.tipo = corpo.perfil || null;
   }
+  const observacoes = texto(corpo.observacoes, 2000); // até umas 2 telas de texto
+  if (observacoes !== undefined) data.observacoes = observacoes;
   if (!Object.keys(data).length) return res.status(400).json({ erro: "Nada para salvar." });
   // O telefone NÃO se edita: é por ele que o sistema reconhece quem está escrevendo
   await prisma.contato.update({ where: { id: contato.id }, data });
