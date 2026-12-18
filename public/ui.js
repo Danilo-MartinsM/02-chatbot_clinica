@@ -18,6 +18,65 @@
 // prende o foco dentro da caixinha e fecha com a tecla Esc.
 // ============================================================
 
+// ---------- DIA DAS MENSAGENS (como no WhatsApp) ----------
+// Entre as mensagens de dias diferentes aparece uma "pílula" no meio com o dia:
+//   "Hoje", "Ontem", o dia da semana (até 6 dias atrás) ou a data ("12/12/2026").
+// Usado na conversa (script.js) e nos grupos (grupos.js).
+
+// Chave do dia LOCAL (não UTC): "2026-12-18". Serve para comparar duas mensagens.
+function chaveDoDia(data) {
+  const d = new Date(data);
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+// O texto da pílula
+function textoDoDia(data) {
+  const d = new Date(data);
+  const meiaNoite = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  // Quantos dias atrás (Math.round evita erro de 1 hora no horário de verão)
+  const dias = Math.round((meiaNoite(new Date()) - meiaNoite(d)) / 86_400_000);
+  if (dias === 0) return "Hoje";
+  if (dias === 1) return "Ontem";
+  if (dias > 1 && dias < 7) {
+    const semana = d.toLocaleDateString("pt-BR", { weekday: "long" }); // "segunda-feira"
+    return semana.charAt(0).toUpperCase() + semana.slice(1);
+  }
+  return d.toLocaleDateString("pt-BR"); // "12/12/2026"
+}
+
+// Cria a pílula. data-dia guarda a chave, para saber depois qual foi o último dia da tela.
+function separadorDeDia(data) {
+  const separador = document.createElement("div");
+  separador.className = "dia-mensagens";
+  separador.dataset.dia = chaveDoDia(data);
+  const texto = document.createElement("span");
+  texto.textContent = textoDoDia(data);
+  separador.appendChild(texto);
+  return separador;
+}
+
+// Monta a lista de balões com as pílulas no meio. "montar" é a função que cria o balão.
+// Ex.: caixa.replaceChildren(...comSeparadoresDeDia(mensagens, montarBalao))
+function comSeparadoresDeDia(mensagens, montar) {
+  const itens = [];
+  let diaAnterior = null;
+  for (const mensagem of mensagens) {
+    const dia = chaveDoDia(mensagem.enviadaEm);
+    if (dia !== diaAnterior) itens.push(separadorDeDia(mensagem.enviadaEm));
+    diaAnterior = dia;
+    itens.push(montar(mensagem));
+  }
+  return itens;
+}
+
+// Antes de colocar um balão NOVO no fim (ex.: a mensagem que a atendente acabou de mandar):
+// se o último dia na tela não é hoje, põe a pílula "Hoje" antes.
+function separadorSeDiaNovo(caixa, data) {
+  const pilulas = caixa.querySelectorAll(".dia-mensagens");
+  const ultimo = pilulas[pilulas.length - 1];
+  if (ultimo?.dataset.dia !== chaveDoDia(data)) caixa.appendChild(separadorDeDia(data));
+}
+
 // ---------- ESQUELETO DE CARREGAMENTO ----------
 // Enquanto os dados não chegam, blocos cinza no FORMATO do que vem (como no WhatsApp e no
 // Instagram): a pessoa já vê onde as coisas vão aparecer, em vez de um "Carregando…" solto.

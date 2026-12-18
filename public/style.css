@@ -4381,3 +4381,26 @@ a.copiar {
 .botao--perigo-texto {
   color: var(--urgente-texto);
 }
+
+/* ---------- Dia das mensagens (como no WhatsApp): "Hoje", "Ontem", "12/12/2026" ----------
+   Pílula no meio, entre as mensagens de dias diferentes (ui.js → comSeparadoresDeDia).
+   sticky: ao rolar, a pílula do dia que está na tela fica presa no alto. */
+.dia-mensagens {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  align-self: center;
+  margin: 6px 0;
+  pointer-events: none; /* não atrapalha clicar no balão que passa por baixo */
+}
+
+.dia-mensagens span {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: var(--superficie);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  color: var(--texto-suave);
+  font-size: 12.5px;
+  font-weight: 600;
+}

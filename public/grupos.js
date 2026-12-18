@@ -48,11 +48,15 @@ function formatarTelefone(telefone) {
   return p ? `+55 (${p[1]}) ${p[2]}-${p[3]}` : telefone;
 }
 
-// Hoje: "14:32". Outro dia: "17/12 14:32"
+// Só a hora ("14:32"): o dia já aparece na pílula acima das mensagens daquele dia
 function formatarHora(data) {
-  const d = new Date(data);
-  const hora = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  return d.toDateString() === new Date().toDateString() ? hora : `${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${hora}`;
+  return new Date(data).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
+// Na LISTA de grupos: hoje "14:32", ontem "Ontem", antes a data (como no WhatsApp)
+function formatarQuando(data) {
+  const dia = textoDoDia(data); // ui.js
+  return dia === "Hoje" ? formatarHora(data) : dia;
 }
 
 const NOMES_TIPO = { IMAGEM: "📷 Foto", AUDIO: "🎤 Áudio", VIDEO: "🎥 Vídeo", DOCUMENTO: "📄 Documento", FIGURINHA: "Figurinha" };
@@ -129,7 +133,7 @@ function montarItem(g, variosSetores) {
   const corpo = criarElemento("div", "conversa-item__corpo");
   const linha1 = criarElemento("div", "conversa-item__linha");
   linha1.appendChild(criarElemento("span", "conversa-item__nome", g.nome));
-  if (g.ultimaMensagemEm) linha1.appendChild(criarElemento("span", "conversa-item__tempo", formatarHora(g.ultimaMensagemEm)));
+  if (g.ultimaMensagemEm) linha1.appendChild(criarElemento("span", "conversa-item__tempo", formatarQuando(g.ultimaMensagemEm)));
 
   const linha2 = criarElemento("div", "conversa-item__linha");
   const previa = g.ultima
@@ -216,7 +220,8 @@ function desenharMensagens({ rolarParaFim = false } = {}) {
   if (!mensagens.length) {
     itens.push(criarElemento("p", "lista__vazia", "Nenhuma mensagem ainda. As mensagens aparecem aqui a partir de quando o número foi conectado."));
   }
-  for (const m of mensagens) itens.push(montarBalao(m));
+  // Pílula do dia entre os balões ("Hoje", "Ontem", "12/12/2026"), como no WhatsApp (ui.js)
+  itens.push(...comSeparadoresDeDia(mensagens, montarBalao));
   mensagensEl.replaceChildren(...itens);
   if (rolarParaFim) mensagensEl.scrollTop = mensagensEl.scrollHeight;
 }

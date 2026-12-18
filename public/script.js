@@ -734,9 +734,8 @@ async function carregarConversa({ rolarAteOFim = false, focar = false, irPara = 
   areaMensagens.innerHTML = "";
   terminarEsqueleto(areaMensagens); // chegaram: sai o esqueleto (se estava)
   mensagensNaTela.clear();
-  for (const mensagem of mensagens) {
-    areaMensagens.appendChild(montarBalao(mensagem));
-  }
+  // Balões com a pílula do dia entre eles ("Hoje", "Ontem", "12/12/2026"), como no WhatsApp (ui.js)
+  areaMensagens.append(...comSeparadoresDeDia(mensagens, montarBalao));
   if (rolarAteOFim || estavaNoFim) areaMensagens.scrollTop = areaMensagens.scrollHeight;
   // Acabou de abrir a conversa (clique na lista)? Cursor pronto para digitar
   if (focar) focarParaResponder();
@@ -1295,6 +1294,7 @@ formEnvio.addEventListener("submit", async function (evento) {
     pendente: true,
     respondeA: respondendoA ? { id: respondendoA.id, autor: respondendoA.autor, texto: respondendoA.texto, tipo: respondendoA.tipo } : null,
   });
+  separadorSeDiaNovo(areaMensagens, new Date()); // primeira mensagem do dia? põe "Hoje" antes
   areaMensagens.appendChild(provisorio);
   areaMensagens.scrollTop = areaMensagens.scrollHeight;
   campoEnvio.value = "";
