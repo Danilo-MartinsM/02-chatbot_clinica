@@ -62,7 +62,7 @@ function conversasDoPaciente(pacienteId, contatoIds) {
 }
 
 // Busca o paciente com os contatos ligados. null = não existe.
-function buscarPaciente(id, include = {}) {
+export function buscarPaciente(id, include = {}) {
   return prisma.paciente.findUnique({
     where: { id },
     include: { vinculos: { include: { contato: true } }, ...include },
@@ -70,7 +70,7 @@ function buscarPaciente(id, include = {}) {
 }
 
 // Pode editar? admin sempre; atendente se alguma conversa do paciente é de um setor dela.
-async function podeEditarPaciente(req, paciente) {
+export async function podeEditarPaciente(req, paciente) {
   if (req.atendente.admin) return true;
   const contatoIds = paciente.vinculos.map((v) => v.contatoId);
   const doPaciente = conversasDoPaciente(paciente.id, contatoIds);

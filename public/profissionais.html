@@ -1,0 +1,85 @@
+<!doctype html>
+<!-- profissionais.html — página PROFISSIONAIS: médicos, enfermeiros, fisioterapeutas... que
+     acompanham os pacientes, com os dados de cada um e QUEM ele atende.
+     O comportamento está em profissionais.js (+ ficha.js, comum com Contatos e Pacientes). -->
+<html lang="pt-BR" data-titulo="Profissionais">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Profissionais · Atendimento</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="favicon.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <script src="tema.js"></script>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <!-- Três "telas", escolhidas pelo "#" do endereço (igual a Pacientes):
+         profissionais.html      → a LISTA
+         profissionais.html#12   → a FICHA do profissional 12
+         profissionais.html#novo → cadastrar um profissional -->
+  <body class="pagina-conta tem-menu">
+    <header class="conta__topo">
+      <div>
+        <h1 class="lateral__titulo">Profissionais</h1>
+        <p class="lateral__usuario">Médicos, enfermeiros e outros profissionais que acompanham os pacientes</p>
+      </div>
+    </header>
+
+    <main class="conta">
+      <!-- ---------- LISTA ---------- -->
+      <section id="tela-lista">
+        <div class="filtros">
+          <input class="login__campo contatos__busca" id="busca-profissionais" type="search" autocomplete="off"
+            aria-label="Buscar profissional" placeholder="Buscar por nome, especialidade, registro ou telefone" />
+          <label>Função
+            <select class="login__campo" id="filtro-funcao">
+              <option value="">Todas</option>
+            </select>
+          </label>
+          <a class="botao botao--principal filtros__baixar" href="#novo">Novo profissional</a>
+        </div>
+
+        <section class="cartao">
+          <ul class="contatos__lista" id="lista-profissionais" aria-live="polite"></ul>
+          <p class="cartao__ajuda" id="lista-vazia" hidden></p>
+          <div class="paginacao" id="paginacao-profissionais" hidden>
+            <button class="botao botao--pequeno" type="button" id="profissionais-anterior">‹ Anterior</button>
+            <span class="paginacao__texto" id="profissionais-pagina"></span>
+            <button class="botao botao--pequeno" type="button" id="profissionais-proxima">Próxima ›</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- ---------- NOVO PROFISSIONAL ---------- -->
+      <section id="tela-novo" hidden>
+        <a class="ficha__voltar" href="profissionais.html">‹ Voltar para a lista</a>
+        <section class="cartao">
+          <h2>Novo profissional</h2>
+          <p class="cartao__ajuda">Depois de salvar, a ficha abre e você adiciona os pacientes que ele acompanha.</p>
+          <div id="form-novo"></div>
+        </section>
+      </section>
+
+      <!-- ---------- FICHA ---------- -->
+      <section id="tela-ficha" hidden>
+        <a class="ficha__voltar" href="profissionais.html">‹ Voltar para a lista</a>
+
+        <!-- Nome, função, especialidade, registro, telefone -->
+        <section class="cartao" id="ficha-dados"></section>
+
+        <!-- Os pacientes que ele acompanha, com o papel em cada um -->
+        <section class="cartao" id="ficha-pacientes"></section>
+
+        <!-- Anotações da equipe sobre o profissional (horários, como prefere ser contatado...) -->
+        <section class="cartao" id="ficha-observacoes"></section>
+      </section>
+    </main>
+
+    <script src="menu.js"></script>
+    <script src="marca.js"></script>
+    <script src="ui.js"></script>
+    <script src="ficha.js"></script>
+    <script src="profissionais.js"></script>
+  </body>
+</html>

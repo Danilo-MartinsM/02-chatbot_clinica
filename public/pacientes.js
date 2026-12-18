@@ -721,14 +721,18 @@ async function mostrarProfissionais() {
       ul.appendChild(li);
       continue;
     }
-    li.appendChild(montarAvatar({ nome: pro.nome }));
+    // Nome e avatar levam à ficha do profissional (página Profissionais: quem mais ele atende)
+    const link = criarElemento("a", "ficha__contato");
+    link.href = `profissionais.html#${pro.id}`;
+    link.appendChild(montarAvatar({ nome: pro.nome }));
     const texto = criarElemento("div", "ficha__item-texto");
     texto.appendChild(criarElemento("strong", "", pro.nome));
     texto.appendChild(criarElemento("span", "", sobreProfissional(pro)));
     if (pro.papel) texto.appendChild(criarElemento("span", "", `Com este paciente: ${pro.papel}`));
     const contato = [pro.telefone, `desde ${formatarData(pro.desde)}`].filter(Boolean).join(" · ");
     texto.appendChild(criarElemento("span", "contatos__detalhe", contato));
-    li.appendChild(texto);
+    link.appendChild(texto);
+    li.appendChild(link);
     if (podeEditar) {
       const botoes = criarElemento("div", "ficha__botoes-topo");
       botoes.append(
@@ -793,7 +797,7 @@ function formularioBuscarProfissional(paciente) {
   let espera;
   async function procurar() {
     const termo = busca.value.trim();
-    const lista = await api(`/api/profissionais?busca=${encodeURIComponent(termo)}`);
+    const { itens: lista } = await api(`/api/profissionais?busca=${encodeURIComponent(termo)}`);
     resultados.replaceChildren();
     for (const pro of lista.filter((p) => !jaNaFicha.has(p.id)).slice(0, 6)) {
       const li = criarElemento("li");
@@ -857,7 +861,7 @@ function mostrarTela() {
   document.querySelector("#tela-ficha").hidden = !ehFicha;
   document.querySelector("#tela-novo").hidden = !ehNovo;
   editandoDados = editandoObservacoes = ligandoContato = false;
-  itemEditando = null;
+  itemEditando = profissionalEditando = null;
   window.scrollTo(0, 0);
   if (ehFicha) carregarFicha(id);
   else if (ehNovo) mostrarNovo();

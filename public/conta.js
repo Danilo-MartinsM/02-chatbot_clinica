@@ -968,6 +968,8 @@ const NOMES_ACOES = {
   apagou_item_paciente: "Apagou remédio/alergia/cuidado",
   cadastrou_profissional: "Cadastrou um profissional de saúde",
   editou_profissional: "Alterou um profissional de saúde",
+  abriu_profissional: "Abriu a ficha de um profissional de saúde",
+  apagou_profissional: "Apagou o cadastro de um profissional de saúde",
   ligou_profissional_paciente: "Adicionou profissional a um paciente",
   desligou_profissional_paciente: "Tirou profissional de um paciente",
   usou_sugestao_ia: "Aceitou uma sugestão da IA",

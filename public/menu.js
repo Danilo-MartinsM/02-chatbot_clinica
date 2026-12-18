@@ -1,6 +1,6 @@
 // ============================================================
 // menu.js — o MENU LATERAL que aparece em todas as páginas do painel
-// (Conversas, Contatos, Pacientes, Grupos, Métricas e Configurações).
+// (Conversas, Contatos, Pacientes, Profissionais, Grupos, Métricas e Configurações).
 //
 // Fechado: uma faixa fina só com os ícones (passe o mouse para ver o nome).
 // Aberto (botão ☰): ícone + nome de cada página.
@@ -39,6 +39,8 @@
     preferencias: "M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z",
     // pacientes: prancheta com cruz (ficha de saúde)
     pacientes: "M19 3h-4.18C14.4 1.84 13.3 1 12 1s-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm4 12h-3v3h-2v-3H8v-2h3v-3h2v3h3v2z",
+    // profissionais: crachá (médicos, enfermeiros...)
+    profissionais: "M20 7h-5V4c0-1.1-.9-2-2-2h-2c-1.1 0-2 .9-2 2v3H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zM9 12c.83 0 1.5.67 1.5 1.5S9.83 15 9 15s-1.5-.67-1.5-1.5S8.17 12 9 12zm3 6H6v-.75c0-1 2-1.5 3-1.5s3 .5 3 1.5V18zm1-9h-2V4h2v5zm5 7.5h-4V15h4v1.5zm0-3h-4V12h4v1.5z",
     tema: "M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z",
     conta: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z",
     sair: "M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z",
@@ -53,6 +55,7 @@
     { icone: "conversas", nome: "Conversas", href: "index.html" },
     { icone: "contatos", nome: "Contatos", href: "contatos.html" },
     { icone: "pacientes", nome: "Pacientes", href: "pacientes.html" }, // ficha do paciente: remédios, alergias, cuidados
+    { icone: "profissionais", nome: "Profissionais", href: "profissionais.html" }, // médicos, enfermeiros... e quem atendem
     { icone: "grupos", nome: "Grupos", href: "grupos.html" }, // grupos do WhatsApp (a IA não participa)
     { icone: "metricas", nome: "Métricas", href: "metricas.html" },
 
