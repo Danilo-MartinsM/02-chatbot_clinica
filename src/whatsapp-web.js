@@ -185,6 +185,10 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
         return { statusEntrega: "FALHOU", erroEntrega: erro.message };
       }
     },
+    // Antes de a equipe INICIAR uma conversa (rota /api/atendimentos/nova):
+    // o número está na lista de testes? e tem WhatsApp? (null = não deu para saber)
+    permitido: (telefone) => permitidos.has(telefone),
+    temWhatsapp: async (telefone) => (pronto && client.temWhatsapp ? client.temWhatsapp(telefone) : null),
     // Reagir ("" tira a reação), editar e apagar para todos
     reagir: (idExterno, emoji) => tentar(async () => (await acharNoWhatsapp(idExterno)).react(emoji)),
     editar: (idExterno, texto) =>
@@ -292,6 +296,11 @@ export function criarGerenteWeb({
       // Motivo com frase pronta (ex.: o WhatsApp recusou o pedido de código): mostra como veio
       encerrar(setorId, c, mensagens[motivo] ?? (String(motivo ?? "").includes(" ") ? motivo : "A conexão caiu. Clique em Conectar para ligar de novo."));
     });
+    // Agenda do celular (baileys-cliente.js → contatosDaAgenda): guarda para a busca da "Nova conversa"
+    client.on("contatos", (contatos) => {
+      if (!ehAtual(setorId, c)) return;
+      Promise.resolve(aoEvento.agenda?.(setorId, contatos)).catch((erro) => diagnosticar(`Não foi possível guardar a agenda: ${erro.message}`));
+    });
     client.on("auth_failure", () => encerrar(setorId, c, "O login salvo não vale mais. Clique em Conectar para escanear de novo."));
 
     // initialize abre o navegador escondido. Não esperamos (demora): o painel acompanha o estado.
@@ -353,6 +362,7 @@ export async function iniciarWhatsappWeb(receber, setorIds = []) {
   const permitidos = new Set((process.env.WHATSAPP_TESTE_NUMEROS || "").split(",").map((n) => n.trim()).filter(Boolean));
   // O que o contato faz numa mensagem que já existe (reagir, editar, apagar)
   const { reacaoDoContato, edicaoDoContato, apagadaPeloContato, atualizarStatusEntrega } = await import("./conversa.js");
+  const { guardarAgenda } = await import("./agenda.js"); // a agenda do celular vai para o banco
   gerente = criarGerenteWeb({
     // Um "client" por setor, cada um com a sua pasta de login
     // Cada número ganha o seu "porteiro" (o limite por minuto é POR número conectado)
@@ -367,6 +377,7 @@ export async function iniciarWhatsappWeb(receber, setorIds = []) {
       edicao: edicaoDoContato,
       apagada: apagadaPeloContato,
       entrega: ({ idExterno, status }) => atualizarStatusEntrega(idExterno, status),
+      agenda: guardarAgenda, // contatos salvos no celular (src/agenda.js)
     },
     // Já conectou antes = existe o arquivo de credenciais da Baileys
     temSessaoSalva: (setorId) => existsSync(join(pastaDoSetor(setorId), "creds.json")),
@@ -404,6 +415,14 @@ export async function enviarTextoWeb(setorId, telefone, texto, opcoes) {
 }
 export async function enviarAnexoWeb(setorId, telefone, anexo) {
   return adaptadorDo(setorId)?.enviarAnexo(telefone, anexo) ?? naoConectado;
+}
+// Para a "Nova conversa" (iniciar pelo painel): só manda para números da lista de testes,
+// e confere se o número tem WhatsApp. Sem conexão no setor: { conectado: false }.
+export async function conferirNumeroWeb(setorId, telefone) {
+  const adaptador = adaptadorDo(setorId);
+  if (!adaptador || situacaoSetorWeb(setorId).estado !== "CONECTADO") return { conectado: false, permitido: false, temWhatsapp: null };
+  if (!adaptador.permitido(telefone)) return { conectado: true, permitido: false, temWhatsapp: null };
+  return { conectado: true, permitido: true, temWhatsapp: await adaptador.temWhatsapp(telefone) };
 }
 export async function reagirWeb(setorId, idExterno, emoji) {
   return adaptadorDo(setorId)?.reagir(idExterno, emoji) ?? naoConectadoAcao;

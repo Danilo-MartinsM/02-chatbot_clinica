@@ -12,6 +12,7 @@
 //   "qr" (texto do QR) · "code" (código de 8 letras, conectando pelo número) · "ready"
 //   "disconnected" (motivo) · "message" (mensagem nova do contato)
 //   "message_reaction" · "message_edit" · "message_ack" (tiques) · "message_revoke_everyone"
+//   "contatos" (nosso, 18/12): [{ telefone, nome }] da AGENDA do celular, para a "Nova conversa"
 //
 // ID das mensagens ("serializado"): "<true|false>_<conversa>_<id>", por exemplo
 // "false_558581234567@c.us_3EB0ABC...". Dele dá para remontar a "chave" que a Baileys
@@ -87,6 +88,23 @@ function textoDe(conteudo) {
     conteudo?.documentMessage?.caption ??
     ""
   );
+}
+
+// Contatos da AGENDA do celular, no formato do sistema: [{ telefone: "5585...", nome: "Dra. Ana" }].
+// A Baileys manda cada contato com:
+//   name   = o nome SALVO no celular da clínica (é este que queremos)
+//   notify = o nome que a pessoa pôs no perfil dela (esse já chega com cada mensagem)
+//   id / phoneNumber = o número ("...@s.whatsapp.net") ou o ID anônimo ("...@lid")
+// Quem não está salvo no celular (sem "name") ou não tem número conhecido fica de fora.
+export function contatosDaAgenda(lista) {
+  const resultado = [];
+  for (const c of lista ?? []) {
+    const nome = String(c?.name ?? "").trim();
+    const jid = [c?.phoneNumber, c?.id, c?.jid].find(ehNumero);
+    if (!nome || !jid) continue;
+    resultado.push({ telefone: semAparelho(jid).split("@")[0], nome: nome.slice(0, 120) });
+  }
+  return resultado;
 }
 
 // ============================================================
@@ -256,6 +274,17 @@ export function criarClienteBaileys({ baileys, pastaSessao, telefone, esperarRec
         }
       }
     }));
+
+    // AGENDA do celular (18/12): logo depois de conectar, o WhatsApp manda os contatos salvos no
+    // telefone para o "aparelho conectado" (como manda para o WhatsApp Web), e depois avisa quando
+    // alguém é salvo ou renomeado. Repassamos só nome + número (contatosDaAgenda).
+    const repassarAgenda = (lista) => {
+      const contatos = contatosDaAgenda(lista);
+      if (contatos.length) client.emit("contatos", contatos);
+    };
+    ev.on("contacts.upsert", repassarAgenda);
+    ev.on("contacts.update", repassarAgenda);
+    ev.on("messaging-history.set", ({ contacts }) => repassarAgenda(contacts));
   }
 
   // ---------- O que o adaptador e o gerente chamam ----------
@@ -332,6 +361,19 @@ export function criarClienteBaileys({ baileys, pastaSessao, telefone, esperarRec
         return { lid: jid, pn: numero ? paraCus(numero) : undefined };
       })
     );
+
+  // Este número tem WhatsApp? (usado antes de a equipe INICIAR uma conversa: mandar para número
+  // que não existe é um dos sinais de "robô" que fazem o WhatsApp bloquear). telefone: só dígitos.
+  // Devolve true / false, ou null se não deu para perguntar (desconectado, erro de rede).
+  client.temWhatsapp = async (telefone) => {
+    if (!sock?.onWhatsApp) return null;
+    try {
+      const [resultado] = await sock.onWhatsApp(`${telefone}@s.whatsapp.net`);
+      return Boolean(resultado?.exists);
+    } catch {
+      return null;
+    }
+  };
 
   // Sair: tira este aparelho da lista do celular
   client.logout = async () => {

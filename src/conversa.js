@@ -603,6 +603,66 @@ export async function enviarMensagemDaAtendente(atendimento, atendente, texto, o
 }
 
 // ============================================================
+// A EQUIPE inicia a conversa ("Nova conversa" no painel, 18/12)
+// ============================================================
+// Cria a conversa JÁ com a atendente (aba "Atendendo"), sem passar pela IA, e manda a
+// primeira mensagem. Quando o contato responder, a mensagem cai nesta mesma conversa
+// (processarMensagem acha a conversa aberta pelo número) e a IA continua quieta.
+// As regras (limite por hora, janela de 24 h, lista de números) a rota já conferiu
+// (veja nova-conversa.js). Roda na MESMA fila do telefone que as mensagens que chegam:
+// se o contato escrever no mesmo instante, não nascem duas conversas.
+//   nome / perfil: opcionais; só preenchem o cadastro do contato se estiver vazio.
+// Já existe conversa aberta com ele neste número? Lança erro 409 com o id dela.
+export function iniciarConversaPelaEquipe({ setor, atendente, telefone, nome, perfil, texto }) {
+  return naFila(telefone, async () => {
+    let contato = await prisma.contato.upsert({ where: { telefone }, update: {}, create: { telefone } });
+    // Nome e perfil que a atendente digitou: são dados conferidos (a IA não troca depois)
+    const novos = {};
+    if (nome && !contato.nome) novos.nome = nome;
+    if (perfil && !contato.tipo) novos.tipo = perfil;
+    if (Object.keys(novos).length) {
+      const conferidos = [...new Set([...(contato.conferidos ?? []), ...Object.keys(novos)])];
+      contato = await prisma.contato.update({ where: { id: contato.id }, data: { ...novos, conferidos } });
+    }
+
+    const aberta = await prisma.atendimento.findFirst({
+      where: { contatoId: contato.id, setorEntradaId: setor.id, status: { not: "FECHADO" } },
+      select: { id: true },
+    });
+    if (aberta) {
+      throw Object.assign(new Error("Já existe uma conversa aberta com este número. Abrimos ela para você."), {
+        status: 409,
+        atendimentoId: aberta.id,
+      });
+    }
+
+    const agora = new Date();
+    const atendimento = await prisma.atendimento.create({
+      data: {
+        setorId: setor.id,
+        setorEntradaId: setor.id, // as mensagens saem (e as respostas chegam) por este número
+        contatoId: contato.id,
+        status: "EM_ATENDIMENTO",
+        atendenteId: atendente.id,
+        assumidoEm: agora,
+        triagem: "INICIADA_PELA_EQUIPE", // métricas: não passou pela IA
+      },
+      include: { contato: true, setorEntrada: true },
+    });
+    await prisma.mensagem.create({
+      data: {
+        atendimentoId: atendimento.id,
+        remetente: "SISTEMA",
+        texto: `Conversa iniciada pela equipe (${atendente.nome}), pelo botão Nova conversa.`,
+        enviadaEm: new Date(agora.getTime() - 1), // a nota fica antes da 1ª mensagem
+      },
+    });
+    const mensagem = await enviarMensagemDaAtendente(atendimento, atendente, texto);
+    return { atendimento, mensagem };
+  });
+}
+
+// ============================================================
 // A atendente envia um ARQUIVO (foto, áudio gravado, PDF...) pelo painel
 // ============================================================
 // anexo: { buffer, mime, nome }  legenda: texto opcional embaixo da foto/documento

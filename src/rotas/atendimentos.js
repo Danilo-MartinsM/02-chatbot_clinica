@@ -22,12 +22,18 @@
 //   PUT   /api/atendimentos/:id/etiquetas/:etiquetaId → aplica uma etiqueta do setor na conversa
 //   DELETE /api/atendimentos/:id/etiquetas/:etiquetaId → tira a etiqueta
 //   (As listas aceitam &etiqueta=ID: só as conversas com essa etiqueta.)
+//   GET   /api/atendimentos/nova/procurar?texto=ana → "Nova conversa": acha o número pelo nome
+//         (contatos que já conversaram + agenda do celular do setor, no modo Baileys)
+//   POST  /api/atendimentos/nova                    → a EQUIPE inicia uma conversa
+//         corpo: { "telefone": "85999990000", "texto": "Bom dia...", "setorId": 1,
+//                  "nome": "Dra. Ana" (opcional), "perfil": "MEDICO" (opcional) }
 //
 // Todas exigem login (o server.js coloca o exigirLogin antes delas).
 // Regra de ouro: quem é a atendente vem do COOKIE (req.atendente),
 // nunca do que o navegador manda.
 // ============================================================
 import express, { Router } from "express";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { COM_ACENTO, SEM_ACENTO, padraoParaLike, trechoComTermo } from "../trecho.js";
 import { emitir } from "../eventos.js";
@@ -37,10 +43,12 @@ import {
   transferirAtendimento,
   pedirAvaliacao,
   atualizarResumo,
+  iniciarConversaPelaEquipe,
 } from "../conversa.js";
+import { normalizarTelefone, limitePorHora, motivoParaNaoIniciar } from "../nova-conversa.js";
 import { TAMANHO_MAXIMO } from "../anexos.js";
 import { AVISO_NA_FILA_INICIO } from "../regras.js";
-import { recursos } from "../envio.js";
+import { recursos, provedor, envioLigado } from "../envio.js";
 import { permissoes } from "./mensagens.js";
 import { registrar, registrarVisualizacao } from "../registro.js";
 import { paraPainel as etiquetaParaPainel } from "./etiquetas.js";
@@ -80,6 +88,7 @@ const INCLUIR_NA_LISTA = {
     take: 1,
     select: {
       remetente: true,
+      enviadaEm: true, // a lista é ordenada por ela (ordenarPelaUltima)
       tipo: true,
       texto: true,
       apagadaEm: true,
@@ -193,11 +202,28 @@ rotasAtendimentos.get("/", async (req, res) => {
   const lista = await prisma.atendimento.findMany({
     where: { ...filtroDeSetor(req), status, ...soMinhas, ...filtroDeEtiqueta(req) },
     include: INCLUIR_NA_LISTA,
-    // A ordem da fila: urgentes primeiro, depois quem espera há mais tempo
-    orderBy: [{ urgente: "desc" }, { aguardandoDesde: "asc" }, { criadoEm: "asc" }],
   });
-  res.json(lista.map(paraLista));
+  res.json(ordenarPelaUltima(lista).map(paraLista));
 });
+
+// A ORDEM das abas (18/12, pedido do Danilo): como no WhatsApp, a conversa com a mensagem
+// mais RECENTE fica em cima, mas as URGENTES ficam sempre acima de todas.
+// (Antes a fila era "quem espera há mais tempo primeiro".)
+// Quando: a última mensagem de verdade (do contato, da IA ou da atendente; as notas internas
+// não contam, veja INCLUIR_NA_LISTA). Sem mensagem ainda: quando a conversa foi criada.
+// Ordenamos aqui, e não no banco, porque o Prisma não ordena pela data de uma mensagem
+// "filha"; as abas abertas são poucas dezenas de conversas, então é rápido.
+export function quandoFoiAUltima(a) {
+  return new Date(a.mensagens?.[0]?.enviadaEm ?? a.criadoEm).getTime();
+}
+export function ordenarPelaUltima(lista) {
+  return [...lista].sort(
+    (x, y) =>
+      Number(y.urgente) - Number(x.urgente) || // urgente (1) antes de normal (0)
+      quandoFoiAUltima(y) - quandoFoiAUltima(x) || // mais recente primeiro
+      y.id - x.id // empate: a mais nova primeiro (a ordem não "pula" entre atualizações)
+  );
+}
 
 // ---------- Quantos em cada aba ----------
 rotasAtendimentos.get("/contagem", async (req, res) => {
@@ -216,6 +242,138 @@ rotasAtendimentos.get("/contagem", async (req, res) => {
     where: { setorId: { in: req.atendente.setores }, status: { in: STATUS_DAS_ABAS }, naoLidas: { gt: 0 } },
   });
   res.json(contagem);
+});
+
+// ============================================================
+// NOVA CONVERSA: a equipe inicia o atendimento (18/12, pedido do Danilo)
+// Regras e cuidados contra bloqueio do número: veja src/nova-conversa.js
+// (Estas rotas vêm ANTES da "/:id", como a "/historico".)
+// ============================================================
+const PERFIS_NOVA = ["FAMILIAR", "MEDICO", "PACIENTE"];
+
+// Procurar para quem mandar: pelo nome (sem acento), pelo nome de um paciente ligado ao
+// contato ("responsável pela Dona Maria") ou por pedaço do número.
+// Devolve até 8 de cada lugar: [{ origem: "sistema" | "celular", nome, telefone, perfil, ... }]
+rotasAtendimentos.get("/nova/procurar", async (req, res) => {
+  const texto = String(req.query.texto ?? "").trim().slice(0, 80);
+  if (texto.length < 2) return res.json([]);
+  const padrao = padraoParaLike(texto);
+  const numeros = texto.replace(/\D/g, "");
+  const porNumero = numeros.length >= 3 ? Prisma.sql`OR c."telefone" LIKE ${"%" + numeros + "%"}` : Prisma.empty;
+  const semAcento = (coluna) => Prisma.sql`lower(translate(coalesce(${coluna}, ''), ${COM_ACENTO}, ${SEM_ACENTO})) LIKE ${padrao} ESCAPE '!'`;
+
+  // 1. Contatos que já conversaram com a clínica (todos os setores veem todos, como na página Contatos)
+  const doSistema = await prisma.$queryRaw`
+    SELECT c."id", c."nome", c."nomePerfil", c."telefone", c."tipo"::text AS "perfil",
+           (SELECT string_agg(p."nome", ', ' ORDER BY p."nome") FROM "Vinculo" v JOIN "Paciente" p ON p."id" = v."pacienteId"
+             WHERE v."contatoId" = c."id") AS "pacientes"
+      FROM "Contato" c
+     WHERE ${semAcento(Prisma.sql`c."nome"`)} OR ${semAcento(Prisma.sql`c."nomePerfil"`)} ${porNumero}
+        OR EXISTS (SELECT 1 FROM "Vinculo" v JOIN "Paciente" p ON p."id" = v."pacienteId"
+                    WHERE v."contatoId" = c."id" AND ${semAcento(Prisma.sql`p."nome"`)})
+     ORDER BY coalesce(c."nome", c."nomePerfil", c."telefone")
+     LIMIT 8`;
+  const resultado = doSistema.map((c) => ({
+    origem: "sistema",
+    contatoId: c.id,
+    nome: c.nome || c.nomePerfil || c.telefone,
+    nomePerfil: c.nomePerfil,
+    telefone: c.telefone,
+    perfil: c.perfil,
+    pacientes: c.pacientes,
+  }));
+
+  // 2. Agenda do celular dos MEUS setores (só existe no modo Baileys; veja src/agenda.js)
+  const jaTem = new Set(resultado.map((r) => r.telefone));
+  const porNumeroAgenda = numeros.length >= 3 ? Prisma.sql`OR a."telefone" LIKE ${"%" + numeros + "%"}` : Prisma.empty;
+  const daAgenda = await prisma.$queryRaw`
+    SELECT DISTINCT ON (a."telefone") a."nome", a."telefone"
+      FROM "ContatoAgenda" a
+     WHERE a."setorId" IN (${Prisma.join(req.atendente.setores)})
+       AND (${semAcento(Prisma.sql`a."nome"`)} ${porNumeroAgenda})
+     ORDER BY a."telefone", a."atualizadoEm" DESC
+     LIMIT 16`;
+  for (const a of daAgenda.sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR")).slice(0, 8)) {
+    if (!jaTem.has(a.telefone)) resultado.push({ origem: "celular", nome: a.nome, telefone: a.telefone });
+  }
+  res.json(resultado);
+});
+
+// Iniciar: confere tudo, cria a conversa (já comigo, em "Atendendo") e manda a 1ª mensagem
+rotasAtendimentos.post("/nova", async (req, res) => {
+  const telefone = normalizarTelefone(req.body?.telefone);
+  if (!telefone) {
+    return res.status(400).json({ erro: "Número inválido. Digite com DDD, por exemplo (85) 99999-0000." });
+  }
+  const texto = String(req.body?.texto ?? "").trim();
+  if (!texto) return res.status(400).json({ erro: "Escreva a primeira mensagem." });
+  if (texto.length > 4000) return res.status(400).json({ erro: "Mensagem muito longa." });
+  const nome = String(req.body?.nome ?? "").trim().slice(0, 120) || null;
+  const perfil = PERFIS_NOVA.includes(req.body?.perfil) ? req.body.perfil : null;
+
+  // Por qual número (setor) sai: um dos MEUS setores; sem escolher, o principal
+  const setorId = Number(req.body?.setorId) || req.atendente.setorId;
+  if (!req.atendente.setores.includes(setorId)) return res.status(403).json({ erro: "Você não atende neste setor." });
+  const setor = await prisma.setor.findUnique({ where: { id: setorId } });
+  if (!setor) return res.status(404).json({ erro: "Setor não encontrado." });
+
+  // Já tem conversa aberta com ele neste número? Não cria outra: o painel abre a que existe.
+  const contato = await prisma.contato.findUnique({ where: { telefone }, select: { id: true } });
+  if (contato) {
+    const aberta = await prisma.atendimento.findFirst({
+      where: { contatoId: contato.id, setorEntradaId: setor.id, status: { not: "FECHADO" } },
+      select: { id: true, setorId: true },
+    });
+    if (aberta) {
+      return res.status(409).json({
+        erro: "Já existe uma conversa aberta com este número.",
+        // Só manda o id se a conversa está num setor meu (senão eu não poderia abrir)
+        atendimentoId: req.atendente.setores.includes(aberta.setorId) ? aberta.id : null,
+      });
+    }
+  }
+
+  // Limite por hora (por número da clínica): protege contra bloqueio
+  const limite = limitePorHora();
+  const naUltimaHora = await prisma.atendimento.count({
+    where: { setorEntradaId: setor.id, triagem: "INICIADA_PELA_EQUIPE", criadoEm: { gte: new Date(Date.now() - 60 * 60 * 1000) } },
+  });
+  if (naUltimaHora >= limite) {
+    return res.status(429).json({
+      erro: `Este número já iniciou ${limite} conversas na última hora. Espere um pouco: muitas mensagens para quem não escreveu podem bloquear o número.`,
+    });
+  }
+
+  // Meta/Twilio: a janela de 24 h. Baileys: lista de números e "tem WhatsApp?"
+  let ultimaDoContato = null;
+  let numero = null;
+  if (provedor === "web") {
+    const { conferirNumeroWeb } = await import("../whatsapp-web.js");
+    numero = await conferirNumeroWeb(setor.id, telefone);
+  } else if (contato) {
+    const ultima = await prisma.mensagem.findFirst({
+      where: { remetente: "CONTATO", atendimento: { contatoId: contato.id, setorEntradaId: setor.id } },
+      orderBy: { enviadaEm: "desc" },
+      select: { enviadaEm: true },
+    });
+    ultimaDoContato = ultima?.enviadaEm ?? null;
+  }
+  const motivo = motivoParaNaoIniciar({ provedor, envioLigado, ultimaDoContato, numero });
+  if (motivo) return res.status(422).json({ erro: motivo });
+
+  try {
+    const { atendimento, mensagem } = await iniciarConversaPelaEquipe({ setor, atendente: req.atendente, telefone, nome, perfil, texto });
+    await registrar(req.atendente.id, "iniciou_conversa", { atendimentoId: atendimento.id });
+    emitir(setor.id, "atualizou", { atendimentoId: atendimento.id });
+    res.status(201).json({
+      id: atendimento.id,
+      // A 1ª mensagem saiu? (FALHOU = o WhatsApp recusou; a conversa fica criada e mostra o erro)
+      statusEntrega: (await prisma.mensagem.findUnique({ where: { id: mensagem.id }, select: { statusEntrega: true } }))?.statusEntrega ?? null,
+    });
+  } catch (erro) {
+    if (erro.status === 409) return res.status(409).json({ erro: erro.message, atendimentoId: erro.atendimentoId });
+    throw erro;
+  }
 });
 
 // ---------- Resolvidos: atendimentos encerrados (aba "Resolvidos") ----------

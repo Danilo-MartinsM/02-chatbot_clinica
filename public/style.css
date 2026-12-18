@@ -4141,3 +4141,131 @@ a.copiar {
   display: flex;
   gap: 8px;
 }
+
+/* ================================================================
+   NOVA CONVERSA (18/12): botão no topo da lista + janela (nova-conversa.js)
+   ================================================================ */
+.botao-nova-conversa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--branco-translucido);
+  border-radius: 8px;
+  background: var(--branco-vidro);
+  color: var(--branco);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.botao-nova-conversa:hover {
+  background: var(--menu-destaque);
+}
+
+.botao-nova-conversa:focus-visible {
+  outline: 2px solid var(--menu-marcador);
+  outline-offset: 2px;
+}
+
+.botao-nova-conversa svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.modal--nova-conversa {
+  width: min(520px, calc(100% - 32px));
+}
+
+.modal--nova-conversa .login__campo {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+/* Resultados da busca pelo nome, logo abaixo do campo */
+.nova-resultados {
+  max-height: 240px;
+  margin: 2px 0 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie);
+}
+
+.nova-resultados__item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.nova-resultados__item:hover,
+.nova-resultados__item:focus {
+  background: var(--verde-claro);
+  outline: none;
+}
+
+.nova-resultados__nome {
+  font-weight: 600;
+}
+
+.nova-resultados__detalhe {
+  grid-column: 1;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+
+.nova-resultados__origem {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: var(--etiqueta-cinza-fundo);
+  color: var(--etiqueta-cinza-texto);
+}
+
+.nova-resultados__origem--celular {
+  background: var(--etiqueta-azul-fundo);
+  color: var(--etiqueta-azul-texto);
+}
+
+.nova-resultados__vazio {
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+
+/* A pessoa escolhida (no lugar do campo de busca) */
+.nova-escolhido {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--verde-claro);
+  color: var(--verde-texto);
+  font-weight: 600;
+}
+
+.nova-novo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nova-texto {
+  min-height: 90px;
+}

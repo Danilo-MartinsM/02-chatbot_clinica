@@ -756,6 +756,7 @@ const NOMES_TRIAGEM = {
   INTERROMPIDA: "atendente assumiu antes da IA terminar",
   SEM_AVANCO: "a IA não avançou e passou para a fila",
   RETORNO: "retorno logo depois de encerrar",
+  INICIADA_PELA_EQUIPE: "iniciada pela equipe",
   ERRO_IA: "erro da IA",
 };
 const NOMES_STATUS = { IA_ATENDENDO: "com a IA", AGUARDANDO: "na fila", EM_ATENDIMENTO: "em atendimento" };

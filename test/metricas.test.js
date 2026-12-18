@@ -72,7 +72,7 @@ test("MÉTRICAS: espera média/maior, duração, triagem e volume do período", 
   assert.equal(m.espera.maiorMin, 10);
   assert.equal(m.duracao.mediaMin, 3);
   assert.deepEqual(m.triagem, {
-    CONCLUIDA: 1, PEDIU_HUMANO: 1, URGENTE: 1, ERRO_IA: 0, INTERROMPIDA: 0, SEM_AVANCO: 0, RETORNO: 0, COM_A_IA: 1,
+    CONCLUIDA: 1, PEDIU_HUMANO: 1, URGENTE: 1, ERRO_IA: 0, INTERROMPIDA: 0, SEM_AVANCO: 0, RETORNO: 0, INICIADA_PELA_EQUIPE: 0, COM_A_IA: 1,
   });
   assert.deepEqual(
     { IA: m.agora.IA_ATENDENDO, fila: m.agora.AGUARDANDO, atendendo: m.agora.EM_ATENDIMENTO },

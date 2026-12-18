@@ -65,6 +65,7 @@ enum ResultadoTriagem {
   INTERROMPIDA // uma atendente assumiu antes de a IA terminar
   SEM_AVANCO // a IA repetiu o pedido e a conversa não andou: o sistema passou para a fila
   RETORNO // o contato voltou a escrever logo depois do encerramento: foi direto para a fila, sem IA
+  INICIADA_PELA_EQUIPE // uma atendente começou a conversa pelo painel ("Nova conversa"): não passou pela IA
 }
 
 enum TipoContato {
@@ -107,6 +108,7 @@ model Setor {
   atendimentosRecebidos Atendimento[]    @relation("NumeroDeEntrada") // conversas que chegaram pelo número dele
   respostasRapidas      RespostaRapida[]
   etiquetas             Etiqueta[] // as etiquetas que o admin do setor criou
+  agenda                ContatoAgenda[] // os contatos salvos no celular do número deste setor
 }
 
 // Textos prontos que a atendente insere com um clique (ex.: endereço, horários)
@@ -183,9 +185,9 @@ model Contato {
   //   Na MESMA conversa a IA ainda pode corrigir o que ela mesma escreveu (ex.: entendeu errado).
   // sugestoesIA: { campo: { valor, atendimentoId, em } } — valor DIFERENTE que a IA ouviu numa
   //   conversa depois. Não troca o dado: fica esperando a atendente clicar em Usar ou Ignorar.
-  conferidos       String[]     @default([])
-  origemIA         Json?
-  sugestoesIA      Json?
+  conferidos  String[] @default([])
+  origemIA    Json?
+  sugestoesIA Json?
 
   vinculos     Vinculo[]
   atendimentos Atendimento[]
@@ -386,4 +388,20 @@ model TentativaLogin {
   bloqueadoAte DateTime? // preenchido quando chega no limite: até quando fica bloqueado
 
   @@index([desde]) // deixa rápida a faxina das linhas vencidas
+}
+
+// Agenda do CELULAR (18/12): os contatos salvos no telefone do número de cada setor.
+// Só o modo Baileys recebe (o WhatsApp manda a agenda para os "aparelhos conectados");
+// a API oficial da Meta não tem isso. Serve SÓ para achar o número pelo nome na
+// "Nova conversa": não vira Contato, não aparece na página Contatos e a IA não lê.
+// Guardamos apenas o nome salvo no celular e o número (o mínimo, pela LGPD).
+model ContatoAgenda {
+  id           Int      @id @default(autoincrement())
+  setorId      Int
+  setor        Setor    @relation(fields: [setorId], references: [id], onDelete: Cascade)
+  telefone     String // só dígitos, com DDI: "5585999990000"
+  nome         String // como está salvo no celular ("Dra. Ana Cardio")
+  atualizadoEm DateTime @updatedAt
+
+  @@unique([setorId, telefone]) // o mesmo número aparece uma vez por setor
 }

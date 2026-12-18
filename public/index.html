@@ -40,6 +40,14 @@
         </div>
         <!-- Som, Tema, Avisos, Métricas, Configurações, Atalhos e Sair ficam no MENU LATERAL
              (menu.js), que aparece à esquerda em todas as páginas -->
+        <!-- Nova conversa (nova-conversa.js): a equipe manda a 1ª mensagem para um número -->
+        <button class="botao-nova-conversa" id="botao-nova-conversa" type="button"
+          title="Nova conversa: mandar mensagem para um profissional ou responsável" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-3 9h-4v4h-2v-4H7V9h4V5h2v4h4v2z"/>
+          </svg>
+          <span>Nova conversa</span>
+        </button>
       </div>
 
       <!-- ABAS DE CIMA (inspiradas no Ticketz): Abertas / Resolvidos / Busca.
@@ -322,6 +330,56 @@
     <!-- ui.js primeiro: modais e toasts usados pelo script.js -->
     <!-- Nome e logo da clínica (vêm do servidor: CLINICA_NOME e public/logo.*) -->
     <!-- menu.js antes de todos: ele cria os botões Som, Avisos, Tema e Atalhos que os outros ligam -->
+    <!-- NOVA CONVERSA (nova-conversa.js): achar o número pelo nome ou digitar, e mandar a 1ª mensagem -->
+    <dialog class="modal modal--formulario modal--nova-conversa" id="nova-conversa" aria-labelledby="nova-titulo">
+      <form class="modal__caixa" id="form-nova-conversa" method="dialog" novalidate>
+        <h2 class="modal__titulo" id="nova-titulo">Nova conversa</h2>
+        <!-- Numa linha só: o .modal__mensagem mantém as quebras de linha do texto (pre-wrap) -->
+        <p class="modal__mensagem modal__mensagem--suave">Para falar com um profissional de saúde, um responsável ou um paciente. A conversa abre em <strong>Atendendo</strong>, com você, sem passar pela IA.</p>
+
+        <label for="nova-para">Para quem</label>
+        <!-- Digite um nome (procura nos contatos e na agenda do celular) ou o número com DDD -->
+        <input class="login__campo" id="nova-para" autocomplete="off" maxlength="80"
+          placeholder="Nome ou número com DDD, ex.: (85) 99999-0000"
+          role="combobox" aria-expanded="false" aria-controls="nova-resultados" aria-autocomplete="list" />
+        <ul class="nova-resultados" id="nova-resultados" role="listbox" aria-label="Contatos encontrados" hidden></ul>
+        <!-- Depois de escolher alguém da lista: quem foi escolhido + "Trocar" -->
+        <div class="nova-escolhido" id="nova-escolhido" hidden>
+          <span class="nova-escolhido__texto" id="nova-escolhido-texto"></span>
+          <button class="botao botao--pequeno" type="button" id="nova-trocar">Trocar</button>
+        </div>
+
+        <div class="nova-novo" id="nova-novo">
+          <label for="nova-nome">Nome (se ainda não está nos contatos)</label>
+          <input class="login__campo" id="nova-nome" maxlength="120" autocomplete="off" placeholder="Ex.: Dra. Ana Souza" />
+          <label for="nova-perfil">Quem é</label>
+          <select class="login__campo" id="nova-perfil">
+            <option value="">Não informar</option>
+            <option value="MEDICO">Profissional de saúde</option>
+            <option value="FAMILIAR">Familiar ou responsável</option>
+            <option value="PACIENTE">Paciente</option>
+          </select>
+        </div>
+
+        <div id="nova-setor-caixa" hidden>
+          <label for="nova-setor">Sai pelo número do setor</label>
+          <select class="login__campo" id="nova-setor"></select>
+        </div>
+
+        <label for="nova-texto">Primeira mensagem</label>
+        <textarea class="login__campo nova-texto" id="nova-texto" rows="4" maxlength="4000"
+          placeholder="Ex.: Bom dia, Dra. Ana! Aqui é da clínica, sobre o paciente..."></textarea>
+        <!-- Regras do WhatsApp ligado (preenchido pelo JS: 24 h na API oficial, lista no QR Code) -->
+        <p class="modal__ajuda" id="nova-aviso"></p>
+
+        <p class="modal__erro" id="nova-erro" role="alert" hidden></p>
+        <div class="modal__botoes">
+          <button class="botao" type="button" id="nova-cancelar">Cancelar</button>
+          <button class="botao botao--principal" type="submit" id="nova-enviar">Iniciar conversa</button>
+        </div>
+      </form>
+    </dialog>
+
     <script src="menu.js"></script>
     <script src="marca.js"></script>
     <script src="ui.js"></script>
@@ -329,6 +387,7 @@
     <!-- etiquetas.js antes do script.js: só define funções que o script.js usa -->
     <script src="etiquetas.js"></script>
     <script src="script.js"></script>
+    <script src="nova-conversa.js"></script>
     <script src="emojis.js"></script>
     <script src="acoes.js"></script>
     <script src="atalhos.js"></script>
