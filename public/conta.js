@@ -121,7 +121,7 @@ async function carregarAtendentes() {
     if (pessoa.ativo && pessoa.precisaTrocarSenha) situacao += " (senha provisória)";
     linha.appendChild(criarElemento("td", "", situacao));
 
-    // Ações: "Editar" à esquerda e "Desativar" na outra ponta (separados: desativar é a ação perigosa)
+    // Ações: "Editar" e "Desativar/Reativar" juntos, do mesmo tamanho (alinhados em todas as linhas)
     const celulaAcoes = document.createElement("td");
     const acoes = criarElemento("div", "acoes-conta", "");
     celulaAcoes.appendChild(acoes);
@@ -151,6 +151,9 @@ async function carregarAtendentes() {
         );
       });
       acoes.appendChild(botaoAtivo);
+    } else {
+      // A própria conta: ninguém desativa a si mesmo. O texto ocupa o lugar do botão.
+      acoes.appendChild(criarElemento("span", "acoes-conta__voce", "é você"));
     }
     linha.appendChild(celulaAcoes);
     corpo.appendChild(linha);

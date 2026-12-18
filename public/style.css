@@ -1064,14 +1064,26 @@ a.lateral__sair {
 }
 
 /* Equipe → Ações: Editar à esquerda, Desativar/Reativar na outra ponta */
+/* Editar e Desativar/Reativar lado a lado, do mesmo tamanho, alinhados em todas as linhas */
 .acoes-conta {
   display: flex;
-  gap: 16px;
-  min-width: 170px;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
 }
 
-.acoes-conta .botao:nth-child(2) {
-  margin-left: auto;
+.acoes-conta .botao {
+  min-width: 84px;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Na linha da própria pessoa: "é você" no lugar do Desativar (ninguém desativa a si mesmo) */
+.acoes-conta__voce {
+  min-width: 84px;
+  color: var(--texto-suave);
+  font-size: 12px;
+  text-align: center;
 }
 
 
