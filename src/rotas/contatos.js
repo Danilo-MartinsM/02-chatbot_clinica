@@ -28,6 +28,7 @@
 // valor (o registro não pode virar uma cópia dos dados de saúde).
 //
 // A foto do perfil continua em rotas/anexos.js (GET /api/contatos/:id/foto).
+// A página Pacientes (rotas/pacientes.js) reaproveita as funções marcadas com "export".
 // Todas exigem login (o app.js coloca o exigirLogin antes).
 // ============================================================
 import { Router } from "express";
@@ -84,12 +85,12 @@ async function buscarContatoEditavel(req, res) {
 
 // Data do banco → "05/03/1950" (o mesmo formato que a atendente digita). Usa UTC porque a
 // data de nascimento é guardada à meia-noite UTC (regras.js → converterData).
-function dataParaTexto(data) {
+export function dataParaTexto(data) {
   return data ? data.toLocaleDateString("pt-BR", { timeZone: "UTC" }) : null;
 }
 
 // Foto do perfil (mesma regra do rotas/atendimentos.js: o "?v=" troca quando a foto troca)
-function fotoDoContato(c) {
+export function fotoDoContato(c) {
   return c.fotoArquivo ? `/api/contatos/${c.id}/foto?v=${c.fotoAtualizadaEm?.getTime() ?? 0}` : null;
 }
 
@@ -234,7 +235,7 @@ function sugestoesParaPagina(registro) {
 }
 
 // O pedaço da ficha que diz o que está "a conferir" e quais sugestões a IA deixou
-function controleParaPagina(registro, campos) {
+export function controleParaPagina(registro, campos) {
   return {
     aConferir: camposAConferir(registro, campos).map(paraPagina),
     sugestoes: sugestoesParaPagina(registro),
@@ -305,7 +306,7 @@ rotasFichaContatos.get("/:id", async (req, res) => {
 // ---------- Conferir o que a atendente digitou ----------
 // Texto: tira espaços das pontas; vazio vira null (apaga o campo). Limite de tamanho para
 // ninguém colar um livro num campo.
-function texto(valor, maximo = 200) {
+export function texto(valor, maximo = 200) {
   if (valor === undefined) return undefined; // não veio = não mexe
   const limpo = String(valor ?? "").trim().slice(0, maximo);
   return limpo || null;
@@ -313,7 +314,7 @@ function texto(valor, maximo = 200) {
 
 // Lê os campos do paciente do corpo do pedido. Devolve { campos } ou { erro }.
 // Só entram os campos que vieram (PATCH parcial): o que não veio fica como estava.
-function lerPaciente(corpo, { exigirNome }) {
+export function lerPaciente(corpo, { exigirNome }) {
   const campos = {};
   const nome = texto(corpo.nome, 120);
   if (nome !== undefined) campos.nome = nome;
@@ -341,14 +342,15 @@ function lerPaciente(corpo, { exigirNome }) {
 const NOMES_CAMPOS = {
   nome: "nome", tipo: "perfil", observacoes: "observações", cpf: "CPF", numeroCarteirinha: "carteirinha",
   plano: "plano", dataNascimento: "nascimento", endereco: "endereço", parentesco: "parentesco",
+  dose: "dose", comoUsar: "como usar", observacao: "observação", situacao: "situação",
 };
-const listaDeCampos = (chaves) => chaves.map((c) => NOMES_CAMPOS[c] ?? c).join(", ");
+export const listaDeCampos = (chaves) => chaves.map((c) => NOMES_CAMPOS[c] ?? c).join(", ");
 
 // P2002 = o banco recusou porque esse CPF já é de OUTRO paciente (o CPF é único)
-function cpfRepetido(erro) {
+export function cpfRepetido(erro) {
   return erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === "P2002";
 }
-const ERRO_CPF_REPETIDO = "Este CPF já está no cadastro de outro paciente.";
+export const ERRO_CPF_REPETIDO = "Este CPF já está no cadastro de outro paciente.";
 
 // ---------- Editar o contato ----------
 rotasFichaContatos.patch("/:id", async (req, res) => {
@@ -455,7 +457,7 @@ async function pacienteDoContato(req, res, contato) {
 }
 
 // ✓ Conferir: os campos pedidos (ou todos os "a conferir") entram em conferidos
-async function conferir(req, res, { tabela, registro, campos, acao, detalhe }) {
+export async function conferir(req, res, { tabela, registro, campos, acao, detalhe }) {
   const pedidos = Array.isArray(req.body?.campos) ? req.body.campos.map(paraBanco) : null;
   const alvo = (pedidos ?? camposAConferir(registro, campos)).filter((c) => campos.includes(c));
   if (!alvo.length) return res.status(400).json({ erro: "Nada para conferir." });
@@ -466,7 +468,7 @@ async function conferir(req, res, { tabela, registro, campos, acao, detalhe }) {
 }
 
 // Usar ou Ignorar a sugestão de um campo. Usar = troca o valor e o campo vira conferido.
-async function decidirSugestao(req, res, { tabela, registro, campos, detalhe }) {
+export async function decidirSugestao(req, res, { tabela, registro, campos, detalhe }) {
   const campo = paraBanco(req.params.campo);
   const sugestao = registro.sugestoesIA?.[campo];
   if (!campos.includes(campo) || !sugestao) return res.status(404).json({ erro: "Sugestão não encontrada." });

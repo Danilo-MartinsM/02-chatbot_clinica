@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- pacientes.html — página PACIENTES: a ficha principal de cada paciente (dados, remédios,
+     alergias, cuidados e equipamentos, observações), quem fala por ele e as conversas.
+     O comportamento está em pacientes.js (+ ficha.js, comum com Contatos); o visual, em style.css. -->
+<html lang="pt-BR" data-titulo="Pacientes">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pacientes · Atendimento</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="favicon.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <script src="tema.js"></script>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <!-- Duas "telas", escolhidas pelo "#" do endereço (igual a Contatos):
+         pacientes.html      → a LISTA
+         pacientes.html#12   → a FICHA do paciente 12
+         pacientes.html#novo → cadastrar um paciente à mão -->
+  <body class="pagina-conta tem-menu">
+    <header class="conta__topo">
+      <div>
+        <h1 class="lateral__titulo">Pacientes</h1>
+        <p class="lateral__usuario" id="pacientes-setor">Carregando…</p>
+      </div>
+    </header>
+
+    <main class="conta">
+      <!-- ---------- LISTA ---------- -->
+      <section id="tela-lista">
+        <div class="filtros">
+          <input class="login__campo contatos__busca" id="busca-pacientes" type="search" autocomplete="off"
+            aria-label="Buscar paciente" placeholder="Buscar por nome, CPF ou carteirinha" />
+          <label>Plano
+            <select class="login__campo" id="filtro-plano">
+              <option value="">Todos</option>
+            </select>
+          </label>
+          <label class="contatos__check">
+            <input type="checkbox" id="filtro-sugestoes" />
+            Com 💡 sugestões da IA
+          </label>
+          <a class="botao botao--principal filtros__baixar" href="#novo">Novo paciente</a>
+        </div>
+
+        <section class="cartao">
+          <ul class="contatos__lista" id="lista-pacientes" aria-live="polite"></ul>
+          <p class="cartao__ajuda" id="lista-vazia" hidden></p>
+          <div class="paginacao" id="paginacao-pacientes" hidden>
+            <button class="botao botao--pequeno" type="button" id="pacientes-anterior">‹ Anterior</button>
+            <span class="paginacao__texto" id="pacientes-pagina"></span>
+            <button class="botao botao--pequeno" type="button" id="pacientes-proxima">Próxima ›</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- ---------- NOVO PACIENTE ---------- -->
+      <section id="tela-novo" hidden>
+        <a class="ficha__voltar" href="pacientes.html">‹ Voltar para a lista</a>
+        <section class="cartao">
+          <h2>Novo paciente</h2>
+          <p class="cartao__ajuda">Depois de salvar, a ficha abre e você liga quem fala por ele e adiciona os remédios.</p>
+          <div id="form-novo"></div>
+        </section>
+      </section>
+
+      <!-- ---------- FICHA ---------- -->
+      <section id="tela-ficha" hidden>
+        <a class="ficha__voltar" href="pacientes.html">‹ Voltar para a lista</a>
+
+        <!-- Nome, idade, plano e os dados (com "a conferir" e ✓ do que a IA preencheu) -->
+        <section class="cartao" id="ficha-dados"></section>
+
+        <!-- Ficha clínica: um cartão para cada tipo (pacientes.js → mostrarItens) -->
+        <section class="cartao" id="ficha-remedios" data-tipo="REMEDIO"></section>
+        <section class="cartao" id="ficha-alergias" data-tipo="ALERGIA"></section>
+        <section class="cartao" id="ficha-cuidados" data-tipo="CUIDADO"></section>
+
+        <!-- Anotações gerais da equipe -->
+        <section class="cartao" id="ficha-observacoes"></section>
+
+        <!-- Quem fala por ele (contatos ligados) -->
+        <section class="cartao" id="ficha-contatos"></section>
+
+        <section class="cartao">
+          <h2 id="ficha-conversas-titulo">Conversas</h2>
+          <ul class="ficha__conversas" id="ficha-conversas"></ul>
+        </section>
+      </section>
+    </main>
+
+    <script src="menu.js"></script>
+    <script src="marca.js"></script>
+    <script src="ui.js"></script>
+    <script src="ficha.js"></script>
+    <script src="pacientes.js"></script>
+  </body>
+</html>

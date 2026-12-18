@@ -491,15 +491,35 @@ E atualizar os DADOS com o que a pessoa informou na conversa (inclusive depois d
 - "perfil": FAMILIAR, MEDICO (qualquer profissional de saúde), PACIENTE, ou "" se não der para saber.
   Se o PERFIL JÁ IDENTIFICADO vier preenchido, mantenha-o. Troque só se a pessoa disser claramente
   outra coisa NESTA conversa (ex.: "sou médica pediatra" quando o perfil era FAMILIAR).
+- "remedios", "alergias" e "cuidados": SÓ o que a pessoa DISSE sobre o PACIENTE nesta conversa
+  (remédios que ele toma, alergias, cuidados e equipamentos como oxigênio, sonda, curativo).
+  Copie nome, dose e como usar EXATAMENTE como foram ditos; NUNCA complete, corrija ou deduza uma
+  dose. Em "trecho", a frase da conversa de onde tirou. Se não foi dito, deixe a lista vazia [].
+  A equipe vai conferir cada item antes de ir para a ficha.
 `.trim();
 
 // O mesmo formato da triagem, só com perfil, resumo e dados
+// Remédios, alergias e cuidados que a pessoa CONTOU sobre o paciente. Viram só SUGESTÕES
+// na ficha (src/ficha-ia.js): a equipe confere e clica em Adicionar. "trecho" = a frase exata
+// da conversa, para a atendente ver de onde a IA tirou.
+const ITEM_COM_TRECHO = (extras) => ({
+  type: "array",
+  items: {
+    type: "object",
+    properties: { nome: { type: "string" }, ...extras, trecho: { type: "string" } },
+    required: ["nome", "trecho"],
+  },
+});
+
 const FORMATO_RESUMO = {
   type: "object",
   properties: {
     perfil: FORMATO_RESPOSTA.properties.perfil,
     resumo: { type: "string", description: "Resumo atualizado da conversa inteira, para a equipe" },
     dados: FORMATO_RESPOSTA.properties.dados,
+    remedios: ITEM_COM_TRECHO({ dose: { type: "string" }, comoUsar: { type: "string" } }),
+    alergias: ITEM_COM_TRECHO({}),
+    cuidados: ITEM_COM_TRECHO({ detalhe: { type: "string" } }),
   },
   required: ["perfil", "resumo", "dados"],
 };

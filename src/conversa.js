@@ -21,6 +21,7 @@ import { enviarTexto, enviarAnexo, reagir, editar, apagar } from "./envio.js"; /
 import { salvarAnexo, lerAnexo, mimeLimpo, apagarAnexo } from "./anexos.js";
 import { webmParaOgg } from "./audio-ogg.js";
 import { mesclarDadosDaIA, mesmoValor, CAMPOS_CONTATO, CAMPOS_PACIENTE } from "./dados-ia.js"; // quando a IA pode mexer no cadastro
+import { registrarSugestoesClinicas } from "./ficha-ia.js"; // remédios/alergias: a IA só sugere
 import {
   detectarSinais,
   contarRepeticoes,
@@ -577,6 +578,10 @@ export async function atualizarResumo(atendimentoId) {
   // Se a triagem já criou o paciente, COMPLETAMOS esse mesmo cadastro (sem criar outro).
   if (atendimento.pacienteId) await completarPaciente(atendimento.pacienteId, dados, atendimentoId);
   else await salvarPaciente(atendimento, dados, ia.perfil || atendimento.contato.tipo);
+  // Remédios, alergias e cuidados que a IA ouviu: viram só SUGESTÕES na ficha do paciente
+  // (ficha-ia.js). A equipe confere e adiciona. Sem paciente identificado, não há onde sugerir.
+  const pacienteId = (await prisma.atendimento.findUnique({ where: { id: atendimentoId }, select: { pacienteId: true } }))?.pacienteId;
+  if (pacienteId) await registrarSugestoesClinicas(pacienteId, atendimentoId, ia);
   emitir(atendimento.setorId, "atualizou", { atendimentoId });
   return { resumo, dados };
 }

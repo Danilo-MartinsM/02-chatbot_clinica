@@ -1144,6 +1144,15 @@ function textoParaTitular(d) {
       if (p.carteirinha) linhas.push(`  Carteirinha: ${p.carteirinha}`);
       if (nascimento(p.dataNascimento)) linhas.push(`  Data de nascimento: ${nascimento(p.dataNascimento)}`);
       if (p.endereco) linhas.push(`  Endereço: ${p.endereco}`);
+      if (p.plano) linhas.push(`  Plano: ${p.plano}`);
+      if (p.observacoes) linhas.push(`  Observações da equipe: ${p.observacoes}`);
+      // Ficha clínica (remédios, alergias, cuidados) que a equipe registrou
+      const TIPO_ITEM = { REMEDIO: "Remédio", ALERGIA: "Alergia", CUIDADO: "Cuidado/equipamento" };
+      for (const i of p.fichaClinica ?? []) {
+        const detalhes = [i.dose, i.comoUsar, i.observacao].filter(Boolean).join(", ");
+        const situacao = i.situacao === "SUSPENSO" ? ` (suspenso em ${data(i.suspensoEm)})` : "";
+        linhas.push(`  ${TIPO_ITEM[i.tipo]}: ${i.nome}${detalhes ? ` — ${detalhes}` : ""}${situacao}`);
+      }
     }
     if (d.pacientes.some((p) => !p.voceMesmo)) {
       linhas.push(

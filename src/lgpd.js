@@ -53,7 +53,9 @@ export async function exportarDadosDoContato(contatoId) {
   const contato = await prisma.contato.findUnique({
     where: { id: contatoId },
     include: {
-      vinculos: { include: { paciente: true } },
+      // A ficha clínica (remédios, alergias, cuidados) entra só quando o titular é o próprio paciente.
+      // Sugestões da IA que a equipe não aceitou não são dado do paciente: ficam de fora.
+      vinculos: { include: { paciente: { include: { itens: { where: { situacao: { in: ["ATIVO", "SUSPENSO"] } } } } } } },
       atendimentos: {
         orderBy: { criadoEm: "asc" },
         include: {
@@ -91,6 +93,12 @@ export async function exportarDadosDoContato(contatoId) {
             carteirinha: v.paciente.numeroCarteirinha,
             endereco: v.paciente.endereco,
             dataNascimento: v.paciente.dataNascimento,
+            plano: v.paciente.plano,
+            observacoes: v.paciente.observacoes,
+            fichaClinica: v.paciente.itens.map((i) => ({
+              tipo: i.tipo, nome: i.nome, dose: i.dose, comoUsar: i.comoUsar, observacao: i.observacao,
+              situacao: i.situacao, desde: i.criadoEm, suspensoEm: i.suspensoEm,
+            })),
           }
         : // Outra pessoa: só a LIGAÇÃO (que é um dado sobre o contato), sem o cadastro dela
           { voceMesmo: false, parentesco: v.parentesco, nome: v.paciente.nome }

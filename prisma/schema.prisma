@@ -157,11 +157,13 @@ model Atendente {
   // mostra as conversas de todos juntas, cada uma com o nome do setor.
   setoresExtras Setor[] @relation("SetoresExtras")
 
-  atendimentos Atendimento[]
-  mensagens    Mensagem[]
-  reacoes      Reacao[]
+  atendimentos   Atendimento[]
+  mensagens      Mensagem[]
+  reacoes        Reacao[]
   // o que ela escreveu nos grupos pelo painel (aba Grupos)
   mensagensGrupo MensagemGrupo[]
+  itensCriados   PacienteItem[]  @relation("ItemCriadoPor")
+  itensSuspensos PacienteItem[]  @relation("ItemSuspensoPor")
 }
 
 // Quem manda mensagem (familiar, médico ou o próprio paciente)
@@ -206,6 +208,8 @@ model Paciente {
   // Nome do convênio (Unimed, Camed...). Antes ficava só no que a IA anotou na conversa;
   // agora fica no cadastro, para a página Contatos mostrar e a equipe corrigir.
   plano             String?
+  // Anotações gerais da equipe sobre o paciente (página Pacientes). Só a equipe escreve.
+  observacoes       String?
   // Controle do que a IA grava: o mesmo do Contato (veja lá e em src/dados-ia.js)
   conferidos        String[]  @default([])
   origemIA          Json?
@@ -213,6 +217,47 @@ model Paciente {
 
   vinculos     Vinculo[]
   atendimentos Atendimento[]
+  itens        PacienteItem[] // remédios, alergias e cuidados (página Pacientes)
+}
+
+// ---------- Ficha clínica do paciente (página Pacientes, 18/12) ----------
+// Remédios, alergias e cuidados/equipamentos. A EQUIPE adiciona; a IA só SUGERE
+// (situação SUGERIDO), e a sugestão só vale depois que alguém clica em Adicionar.
+enum TipoItemPaciente {
+  REMEDIO
+  ALERGIA
+  CUIDADO // cuidados e equipamentos: oxigênio, sonda, curativo...
+}
+
+enum SituacaoItem {
+  SUGERIDO // a IA ouviu numa conversa; esperando a equipe (não vale ainda)
+  ATIVO // em uso / vale hoje
+  SUSPENSO // parou (fica guardado, com a data, para o histórico)
+  IGNORADO // a equipe recusou a sugestão (guardado só para a IA não sugerir de novo)
+}
+
+model PacienteItem {
+  id            Int              @id @default(autoincrement())
+  pacienteId    Int
+  paciente      Paciente         @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+  tipo          TipoItemPaciente
+  situacao      SituacaoItem     @default(ATIVO)
+  nome          String // "Losartana", "Dipirona", "Oxigênio"
+  dose          String? // "50 mg", "2 L/min"
+  comoUsar      String? // "1 comprimido de manhã", "à noite", "contínuo"
+  observacao    String?
+  // Sugestão da IA: de qual conversa veio e a frase em que a IA se baseou (para a equipe conferir)
+  atendimentoId Int?
+  trechoIA      String?
+  // Quem adicionou (ou aceitou a sugestão) e quando; quem suspendeu e quando
+  criadoPorId   Int?
+  criadoPor     Atendente?       @relation("ItemCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  criadoEm      DateTime         @default(now())
+  suspensoPorId Int?
+  suspensoPor   Atendente?       @relation("ItemSuspensoPor", fields: [suspensoPorId], references: [id], onDelete: SetNull)
+  suspensoEm    DateTime?
+
+  @@index([pacienteId, tipo])
 }
 
 // Ligação N:N entre Contato e Paciente (como "Matrícula" entre aluno e disciplina)
