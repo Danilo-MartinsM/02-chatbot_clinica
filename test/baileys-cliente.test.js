@@ -247,3 +247,46 @@ test("BAILEYS: citação do contato funciona mesmo quando o WhatsApp manda o aut
   assert.equal((await recebidas[0].getQuotedMessage()).id._serialized, "true_558581234567@c.us_Q");
   assert.equal((await recebidas[1].getQuotedMessage()).id._serialized, "false_558581234567@c.us_Q");
 });
+
+// ---------- Aba Grupos ----------
+test("BAILEYS: mensagem de GRUPO vira 'group_message' (com autor), inclusive a do celular da clínica, e nunca 'message'", async () => {
+  const { baileys, sockets } = baileysFalsa({ lidParaNumero: { "777@lid": "558577777777@s.whatsapp.net" } });
+  const client = criarClienteBaileys({ baileys, pastaSessao: "x" });
+  const conversas = [], grupos = [];
+  client.on("message", (m) => conversas.push(m));
+  client.on("group_message", (m) => grupos.push(m));
+  await client.initialize();
+  const grupo = "120363000000000001@g.us";
+  sockets[0].ev.emit("messages.upsert", {
+    type: "notify",
+    messages: [
+      { key: { remoteJid: grupo, participant: "558581234567@s.whatsapp.net", id: "G1" }, pushName: "Enf. Carla", message: { conversation: "Bom dia" } },
+      { key: { remoteJid: grupo, participant: "777@lid", id: "G2" }, message: { conversation: "Oi" } },
+      { key: { remoteJid: grupo, fromMe: true, id: "G3" }, message: { conversation: "Do celular da clínica" } },
+    ],
+  });
+  await esperar();
+  await esperar();
+  assert.equal(conversas.length, 0);
+  assert.deepEqual(grupos.map((m) => [m.from, m.fromMe, m.autorNome, m.autorTelefone, m.body]), [
+    [grupo, false, "Enf. Carla", "558581234567", "Bom dia"],
+    [grupo, false, undefined, "558577777777", "Oi"],
+    [grupo, true, undefined, undefined, "Do celular da clínica"],
+  ]);
+  assert.equal(grupos[0].id._serialized, `false_${grupo}_G1`);
+});
+
+test("BAILEYS: lista de grupos (getGroups) e grupo novo ou renomeado (groups_update)", async () => {
+  const { baileys, sockets } = baileysFalsa();
+  const client = criarClienteBaileys({ baileys, pastaSessao: "x" });
+  const atualizacoes = [];
+  client.on("groups_update", (l) => atualizacoes.push(l));
+  await client.initialize();
+  sockets[0].groupFetchAllParticipating = async () => ({
+    "1@g.us": { id: "1@g.us", subject: "Equipe Enfermagem", participants: [{}, {}, {}] },
+  });
+  assert.deepEqual(await client.getGroups(), [{ jid: "1@g.us", nome: "Equipe Enfermagem", participantes: 3 }]);
+  sockets[0].ev.emit("groups.update", [{ id: "1@g.us", subject: "Enfermagem Noite" }, { id: "1@g.us", announce: true }]);
+  sockets[0].ev.emit("groups.upsert", [{ id: "2@g.us", subject: "Novo", participants: [{}] }]);
+  assert.deepEqual(atualizacoes, [[{ jid: "1@g.us", nome: "Enfermagem Noite" }], [{ jid: "2@g.us", nome: "Novo", participantes: 1 }]]);
+});

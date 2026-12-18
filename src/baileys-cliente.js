@@ -13,6 +13,8 @@
 //   "disconnected" (motivo) · "message" (mensagem nova do contato)
 //   "message_reaction" · "message_edit" · "message_ack" (tiques) · "message_revoke_everyone"
 //   "contatos" (nosso, 18/12): [{ telefone, nome }] da AGENDA do celular, para a "Nova conversa"
+//   "group_message" (mensagem num GRUPO, inclusive as que o celular da clínica mandou)
+//   "groups_update" (grupo novo ou que mudou de nome) — os dois só para a aba Grupos
 //
 // ID das mensagens ("serializado"): "<true|false>_<conversa>_<id>", por exemplo
 // "false_558581234567@c.us_3EB0ABC...". Dele dá para remontar a "chave" que a Baileys
@@ -55,6 +57,8 @@ const TIPOS = {
 // WhatsApp). O resto do sistema usa "558581234567@c.us". Estas funções convertem.
 const ehNumero = (jid) => typeof jid === "string" && jid.endsWith("@s.whatsapp.net");
 const ehLid = (jid) => typeof jid === "string" && jid.endsWith("@lid");
+// Grupo: "120363012345678901@g.us" (o mesmo formato na Baileys e no resto do sistema)
+export const ehGrupo = (jid) => typeof jid === "string" && jid.endsWith("@g.us");
 // "5585...:12@s.whatsapp.net" (com o número do aparelho) → "5585...@s.whatsapp.net"
 const semAparelho = (jid) => String(jid ?? "").replace(/:\d+@/, "@");
 const paraCus = (jid) => (ehNumero(jid) ? `${semAparelho(jid).split("@")[0]}@c.us` : jid);
@@ -186,6 +190,28 @@ export function criarClienteBaileys({ baileys, pastaSessao, telefone, esperarRec
     };
   }
 
+  // Mensagem de GRUPO: a mesma tradução, mais QUEM escreveu (num grupo, o "from" é o grupo).
+  // O autor vem em key.participant, como número ou como ID anônimo (@lid); tentamos achar o número.
+  async function traduzirMensagemDeGrupo(m) {
+    const base = await traduzirMensagem(m);
+    const autorJid = m.key.participant;
+    let numero = null;
+    if (ehNumero(autorJid)) numero = autorJid;
+    else if (ehNumero(m.key.participantAlt)) numero = m.key.participantAlt;
+    else if (ehLid(autorJid)) numero = await sock?.signalRepository?.lidMapping?.getPNForLID?.(autorJid).catch(() => null);
+    return {
+      ...base,
+      autorNome: m.pushName ?? undefined,
+      autorTelefone: numero ? semAparelho(numero).split("@")[0] : undefined,
+    };
+  }
+  // Grupo da Baileys → { jid, nome, participantes } (nome e participantes podem faltar numa atualização)
+  const traduzirGrupo = (g) => ({
+    jid: g.id,
+    ...(g.subject !== undefined && { nome: g.subject }),
+    ...(Array.isArray(g.participants) && { participantes: g.participants.length }),
+  });
+
   // Liga (ou religa) o socket. Chamado pelo initialize e quando a conexão cai.
   async function ligar() {
     if (encerrado) return;
@@ -243,8 +269,16 @@ export function criarClienteBaileys({ baileys, pastaSessao, telefone, esperarRec
       if (type !== "notify") return;
       for (const m of messages) {
         const conteudo = normalizeMessageContent(m.message);
-        // Reações, edições e apagadas chegam pelos outros eventos; as nossas próprias, ignoramos
-        if (!conteudo || m.key.fromMe || conteudo.protocolMessage || conteudo.reactionMessage) continue;
+        // Reações, edições e apagadas chegam pelos outros eventos
+        if (!conteudo || conteudo.protocolMessage || conteudo.reactionMessage) continue;
+        // GRUPO: vai para a aba Grupos (nunca para a IA). Aqui as do próprio número também
+        // valem: são as que alguém da clínica mandou pelo celular, e a equipe precisa ver.
+        if (ehGrupo(m.key.remoteJid)) {
+          client.emit("group_message", await traduzirMensagemDeGrupo(m));
+          continue;
+        }
+        // Conversa a dois: as nossas próprias, ignoramos
+        if (m.key.fromMe) continue;
         client.emit("message", await traduzirMensagem(m));
       }
     }));
@@ -259,6 +293,10 @@ export function criarClienteBaileys({ baileys, pastaSessao, telefone, esperarRec
         });
       }
     }));
+
+    // Grupos: entrou num grupo novo (upsert) ou um grupo mudou de nome (update)
+    ev.on("groups.upsert", (lista) => client.emit("groups_update", lista.map(traduzirGrupo)));
+    ev.on("groups.update", (lista) => client.emit("groups_update", lista.filter((g) => g.subject !== undefined).map(traduzirGrupo)));
 
     // Tiques, edições e "apagada para todos" chegam como "atualizações" de mensagens que já existem
     ev.on("messages.update", (lista) => naFila(async () => {
@@ -351,6 +389,12 @@ export function criarClienteBaileys({ baileys, pastaSessao, telefone, esperarRec
       },
       delete: () => sock.sendMessage(chave.remoteJid, { delete: chave }),
     };
+  };
+
+  // Todos os grupos em que o número participa (para a aba Grupos)
+  client.getGroups = async () => {
+    if (!sock) return [];
+    return Object.values(await sock.groupFetchAllParticipating()).map(traduzirGrupo);
   };
 
   // Número de um contato que chegou como ID anônimo (@lid), quando já é conhecido

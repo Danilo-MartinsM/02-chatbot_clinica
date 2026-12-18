@@ -283,3 +283,40 @@ test("GERENTE: conectar pelo número mostra o código de 8 letras (com tracinho)
   escanear(1, "558581234567"); // digitou o código no celular
   assert.deepEqual(gerente.situacao(1), { estado: "CONECTADO", qr: null, codigo: null, numero: "558581234567", erro: null });
 });
+
+// ---------- Aba Grupos ----------
+test("WEB: mensagem de grupo vai para a aba Grupos (sem IA e sem a lista de teste), com mídia", async () => {
+  const client = new EventEmitter();
+  const recebidas = [], deGrupo = [], sincronizadas = [];
+  client.getGroups = async () => [{ jid: "1@g.us", nome: "Equipe", participantes: 4 }];
+  const aoEvento = {
+    grupoMensagem: async (m) => deGrupo.push(m),
+    grupos: async (g) => sincronizadas.push(g),
+  };
+  criarAdaptadorWeb({ client, permitidos: new Set(), receber: async (m) => recebidas.push(m), setorId: 3, aoEvento });
+  client.emit("ready");
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(sincronizadas, [{ setorId: 3, grupos: [{ jid: "1@g.us", nome: "Equipe", participantes: 4 }], completa: true }]);
+
+  const base = { from: "1@g.us", id: { _serialized: "false_1@g.us_A" }, autorNome: "Carla", autorTelefone: "5585911112222" };
+  client.emit("group_message", { ...base, type: "chat", body: "Paciente sem curativo" });
+  client.emit("group_message", { ...base, id: { _serialized: "false_1@g.us_B" }, type: "image", hasMedia: true, body: "foto", downloadMedia: async () => ({ mimetype: "image/png", data: "AAAA" }) });
+  client.emit("group_message", { ...base, type: "e2e_notification", body: "" }); // aviso do sistema: ignora
+  client.emit("groups_update", [{ jid: "1@g.us", nome: "Equipe Noite" }]);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(recebidas.length, 0); // nada para a IA
+  assert.deepEqual(deGrupo[0], { setorId: 3, grupoJid: "1@g.us", idExterno: "web:false_1@g.us_A", daClinica: false, autorNome: "Carla", autorTelefone: "5585911112222", texto: "Paciente sem curativo" });
+  assert.equal(deGrupo[1].anexo.mime, "image/png");
+  assert.equal(deGrupo[1].texto, "foto");
+  assert.equal(deGrupo.length, 2);
+  assert.deepEqual(sincronizadas[1], { setorId: 3, grupos: [{ jid: "1@g.us", nome: "Equipe Noite" }], completa: false });
+});
+
+test("WEB: escrever num grupo (só jid de grupo, só conectado)", async () => {
+  const { client, enviadas, adaptador } = preparar();
+  assert.equal((await adaptador.enviarGrupo("1@g.us", "Oi")).statusEntrega, "FALHOU"); // ainda não conectou
+  client.emit("ready");
+  assert.deepEqual(await adaptador.enviarGrupo("1@g.us", "Oi"), { idExterno: "web:saida", statusEntrega: "ENVIADA" });
+  assert.equal((await adaptador.enviarGrupo("5585999999999@c.us", "Oi")).statusEntrega, "FALHOU");
+  assert.deepEqual(enviadas, [["1@g.us", "Oi"]]);
+});

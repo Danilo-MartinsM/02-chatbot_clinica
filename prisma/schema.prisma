@@ -109,6 +109,7 @@ model Setor {
   respostasRapidas      RespostaRapida[]
   etiquetas             Etiqueta[] // as etiquetas que o admin do setor criou
   agenda                ContatoAgenda[] // os contatos salvos no celular do número deste setor
+  grupos                Grupo[] // grupos do WhatsApp em que o número do setor participa
 }
 
 // Textos prontos que a atendente insere com um clique (ex.: endereço, horários)
@@ -159,6 +160,8 @@ model Atendente {
   atendimentos Atendimento[]
   mensagens    Mensagem[]
   reacoes      Reacao[]
+  // o que ela escreveu nos grupos pelo painel (aba Grupos)
+  mensagensGrupo MensagemGrupo[]
 }
 
 // Quem manda mensagem (familiar, médico ou o próprio paciente)
@@ -404,4 +407,53 @@ model ContatoAgenda {
   atualizadoEm DateTime @updatedAt
 
   @@unique([setorId, telefone]) // o mesmo número aparece uma vez por setor
+}
+
+// ============================================================
+// GRUPOS do WhatsApp (18/12, pedido do Danilo): a aba Grupos do painel.
+// Ficam em tabelas SEPARADAS das conversas de propósito: a IA, a triagem, a fila e o
+// cadastro de pacientes nunca olham para cá. Nos grupos a IA não faz nada.
+// Só existem no modo WhatsApp Web (Baileys): a API oficial da Meta não enxerga grupos.
+// ============================================================
+model Grupo {
+  id               Int             @id @default(autoincrement())
+  setorId          Int // o setor dono do número que está no grupo
+  setor            Setor           @relation(fields: [setorId], references: [id], onDelete: Cascade)
+  jid              String // o "endereço" do grupo no WhatsApp, ex.: "120363012345678901@g.us"
+  nome             String // o nome do grupo (assunto)
+  participantes    Int             @default(0)
+  ultimaMensagemEm DateTime? // para a lista: quem falou por último fica em cima
+  naoLidas         Int             @default(0) // zera quando alguém do setor abre o grupo
+  criadoEm         DateTime        @default(now())
+  mensagens        MensagemGrupo[]
+
+  @@unique([setorId, jid]) // o mesmo grupo pode aparecer em dois setores (dois números nele)
+}
+
+model MensagemGrupo {
+  id            Int            @id @default(autoincrement())
+  grupoId       Int
+  grupo         Grupo          @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+  // ID no WhatsApp ("web:..."): evita gravar a mesma mensagem duas vezes no mesmo grupo
+  idExterno     String?
+  // Quem escreveu: o nome do perfil e o número (quando o WhatsApp informa)
+  autorNome     String?
+  autorTelefone String?
+  // true = saiu do número da clínica (pelo celular ou pelo painel)
+  daClinica     Boolean        @default(false)
+  atendenteId   Int? // quem escreveu pelo painel
+  atendente     Atendente?     @relation(fields: [atendenteId], references: [id])
+  texto         String // com anexo, é a legenda (pode ser "")
+  tipo          TipoMensagem   @default(TEXTO)
+  // Anexo: mesma pasta e mesmas regras dos anexos das conversas (src/anexos.js)
+  anexoArquivo  String?
+  anexoMime     String?
+  anexoNome     String?
+  anexoTamanho  Int?
+  statusEntrega StatusEntrega? // só nas que o painel enviou
+  erroEntrega   String?
+  enviadaEm     DateTime       @default(now())
+
+  @@unique([grupoId, idExterno]) // (o mesmo grupo em dois setores grava uma vez em cada)
+  @@index([grupoId, enviadaEm])
 }

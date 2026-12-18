@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- grupos.html — página GRUPOS: os grupos do WhatsApp em que o número do setor participa.
+     A IA NÃO participa dos grupos: aqui a equipe só lê e responde.
+     Só funciona no modo WhatsApp Web (QR Code); a API oficial da Meta não enxerga grupos.
+     O comportamento está em grupos.js; o visual, em style.css (o mesmo do painel) + grupos.css. -->
+<html lang="pt-BR" data-titulo="Grupos">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Grupos · Atendimento</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="favicon.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <script src="tema.js"></script>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="grupos.css" />
+  </head>
+
+  <!-- Mesmo desenho do painel de Conversas: lista à esquerda, grupo aberto à direita -->
+  <body class="tem-menu pagina-grupos">
+    <!-- 1. COLUNA DA ESQUERDA: os grupos -->
+    <aside class="lateral">
+      <div class="lateral__topo">
+        <h1 class="lateral__titulo">Grupos</h1>
+        <p class="lateral__usuario">A IA não participa dos grupos.</p>
+      </div>
+      <div class="grupos__busca">
+        <input class="envio__campo" id="busca-grupos" type="search" autocomplete="off"
+          placeholder="Buscar grupo" aria-label="Buscar grupo" />
+      </div>
+      <ul class="lista" id="lista-grupos" aria-live="polite"></ul>
+      <p class="lista__vazia" id="grupos-vazio" hidden></p>
+    </aside>
+
+    <!-- 2. ÁREA DA DIREITA: o grupo aberto -->
+    <main class="conversa">
+      <div class="conversa__vazia" id="grupo-vazio">Escolha um grupo na lista ao lado.</div>
+
+      <header class="conversa__cabecalho" id="grupo-cabecalho" hidden>
+        <div>
+          <h2 class="conversa__nome" id="grupo-nome"></h2>
+          <p class="conversa__info" id="grupo-info"></p>
+        </div>
+      </header>
+
+      <section class="mensagens" id="grupo-mensagens" hidden aria-live="polite"></section>
+
+      <!-- Escrever no grupo (sai com o seu nome em negrito, igual às conversas) -->
+      <form class="envio" id="grupo-enviar" hidden>
+        <textarea class="envio__campo grupos__campo" id="grupo-texto" rows="1" maxlength="4096"
+          placeholder="Mensagem para o grupo (Enter envia, Shift+Enter pula linha)" aria-label="Mensagem para o grupo"></textarea>
+        <button class="botao botao--principal" type="submit">Enviar</button>
+      </form>
+    </main>
+
+    <script src="menu.js"></script>
+    <script src="marca.js"></script>
+    <script src="ui.js"></script>
+    <script src="grupos.js"></script>
+  </body>
+</html>

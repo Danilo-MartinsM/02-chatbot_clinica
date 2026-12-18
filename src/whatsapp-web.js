@@ -23,18 +23,31 @@ import { criarProtetor, lerConfigProtecao } from "./protecao-envio.js";
 
 // Tipos de mensagem do WhatsApp Web que o sistema aceita (texto + mídias)
 const TIPOS_MIDIA_WEB = new Set(["image", "video", "audio", "ptt", "document", "sticker"]);
+const NOMES_MIDIA = { image: "foto", video: "vídeo", audio: "áudio", ptt: "áudio", document: "documento", sticker: "figurinha" };
 
 // MessageMedia: a "classe" que monta um arquivo a enviar (MidiaBaileys; vem por parâmetro
 // para os testes poderem usar uma de mentira)
 // aoEvento: o que fazer quando o CONTATO reage, edita ou apaga uma mensagem, e quando
 // uma mensagem nossa muda de situação (entregue, lida)
 //   { reacao({ idExterno, emoji }), edicao({ idExterno, texto }), apagada({ idExterno }),
-//     entrega({ idExterno, status }) }
+//     entrega({ idExterno, status }),
+//   e, para a aba GRUPOS (src/grupos.js; a IA nunca participa):
+//     grupos({ setorId, grupos: [{ jid, nome, participantes }], completa }),
+//     grupoMensagem({ setorId, grupoJid, idExterno, daClinica, autorNome, autorTelefone, texto, anexo }) }
 export function criarAdaptadorWeb({ client, permitidos, receber, setorId, MessageMedia, aoEvento = {}, diagnosticar = (texto) => console.log(`[WhatsApp teste] ${texto}`) }) {
   let pronto = false;
   const destinos = new Map();
   // (O gerente, mais abaixo, também ouve estes eventos para mostrar a situação no painel)
-  client.on("ready", () => { pronto = true; console.log(`WhatsApp de teste conectado (setor ${setorId}).`); });
+  client.on("ready", () => {
+    pronto = true;
+    console.log(`WhatsApp de teste conectado (setor ${setorId}).`);
+    // Aba Grupos: ao conectar, busca a lista de grupos do número (nome e quantas pessoas)
+    if (aoEvento.grupos && client.getGroups) {
+      client.getGroups()
+        .then((grupos) => aoEvento.grupos({ setorId, grupos, completa: true }))
+        .catch((erro) => console.error("Falha ao buscar os grupos do WhatsApp:", erro.message));
+    }
+  });
   client.on("disconnected", (motivo) => {
     pronto = false;
     console.warn(`WhatsApp do setor ${setorId} desconectado (${motivo || "motivo não informado"}). Para ligar de novo: painel > menu lateral > WhatsApp > Conectar.`);
@@ -61,6 +74,16 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
   client.on("message_ack", (msg, ack) => {
     if (!msg.fromMe || !ACK[ack]) return;
     aoEvento.entrega?.({ idExterno: `web:${msg.id._serialized}`, status: ACK[ack] })?.catch?.(falhou);
+  });
+  // ---------- GRUPOS (aba Grupos) ----------
+  // Grupo novo ou que mudou de nome
+  client.on("groups_update", (grupos) => {
+    if (grupos?.length) aoEvento.grupos?.({ setorId, grupos, completa: false })?.catch?.(falhou);
+  });
+  // Mensagem num grupo: só é GUARDADA para a equipe ler. Não passa pela IA, pela triagem nem
+  // pela lista de números de teste (ninguém recebe resposta automática).
+  client.on("group_message", (msg) => {
+    processarGrupo(msg).catch((erro) => console.error("Falha ao guardar mensagem de grupo:", erro.message));
   });
   client.on("message_revoke_everyone", (depois) => {
     if (depois.fromMe) return;
@@ -152,8 +175,43 @@ export function criarAdaptadorWeb({ client, permitidos, receber, setorId, Messag
     diagnosticar("Processamento concluído; atendimento disponível no painel.");
   }
 
+  // Mensagem de grupo → aoEvento.grupoMensagem (src/grupos.js guarda e avisa o painel)
+  async function processarGrupo(msg) {
+    if (!pronto || !aoEvento.grupoMensagem) return;
+    const ehMidia = msg.hasMedia && TIPOS_MIDIA_WEB.has(msg.type);
+    // Avisos do sistema, enquetes, localização...: ainda não aparecem na aba
+    if (!ehMidia && (msg.type !== "chat" || !msg.body?.trim())) return;
+    let anexo;
+    if (ehMidia) {
+      const midia = await msg.downloadMedia().catch(() => null);
+      if (midia?.data) anexo = { buffer: Buffer.from(midia.data, "base64"), mime: midia.mimetype, nome: midia.filename };
+    }
+    await aoEvento.grupoMensagem({
+      setorId,
+      grupoJid: msg.from,
+      idExterno: `web:${msg.id._serialized}`,
+      daClinica: Boolean(msg.fromMe),
+      ...(msg.autorNome && { autorNome: msg.autorNome }),
+      ...(msg.autorTelefone && { autorTelefone: msg.autorTelefone }),
+      texto: anexo ? msg.body ?? "" : msg.body || `[${NOMES_MIDIA[msg.type] ?? "arquivo"} que não pôde ser baixado]`,
+      ...(anexo && { anexo }),
+    });
+  }
+
   return {
     processar,
+    processarGrupo,
+    // Escrever num grupo (só a equipe, pelo painel). O jid é o do grupo ("...@g.us").
+    async enviarGrupo(grupoJid, texto) {
+      if (!pronto) return { statusEntrega: "FALHOU", erroEntrega: "WhatsApp de teste desconectado." };
+      if (!String(grupoJid ?? "").endsWith("@g.us")) return { statusEntrega: "FALHOU", erroEntrega: "Grupo inválido." };
+      try {
+        const msg = await client.sendMessage(grupoJid, texto);
+        return { idExterno: `web:${msg.id._serialized}`, statusEntrega: "ENVIADA" };
+      } catch (erro) {
+        return { statusEntrega: "FALHOU", erroEntrega: erro.message };
+      }
+    },
     async enviar(telefone, texto, { respondeA, automatica, urgente } = {}) {
       if (!permitidos.has(telefone)) return { statusEntrega: "FALHOU", erroEntrega: "Número fora da lista de testes." };
       if (!pronto) return { statusEntrega: "FALHOU", erroEntrega: "WhatsApp de teste desconectado." };
@@ -363,6 +421,8 @@ export async function iniciarWhatsappWeb(receber, setorIds = []) {
   // O que o contato faz numa mensagem que já existe (reagir, editar, apagar)
   const { reacaoDoContato, edicaoDoContato, apagadaPeloContato, atualizarStatusEntrega } = await import("./conversa.js");
   const { guardarAgenda } = await import("./agenda.js"); // a agenda do celular vai para o banco
+  // Aba Grupos: guardar grupos e mensagens (nada disso passa pela IA)
+  const { sincronizarGrupos, receberMensagemDoGrupo, atualizarStatusGrupo } = await import("./grupos.js");
   gerente = criarGerenteWeb({
     // Um "client" por setor, cada um com a sua pasta de login
     // Cada número ganha o seu "porteiro" (o limite por minuto é POR número conectado)
@@ -376,8 +436,11 @@ export async function iniciarWhatsappWeb(receber, setorIds = []) {
       reacao: reacaoDoContato,
       edicao: edicaoDoContato,
       apagada: apagadaPeloContato,
-      entrega: ({ idExterno, status }) => atualizarStatusEntrega(idExterno, status),
       agenda: guardarAgenda, // contatos salvos no celular (src/agenda.js)
+      // (o tique pode ser de uma mensagem de conversa OU de grupo: tenta as duas)
+      entrega: ({ idExterno, status }) => Promise.all([atualizarStatusEntrega(idExterno, status), atualizarStatusGrupo(idExterno, status)]),
+      grupos: sincronizarGrupos,
+      grupoMensagem: receberMensagemDoGrupo,
     },
     // Já conectou antes = existe o arquivo de credenciais da Baileys
     temSessaoSalva: (setorId) => existsSync(join(pastaDoSetor(setorId), "creds.json")),
@@ -412,6 +475,10 @@ const adaptadorDo = (setorId) => gerente?.adaptadorDo(setorId);
 
 export async function enviarTextoWeb(setorId, telefone, texto, opcoes) {
   return adaptadorDo(setorId)?.enviar(telefone, texto, opcoes) ?? naoConectado;
+}
+// Aba Grupos: escrever num grupo pelo número do setor
+export async function enviarTextoGrupoWeb(setorId, grupoJid, texto) {
+  return adaptadorDo(setorId)?.enviarGrupo(grupoJid, texto) ?? naoConectado;
 }
 export async function enviarAnexoWeb(setorId, telefone, anexo) {
   return adaptadorDo(setorId)?.enviarAnexo(telefone, anexo) ?? naoConectado;
