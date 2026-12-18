@@ -172,6 +172,7 @@ async function carregarFicha(id) {
   fichaAberta = ficha;
   mostrarDados();
   for (const tipo of ["REMEDIO", "ALERGIA", "CUIDADO"]) mostrarItens(tipo);
+  mostrarProfissionais();
   mostrarObservacoes();
   mostrarContatos();
   mostrarConversas(); // ficha.js
@@ -622,6 +623,223 @@ function formularioLigarContato(paciente) {
       erro.textContent = e.message;
       erro.hidden = false;
     }
+  });
+  setTimeout(() => busca.focus(), 0);
+  return form;
+}
+
+// ============================================================
+// PROFISSIONAIS QUE ACOMPANHAM (médicos, enfermeiros, fisioterapeutas...)
+// ============================================================
+// O cadastro do profissional é UM só (o mesmo médico acompanha vários pacientes):
+// aqui a equipe escolhe um que já existe ou cadastra na hora, e diz o papel dele com
+// ESTE paciente ("médica responsável", "curativo 3x por semana").
+// profissionalEditando: null | "buscar" | "novo" | id do profissional (editando)
+let profissionalEditando = null;
+let funcoesProfissionais = null; // sugestões do campo Função (carregadas uma vez)
+
+async function carregarFuncoes() {
+  if (!funcoesProfissionais) funcoesProfissionais = await api("/api/profissionais/funcoes").catch(() => []);
+  return funcoesProfissionais;
+}
+
+// "Médico(a) · Geriatria · CRM-CE 1234"
+const sobreProfissional = (p) => [p.funcao, p.especialidade, p.registro].filter(Boolean).join(" · ");
+
+// Os campos do cadastro do profissional (+ o papel com este paciente)
+function camposDoProfissional(p = {}, funcoes = []) {
+  return [
+    { nome: "nome", rotulo: "Nome", valor: p.nome, dica: "Dra. Ana Souza" },
+    { nome: "funcao", rotulo: "Função", valor: p.funcao, dica: "Médico(a), Enfermeiro(a)...", opcoes: funcoes },
+    { nome: "especialidade", rotulo: "Especialidade", valor: p.especialidade, dica: "Geriatria, Cardiologia..." },
+    { nome: "registro", rotulo: "Registro (CRM, COREN...)", valor: p.registro, dica: "CRM-CE 12345" },
+    { nome: "telefone", rotulo: "Telefone", valor: p.telefone, inputmode: "tel" },
+    { nome: "papel", rotulo: "O que faz com este paciente", valor: p.papel, dica: "médica responsável, visita 2x por semana...", largura: "cheia" },
+  ];
+}
+
+async function mostrarProfissionais() {
+  const { paciente, profissionais, podeEditar } = fichaAberta;
+  const caixa = document.querySelector("#ficha-profissionais");
+  caixa.replaceChildren();
+  const topo = criarElemento("div", "ficha__titulo");
+  topo.appendChild(criarElemento("h2", "", "Profissionais que acompanham"));
+  if (podeEditar && profissionalEditando === null) {
+    topo.appendChild(botaoPequeno("Adicionar profissional", () => {
+      profissionalEditando = "buscar";
+      mostrarProfissionais();
+    }));
+  }
+  caixa.appendChild(topo);
+  const base = `/api/pacientes/${paciente.id}/profissionais`;
+
+  if (profissionalEditando === "buscar") caixa.appendChild(formularioBuscarProfissional(paciente));
+  if (profissionalEditando === "novo") {
+    caixa.appendChild(montarFormulario({
+      campos: camposDoProfissional({}, await carregarFuncoes()),
+      textoBotao: "Cadastrar e adicionar",
+      cancelar: () => {
+        profissionalEditando = null;
+        mostrarProfissionais();
+      },
+      salvar: async ({ papel, ...novo }) => {
+        await api(base, { method: "POST", corpo: { novo, papel } });
+        profissionalEditando = null;
+        funcoesProfissionais = null; // pode ter função nova
+        mostrarToast("Profissional adicionado.");
+        await recarregarFicha();
+      },
+    }));
+  }
+
+  if (!profissionais.length && profissionalEditando === null) {
+    caixa.appendChild(criarElemento("p", "ficha__vazio", "Nenhum profissional registrado. Adicione os médicos, enfermeiros e outros que acompanham este paciente."));
+  }
+  const ul = criarElemento("ul", "ficha__itens");
+  for (const pro of profissionais) {
+    const li = criarElemento("li", "ficha__item");
+    if (profissionalEditando === pro.id) {
+      // Editar: os dados do profissional (valem para todos os pacientes dele) + o papel com este
+      li.appendChild(criarElemento("p", "ficha__aviso ficha__campo--cheio",
+        "Nome, função, registro e telefone mudam em todos os pacientes que este profissional acompanha."));
+      li.appendChild(montarFormulario({
+        campos: camposDoProfissional(pro, await carregarFuncoes()),
+        textoBotao: "Salvar",
+        soMudancas: true,
+        cancelar: () => {
+          profissionalEditando = null;
+          mostrarProfissionais();
+        },
+        salvar: async ({ papel, ...dados }) => {
+          if (Object.keys(dados).length) await api(`/api/profissionais/${pro.id}`, { method: "PATCH", corpo: dados });
+          if (papel !== undefined) await api(`${base}/${pro.id}`, { method: "PATCH", corpo: { papel } });
+          profissionalEditando = null;
+          mostrarToast("Salvo.");
+          await recarregarFicha();
+        },
+      }));
+      ul.appendChild(li);
+      continue;
+    }
+    li.appendChild(montarAvatar({ nome: pro.nome }));
+    const texto = criarElemento("div", "ficha__item-texto");
+    texto.appendChild(criarElemento("strong", "", pro.nome));
+    texto.appendChild(criarElemento("span", "", sobreProfissional(pro)));
+    if (pro.papel) texto.appendChild(criarElemento("span", "", `Com este paciente: ${pro.papel}`));
+    const contato = [pro.telefone, `desde ${formatarData(pro.desde)}`].filter(Boolean).join(" · ");
+    texto.appendChild(criarElemento("span", "contatos__detalhe", contato));
+    li.appendChild(texto);
+    if (podeEditar) {
+      const botoes = criarElemento("div", "ficha__botoes-topo");
+      botoes.append(
+        botaoPequeno("Editar", () => {
+          profissionalEditando = pro.id;
+          mostrarProfissionais();
+        }),
+        botaoPequeno("Tirar", async (b) => {
+          const ok = await confirmar({
+            titulo: `Tirar ${pro.nome} deste paciente?`,
+            mensagem: "Use quando ele deixar de acompanhar este paciente. O cadastro do profissional continua para os outros pacientes dele.",
+            textoBotao: "Tirar",
+          });
+          if (ok) acaoNoItem(`${base}/${pro.id}`, { metodo: "DELETE", textoOk: "Profissional tirado da ficha.", botao: b });
+        })
+      );
+      li.appendChild(botoes);
+    }
+    ul.appendChild(li);
+  }
+  caixa.appendChild(ul);
+}
+
+// Procura um profissional já cadastrado; se não achar, "Cadastrar novo"
+function formularioBuscarProfissional(paciente) {
+  const form = criarElemento("form", "ficha__form");
+  const rotuloBusca = criarElemento("label", "ficha__campo");
+  rotuloBusca.appendChild(criarElemento("span", "", "Profissional (nome, função ou registro)"));
+  const busca = criarElemento("input", "login__campo");
+  busca.type = "search";
+  busca.autocomplete = "off";
+  rotuloBusca.appendChild(busca);
+  const rotuloPapel = criarElemento("label", "ficha__campo");
+  rotuloPapel.appendChild(criarElemento("span", "", "O que faz com este paciente"));
+  const papel = criarElemento("input", "login__campo");
+  papel.placeholder = "médica responsável, curativo...";
+  rotuloPapel.appendChild(papel);
+  const resultados = criarElemento("ul", "ficha__resultados ficha__campo--cheio");
+  const erro = criarElemento("p", "formulario__msg formulario__msg--erro");
+  erro.hidden = true;
+  const botoes = criarElemento("div", "ficha__botoes");
+  const adicionar = criarElemento("button", "botao botao--principal", "Adicionar");
+  adicionar.type = "submit";
+  adicionar.disabled = true;
+  const novo = criarElemento("button", "botao", "Cadastrar novo profissional");
+  novo.type = "button";
+  novo.addEventListener("click", () => {
+    profissionalEditando = "novo";
+    mostrarProfissionais();
+  });
+  const cancelar = criarElemento("button", "botao", "Cancelar");
+  cancelar.type = "button";
+  cancelar.addEventListener("click", () => {
+    profissionalEditando = null;
+    mostrarProfissionais();
+  });
+  botoes.append(adicionar, novo, cancelar);
+  form.append(rotuloBusca, rotuloPapel, resultados, erro, botoes);
+
+  const jaNaFicha = new Set(fichaAberta.profissionais.map((p) => p.id));
+  let escolhido = null;
+  let espera;
+  async function procurar() {
+    const termo = busca.value.trim();
+    const lista = await api(`/api/profissionais?busca=${encodeURIComponent(termo)}`);
+    resultados.replaceChildren();
+    for (const pro of lista.filter((p) => !jaNaFicha.has(p.id)).slice(0, 6)) {
+      const li = criarElemento("li");
+      const acompanha = pro.pacientes ? ` · acompanha ${pro.pacientes} paciente${pro.pacientes > 1 ? "s" : ""}` : "";
+      const opcao = criarElemento("button", "ficha__resultado", `${pro.nome} · ${sobreProfissional(pro)}${acompanha}`);
+      opcao.type = "button";
+      opcao.addEventListener("click", () => {
+        escolhido = pro;
+        busca.value = pro.nome;
+        resultados.replaceChildren();
+        adicionar.disabled = false;
+        papel.focus();
+      });
+      li.appendChild(opcao);
+      resultados.appendChild(li);
+    }
+    if (!resultados.children.length) {
+      resultados.appendChild(criarElemento("li", "ficha__vazio",
+        termo ? "Ninguém com essa busca. Use Cadastrar novo profissional." : "Nenhum profissional cadastrado ainda. Use Cadastrar novo profissional."));
+    }
+  }
+  busca.addEventListener("input", () => {
+    clearTimeout(espera);
+    escolhido = null;
+    adicionar.disabled = true;
+    espera = setTimeout(procurar, 300);
+  });
+  procurar(); // já mostra os cadastrados ao abrir
+  form.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    if (!escolhido) return;
+    try {
+      await comProgresso(adicionar, () => api(`/api/pacientes/${paciente.id}/profissionais`, {
+        method: "POST",
+        corpo: { profissionalId: escolhido.id, papel: papel.value },
+      }), { texto: "Adicionando…", textoOk: "Adicionado" });
+      profissionalEditando = null;
+      mostrarToast("Profissional adicionado.");
+      await recarregarFicha();
+    } catch (e) {
+      erro.textContent = e.message;
+      erro.hidden = false;
+    }
+  });
+  form.addEventListener("keydown", (evento) => {
+    if (evento.key === "Escape") cancelar.click();
   });
   setTimeout(() => busca.focus(), 0);
   return form;

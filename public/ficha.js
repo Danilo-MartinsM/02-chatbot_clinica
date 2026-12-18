@@ -120,6 +120,14 @@ function montarFormulario({ campos, textoBotao, salvar, cancelar, soMudancas = f
       entrada.type = "text";
       if (campo.dica) entrada.placeholder = campo.dica;
       if (campo.inputmode) entrada.inputMode = campo.inputmode;
+      // opcoes: sugestões ao digitar (<datalist>), mas dá para escrever outra coisa
+      if (campo.opcoes?.length) {
+        const lista = document.createElement("datalist");
+        lista.id = `opcoes-${campo.nome}-${Math.random().toString(36).slice(2, 8)}`;
+        for (const opcao of campo.opcoes) lista.appendChild(new Option(opcao));
+        entrada.setAttribute("list", lista.id);
+        rotulo.appendChild(lista);
+      }
     }
     entrada.name = campo.nome;
     entrada.value = campo.valor ?? "";

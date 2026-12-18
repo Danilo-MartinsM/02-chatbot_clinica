@@ -10,6 +10,10 @@
 //   POST  /api/pacientes/:id/contatos              → liga um contato  { contatoId, parentesco }
 //   PATCH /api/pacientes/:id/contatos/:contatoId   → muda o parentesco ("filha", "médico")
 //   DELETE /api/pacientes/:id/contatos/:contatoId  → desfaz a ligação (ligou o contato errado)
+//   POST  /api/pacientes/:id/profissionais         → liga um profissional  { profissionalId, papel }
+//                                                   ou cadastra e liga  { novo: { nome, funcao, ... }, papel }
+//   PATCH /api/pacientes/:id/profissionais/:profissionalId → muda o papel ("médico responsável")
+//   DELETE /api/pacientes/:id/profissionais/:profissionalId → deixou de acompanhar (tira da ficha)
 //   POST  /api/pacientes/:id/conferir              → ✓ nos dados "a conferir"
 //   POST  /api/pacientes/:id/sugestoes/:campo      → Usar / Ignorar sugestão de um DADO
 //
@@ -37,6 +41,7 @@ import { COM_ACENTO, SEM_ACENTO, padraoParaLike } from "../trecho.js";
 import { calcularPagina } from "../paginacao.js";
 import { registrar } from "../registro.js";
 import { conferirIds } from "./id-valido.js";
+import { lerProfissional, profissionalParaPagina } from "./profissionais.js";
 import { CAMPOS_PACIENTE, controleAoEditar } from "../dados-ia.js";
 import {
   dataParaTexto, fotoDoContato, controleParaPagina, texto, lerPaciente, listaDeCampos,
@@ -44,7 +49,7 @@ import {
 } from "./contatos.js";
 
 export const rotasPacientes = Router();
-conferirIds(rotasPacientes, "id", "itemId", "contatoId");
+conferirIds(rotasPacientes, "id", "itemId", "contatoId", "profissionalId");
 
 const POR_PAGINA = 20;
 const TIPOS = ["REMEDIO", "ALERGIA", "CUIDADO"];
@@ -198,6 +203,7 @@ rotasPacientes.get("/:id", async (req, res) => {
       include: { criadoPor: { select: { nome: true } }, suspensoPor: { select: { nome: true } } },
       orderBy: [{ situacao: "asc" }, { nome: "asc" }],
     },
+    profissionais: { include: { profissional: true }, orderBy: { desde: "asc" } },
   });
   if (!paciente) return res.status(404).json({ erro: "Paciente não encontrado." });
   await registrar(req.atendente.id, "abriu_paciente", { detalhe: `paciente ${paciente.id}` }); // LGPD: quem viu
@@ -233,6 +239,12 @@ rotasPacientes.get("/:id", async (req, res) => {
       parentesco: v.parentesco,
     })),
     itens: paciente.itens.map(itemParaPagina),
+    // Médicos, enfermeiros... que acompanham, com o papel de cada um com ESTE paciente
+    profissionais: paciente.profissionais.map((l) => ({
+      ...profissionalParaPagina(l.profissional),
+      papel: l.papel,
+      desde: l.desde,
+    })),
     conversas: conversas.map((a) => ({
       id: a.id,
       status: a.status,
@@ -349,6 +361,61 @@ rotasPacientes.delete("/:id/contatos/:contatoId", async (req, res) => {
   const apagados = await prisma.vinculo.deleteMany({ where: { contatoId, pacienteId: paciente.id } });
   if (!apagados.count) return res.status(404).json({ erro: "Contato não ligado." });
   await registrar(req.atendente.id, "desligou_contato_paciente", { detalhe: `paciente ${paciente.id}, contato ${contatoId}` });
+  res.json({ ok: true });
+});
+
+// ---------- Profissionais que acompanham o paciente ----------
+// Escolhe um que já está cadastrado (profissionalId) ou cadastra na hora (novo).
+rotasPacientes.post("/:id/profissionais", async (req, res) => {
+  const paciente = await pacienteEditavel(req, res);
+  if (!paciente) return;
+  const corpo = req.body ?? {};
+  const papel = texto(corpo.papel, 120) ?? null;
+  let profissionalId = Number(corpo.profissionalId);
+  if (corpo.novo) {
+    const { campos, erro } = lerProfissional(corpo.novo, { exigir: true });
+    if (erro) return res.status(400).json({ erro });
+    const criado = await prisma.profissional.create({ data: campos });
+    await registrar(req.atendente.id, "cadastrou_profissional", { detalhe: `profissional ${criado.id}` });
+    profissionalId = criado.id;
+  } else {
+    const existe = Number.isInteger(profissionalId) && profissionalId > 0
+      ? await prisma.profissional.findUnique({ where: { id: profissionalId }, select: { id: true } })
+      : null;
+    if (!existe) return res.status(400).json({ erro: "Profissional não encontrado." });
+    const jaLigado = await prisma.pacienteProfissional.findUnique({
+      where: { pacienteId_profissionalId: { pacienteId: paciente.id, profissionalId } },
+    });
+    if (jaLigado) return res.status(409).json({ erro: "Este profissional já acompanha o paciente." });
+  }
+  await prisma.pacienteProfissional.create({ data: { pacienteId: paciente.id, profissionalId, papel } });
+  await registrar(req.atendente.id, "ligou_profissional_paciente", { detalhe: `paciente ${paciente.id}, profissional ${profissionalId}` });
+  res.status(201).json({ ok: true, profissionalId });
+});
+
+rotasPacientes.patch("/:id/profissionais/:profissionalId", async (req, res) => {
+  const paciente = await pacienteEditavel(req, res);
+  if (!paciente) return;
+  const papel = texto(req.body?.papel, 120);
+  if (papel === undefined) return res.status(400).json({ erro: "Nada para salvar." });
+  const atualizados = await prisma.pacienteProfissional.updateMany({
+    where: { pacienteId: paciente.id, profissionalId: Number(req.params.profissionalId) },
+    data: { papel },
+  });
+  if (!atualizados.count) return res.status(404).json({ erro: "Este profissional não acompanha o paciente." });
+  await registrar(req.atendente.id, "editou_paciente", { detalhe: `paciente ${paciente.id}, profissional ${req.params.profissionalId}: papel` });
+  res.json({ ok: true });
+});
+
+// Tira da ficha (o cadastro do profissional continua, para os outros pacientes dele)
+rotasPacientes.delete("/:id/profissionais/:profissionalId", async (req, res) => {
+  const paciente = await pacienteEditavel(req, res);
+  if (!paciente) return;
+  const apagados = await prisma.pacienteProfissional.deleteMany({
+    where: { pacienteId: paciente.id, profissionalId: Number(req.params.profissionalId) },
+  });
+  if (!apagados.count) return res.status(404).json({ erro: "Este profissional não acompanha o paciente." });
+  await registrar(req.atendente.id, "desligou_profissional_paciente", { detalhe: `paciente ${paciente.id}, profissional ${req.params.profissionalId}` });
   res.json({ ok: true });
 });
 

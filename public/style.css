@@ -4416,3 +4416,9 @@ a.copiar {
   font-size: 12.5px;
   font-weight: 600;
 }
+
+/* Editando um profissional dentro da lista: o formulário ocupa a linha toda */
+.ficha__item > .ficha__form,
+.ficha__item > .ficha__aviso {
+  flex-basis: 100%;
+}

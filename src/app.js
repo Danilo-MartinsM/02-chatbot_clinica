@@ -15,6 +15,7 @@ import { rotasMetricas } from "./rotas/metricas.js";
 import { rotasAnexos, rotasContatos } from "./rotas/anexos.js";
 import { rotasFichaContatos } from "./rotas/contatos.js";
 import { rotasPacientes } from "./rotas/pacientes.js";
+import { rotasProfissionais } from "./rotas/profissionais.js";
 import { rotasMensagens } from "./rotas/mensagens.js";
 import { rotasEtiquetas, rotasEtiquetasAdmin } from "./rotas/etiquetas.js";
 import { rotasGrupos } from "./rotas/grupos.js";
@@ -109,6 +110,7 @@ app.use("/api/anexos", exigirLogin, rotasAnexos); // fotos, áudios e documentos
 // Contatos: a foto do perfil (anexos.js) e a página Contatos (contatos.js: lista, ficha e edição)
 app.use("/api/contatos", exigirLogin, rotasContatos, rotasFichaContatos);
 app.use("/api/pacientes", exigirLogin, rotasPacientes); // página Pacientes: ficha, remédios, alergias, cuidados
+app.use("/api/profissionais", exigirLogin, rotasProfissionais); // médicos, enfermeiros... que acompanham os pacientes
 app.use("/api/metricas", exigirLogin, rotasMetricas); // cada setor vê o seu; admin escolhe
 app.use("/api/grupos", exigirLogin, rotasGrupos); // aba Grupos (só modo WhatsApp Web; a IA não participa)
 // O simulador é só para testes: em produção fica desligado, a não ser que SIMULADOR="1"

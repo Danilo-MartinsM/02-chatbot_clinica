@@ -1152,6 +1152,10 @@ function textoParaTitular(d) {
         const situacao = i.situacao === "SUSPENSO" ? ` (suspenso em ${data(i.suspensoEm)})` : "";
         linhas.push(`  ${TIPO_ITEM[i.tipo]}: ${i.nome}${detalhes ? ` — ${detalhes}` : ""}${situacao}`);
       }
+      for (const pro of p.profissionais ?? []) {
+        const detalhes = [pro.especialidade, pro.papel].filter(Boolean).join(", ");
+        linhas.push(`  Profissional que acompanha: ${pro.nome} (${pro.funcao})${detalhes ? ` — ${detalhes}` : ""}`);
+      }
     }
     if (d.pacientes.some((p) => !p.voceMesmo)) {
       linhas.push(

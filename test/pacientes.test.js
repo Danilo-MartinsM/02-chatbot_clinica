@@ -157,3 +157,65 @@ test("IA: só sugere; Adicionar com correção; Ignorar não volta", async () =>
   const ficha = await pedido(url, `/api/pacientes/${paciente.id}`, { cookie: fernanda });
   assert.equal(ficha.dados.itens.some((i) => i.nome === "Penicilina"), false);
 });
+
+test("PROFISSIONAIS: cadastrar na hora ou escolher, papel, tirar da ficha; quem edita", async () => {
+  const { paciente } = await criarPaciente("Rosa");
+  const { paciente: outro } = await criarPaciente("João");
+  const fernanda = await entrar(url, "fernanda"); // mesmo setor das conversas: edita
+  const roberto = await entrar(url, "roberto"); // outro setor: só vê
+  const base = `/api/pacientes/${paciente.id}/profissionais`;
+
+  // Cadastra e liga de uma vez; nome e função são obrigatórios
+  let r = await pedido(url, base, { metodo: "POST", cookie: fernanda, corpo: { novo: { nome: "Dra. Ana" } } });
+  assert.equal(r.status, 400);
+  r = await pedido(url, base, {
+    metodo: "POST", cookie: fernanda,
+    corpo: { novo: { nome: "Dra. Ana Souza", funcao: "Médico(a)", especialidade: "Geriatria", registro: "CRM-CE 1234" }, papel: "médica responsável" },
+  });
+  assert.equal(r.status, 201);
+  const anaId = r.dados.profissionalId;
+
+  // O mesmo profissional acompanha outro paciente: escolhe da lista (busca sem cadastrar de novo)
+  const busca = await pedido(url, "/api/profissionais?busca=geria", { cookie: roberto });
+  assert.deepEqual(busca.dados.map((p) => [p.id, p.pacientes]), [[anaId, 1]]);
+  r = await pedido(url, `/api/pacientes/${outro.id}/profissionais`, { metodo: "POST", cookie: fernanda, corpo: { profissionalId: anaId } });
+  assert.equal(r.status, 201);
+  r = await pedido(url, `/api/pacientes/${outro.id}/profissionais`, { metodo: "POST", cookie: fernanda, corpo: { profissionalId: anaId } });
+  assert.equal(r.status, 409); // já acompanha
+  assert.equal((await pedido(url, "/api/profissionais", { cookie: fernanda })).dados[0].pacientes, 2);
+
+  // Na ficha (todos veem), com o papel
+  const ficha = (await pedido(url, `/api/pacientes/${paciente.id}`, { cookie: roberto })).dados;
+  assert.equal(ficha.profissionais.length, 1);
+  assert.equal(ficha.profissionais[0].nome, "Dra. Ana Souza");
+  assert.equal(ficha.profissionais[0].papel, "médica responsável");
+
+  // Outro setor não liga nem tira
+  r = await pedido(url, `${base}/${anaId}`, { metodo: "DELETE", cookie: roberto });
+  assert.equal(r.status, 403);
+
+  // Muda o papel; tira da ficha (o cadastro continua para o outro paciente)
+  r = await pedido(url, `${base}/${anaId}`, { metodo: "PATCH", cookie: fernanda, corpo: { papel: "visita 1x por mês" } });
+  assert.equal(r.status, 200);
+  assert.equal((await prisma.pacienteProfissional.findFirst({ where: { pacienteId: paciente.id } })).papel, "visita 1x por mês");
+  r = await pedido(url, `${base}/${anaId}`, { metodo: "DELETE", cookie: fernanda });
+  assert.equal(r.status, 200);
+  assert.equal(await prisma.pacienteProfissional.count({ where: { profissionalId: anaId } }), 1);
+  assert.equal(await prisma.profissional.count(), 1);
+
+  // Corrigir o cadastro do profissional (qualquer pessoa da equipe)
+  r = await pedido(url, `/api/profissionais/${anaId}`, { metodo: "PATCH", cookie: roberto, corpo: { telefone: "85 99999-0000" } });
+  assert.equal(r.status, 200);
+  assert.equal(r.dados.telefone, "85 99999-0000");
+  r = await pedido(url, `/api/profissionais/${anaId}`, { metodo: "PATCH", cookie: roberto, corpo: { nome: "" } });
+  assert.equal(r.status, 400);
+
+  // Funções: as comuns primeiro
+  const funcoes = (await pedido(url, "/api/profissionais/funcoes", { cookie: roberto })).dados;
+  assert.equal(funcoes[0], "Médico(a)");
+
+  // Registro de acesso: sem nomes, só ids
+  const registros = await prisma.registroAcesso.findMany({ where: { acao: "ligou_profissional_paciente" } });
+  assert.equal(registros.length, 2);
+  assert.ok(registros.every((x) => !/Ana/.test(x.detalhe ?? "")));
+});

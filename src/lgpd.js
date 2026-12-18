@@ -55,7 +55,10 @@ export async function exportarDadosDoContato(contatoId) {
     include: {
       // A ficha clínica (remédios, alergias, cuidados) entra só quando o titular é o próprio paciente.
       // Sugestões da IA que a equipe não aceitou não são dado do paciente: ficam de fora.
-      vinculos: { include: { paciente: { include: { itens: { where: { situacao: { in: ["ATIVO", "SUSPENSO"] } } } } } } },
+      vinculos: { include: { paciente: { include: {
+        itens: { where: { situacao: { in: ["ATIVO", "SUSPENSO"] } } },
+        profissionais: { include: { profissional: true } },
+      } } } },
       atendimentos: {
         orderBy: { criadoEm: "asc" },
         include: {
@@ -98,6 +101,11 @@ export async function exportarDadosDoContato(contatoId) {
             fichaClinica: v.paciente.itens.map((i) => ({
               tipo: i.tipo, nome: i.nome, dose: i.dose, comoUsar: i.comoUsar, observacao: i.observacao,
               situacao: i.situacao, desde: i.criadoEm, suspensoEm: i.suspensoEm,
+            })),
+            // Quem acompanha o titular (nome, função e o papel com ele)
+            profissionais: v.paciente.profissionais.map((l) => ({
+              nome: l.profissional.nome, funcao: l.profissional.funcao,
+              especialidade: l.profissional.especialidade, papel: l.papel,
             })),
           }
         : // Outra pessoa: só a LIGAÇÃO (que é um dado sobre o contato), sem o cadastro dela

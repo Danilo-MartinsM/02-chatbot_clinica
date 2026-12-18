@@ -215,9 +215,10 @@ model Paciente {
   origemIA          Json?
   sugestoesIA       Json?
 
-  vinculos     Vinculo[]
-  atendimentos Atendimento[]
-  itens        PacienteItem[] // remédios, alergias e cuidados (página Pacientes)
+  vinculos      Vinculo[]
+  atendimentos  Atendimento[]
+  itens         PacienteItem[] // remédios, alergias e cuidados (página Pacientes)
+  profissionais PacienteProfissional[] // médicos, enfermeiros... que acompanham o paciente
 }
 
 // ---------- Ficha clínica do paciente (página Pacientes, 18/12) ----------
@@ -258,6 +259,37 @@ model PacienteItem {
   suspensoEm    DateTime?
 
   @@index([pacienteId, tipo])
+}
+
+// ---------- Profissionais de saúde (18/12) ----------
+// Médicos, enfermeiros, fisioterapeutas... que acompanham os pacientes. Cadastro PRÓPRIO
+// (não é um Contato do WhatsApp): o mesmo profissional acompanha vários pacientes, e no
+// futuro terá a página dele mostrando quem ele atende. Só a equipe cadastra (a IA não mexe).
+model Profissional {
+  id            Int      @id @default(autoincrement())
+  nome          String
+  funcao        String // "Médico(a)", "Enfermeiro(a)", "Fisioterapeuta"...
+  especialidade String? // "Cardiologia", "Geriatria"
+  registro      String? // CRM, COREN, CREFITO... (texto livre: "CRM-CE 12345")
+  telefone      String?
+  observacoes   String?
+  criadoEm      DateTime @default(now())
+
+  pacientes PacienteProfissional[]
+}
+
+// Ligação N:N entre Paciente e Profissional (como o Vinculo entre Contato e Paciente)
+model PacienteProfissional {
+  pacienteId     Int
+  paciente       Paciente     @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+  profissionalId Int
+  profissional   Profissional @relation(fields: [profissionalId], references: [id], onDelete: Cascade)
+  // O que ele faz com ESTE paciente: "médico responsável", "visita 2x por semana", "curativo"
+  papel          String?
+  desde          DateTime     @default(now())
+
+  @@id([pacienteId, profissionalId])
+  @@index([profissionalId])
 }
 
 // Ligação N:N entre Contato e Paciente (como "Matrícula" entre aluno e disciplina)
